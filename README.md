@@ -53,7 +53,7 @@ Open each address in Chrome or Edge, then on a phone, and run one small job from
 | ReviewLens | **Load sample data** › **Run VADER** › open **Dashboard** | VADER lexicon from GitHub. Optional: Google Places API, Apify |
 | GeoLens Studio | Upload a small GeoJSON or CSV with coordinates › try **Analysis › Buffer zones** | Esri and OpenStreetMap map tiles. Optional: Gemini, Groq or OpenRouter for the Geo Agent |
 | Urban Heat & Shade Mapper | Choose **Plant trees** › drag across the red hot spot › check the green outline and the cooling figure; then load a GeoTIFF exported with the built-in Earth Engine script | Esri map tiles, Leaflet (cdnjs), geotiff.js (jsDelivr, only when a GeoTIFF is loaded) |
-| UTM Campus Digital Twin | Wait for the 3D campus to load › press **Play day** › click a path for its sun timeline › **Plant trees** and click a few spots | OpenStreetMap via the Overpass API (cached in the browser for 30 days), Esri map tiles, MapLibre GL JS (unpkg) |
+| UTM Campus Digital Twin | Wait for the 3D campus to load › press **Play day** › click a path for its sun timeline › **Plant trees** and click a few spots › load a Landsat GeoTIFF from the built-in Earth Engine script and check the comparison | OpenStreetMap via the Overpass API (cached in the browser for 30 days), Esri map tiles, MapLibre GL JS (unpkg), geotiff.js (jsDelivr, only when a GeoTIFF is loaded) |
 
 If a tool loads but shows no data, the outside service is usually the cause (temporarily down, or it changed its rules), not your files. Try again later.
 

@@ -45,8 +45,8 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button.pri:hover{background:#2453d4}
 button[aria-pressed=true]{background:#3a2a1c;border-color:var(--hot);color:#ffd3b0}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:#0f1318;border:1px solid var(--rule);border-radius:999px;padding:3px}
-.seg button{border:0;background:none;min-height:36px;color:var(--mut)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:#0f1318;border:1px solid var(--rule);border-radius:999px;padding:3px}
+.seg button[hidden]{display:none}.seg button{border:0;background:none;min-height:36px;color:var(--mut)}
 .seg button[aria-pressed=true]{background:#262e38;color:var(--ink)}
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 .tg label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;min-height:32px}
@@ -67,6 +67,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .strip i{display:block}
 .strip-t{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut)}
 details{font-size:13px;color:var(--mut)}
+input[type=file]{font:14px Inter,sans-serif;color:var(--mut);width:100%}input[type=file]::file-selector-button{font:600 14px Inter,sans-serif;min-height:40px;border-radius:999px;border:1px solid var(--rule);background:#1d232b;color:var(--ink);padding:0 16px;margin-right:10px;cursor:pointer}
+pre{background:#0f1318;border:1px solid var(--rule);border-radius:8px;padding:10px;overflow-x:auto;font-size:11.5px;line-height:1.45;color:#cdd5dd;max-height:260px}
+.out.blue{background:#121d33;border-color:#2b4a86}
 details summary{cursor:pointer;color:var(--ink);font-size:14px;min-height:32px}
 details p{margin:6px 0}
 .foot{font-size:12px;color:var(--mut)}
@@ -116,7 +119,8 @@ details p{margin:6px 0}
     <h2 id="hShow">Show</h2>
     <div class="seg" role="group" aria-label="Map view">
       <button id="mHeat" aria-pressed="true">Heat now</button>
-      <button id="mSun" aria-pressed="false">Sun hours (day)</button>
+      <button id="mSun" aria-pressed="false">Sun hours</button>
+      <button id="mLst" aria-pressed="false" hidden>Landsat</button>
     </div>
     <div class="leg"><div class="bar" id="legBar"></div><div class="ticks" id="legTicks"></div><p class="note" id="legTxt" style="margin-top:4px"></p></div>
     <div class="tg">
@@ -127,6 +131,37 @@ details p{margin:6px 0}
     </div>
     <div class="row"><label class="l" for="base" style="flex:0 0 auto">Background</label>
       <select id="base"><option value="sat">Satellite</option><option value="gray">Light map</option></select></div>
+  </section>
+
+  <section aria-labelledby="hLst">
+    <h2 id="hLst">Measured heat (Landsat)</h2>
+    <p class="note">Load a Landsat land surface temperature GeoTIFF in °C (band 1), in EPSG:4326 or a WGS 84 UTM zone. The 3-band file from the Urban Heat &amp; Shade Mapper also works.</p>
+    <input type="file" id="lstFile" accept=".tif,.tiff,image/tiff" aria-label="Landsat temperature GeoTIFF">
+    <p class="note" id="lstMsg" aria-live="polite"></p>
+    <div class="out blue" id="lstOut"></div>
+    <details>
+      <summary>Earth Engine script for the UTM campus</summary>
+      <p>Paste into <a href="https://code.earthengine.google.com/" style="color:var(--acc2)">code.earthengine.google.com</a>, press Run, then run the export task in the Tasks tab. The file lands in your Google Drive as <b>utm_campus_lst.tif</b>.</p>
+      <div class="row" style="margin:6px 0"><button id="copyGee" style="flex:0 0 auto">Copy script</button><span class="note" id="copyMsg"></span></div>
+      <pre><code id="gee">// UTM Campus Digital Twin: Landsat 8/9 land surface temperature (°C), 30 m
+var aoi = ee.Geometry.Rectangle([103.622, 1.548, 103.653, 1.573]);
+
+var lst = ee.ImageCollection('LANDSAT/LC08/C02/T1_L2')
+  .merge(ee.ImageCollection('LANDSAT/LC09/C02/T1_L2'))
+  .filterBounds(aoi).filterDate('2024-01-01', '2026-10-31')
+  .filter(ee.Filter.lt('CLOUD_COVER', 40))
+  .map(function (img) {
+    var qa = img.select('QA_PIXEL');
+    var clear = qa.bitwiseAnd(1 &lt;&lt; 3).eq(0).and(qa.bitwiseAnd(1 &lt;&lt; 4).eq(0));
+    return img.select('ST_B10').multiply(0.00341802).add(149.0)
+      .subtract(273.15).updateMask(clear).rename('lst');
+  }).median().clip(aoi);
+
+Map.centerObject(aoi, 15);
+Map.addLayer(lst, {min: 26, max: 42, palette: ['2c7bb6','abd9e9','ffffbf','fdae61','d7191c']}, 'LST');
+Export.image.toDrive({image: lst.unmask(-9999).toFloat(), description: 'utm_campus_lst',
+  region: aoi, scale: 30, crs: 'EPSG:32648', maxPixels: 1e9});</code></pre>
+    </details>
   </section>
 
   <section aria-labelledby="hStat">
@@ -161,7 +196,8 @@ details p{margin:6px 0}
       <p><b>Shadows</b> are cast by every building, woodland and tree using the sun's real position for UTM on the chosen date and time.</p>
       <p><b>Heat</b> is a modelled surface temperature, not a measurement. It starts from a typical hot day in Johor (air about 26–33 °C), adds solar heating that depends on the surface (roads heat most, then paving, open ground, grass, tree canopy and water), cuts it by 85% in shade, and cools areas within about 20 m of tree canopy.</p>
       <p><b>Building heights</b> come from OpenStreetMap where tagged; otherwise from the number of floors (3.2 m each) or a typical height for the building type. Estimated heights are shown lighter; click a building to correct one.</p>
-      <p>For measured temperatures from Landsat satellites, use the <a href="../heat-shade-mapper/" style="color:var(--acc2)">Urban Heat &amp; Shade Mapper</a>.</p>
+      <p><b>Landsat comparison</b> runs the model at 11:00 am on the chosen date, close to when Landsat passes over Johor, averages it over each 30 m Landsat pixel that is mostly open ground, and reports the correlation and the average gap. Landsat's thermal band is collected at 100 m and resampled to 30 m, so small features blur.</p>
+      <p>For a full hot-spot analysis of Landsat data, use the <a href="../heat-shade-mapper/" style="color:var(--acc2)">Urban Heat &amp; Shade Mapper</a>.</p>
     </details>
     <p class="foot">Buildings, trees and land cover © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Background © Esri. Developed by Dr. Noradila Rusli · Virtual City Analytics Lab, GRiSP Research Group, Universiti Teknologi Malaysia.</p>
   </section>
@@ -319,6 +355,7 @@ function lut(stops){const o=new Uint8Array(256*3);const hx=h=>[1,3,5].map(i=>par
 const RAMP=[[0,'#2c7bb6'],[.25,'#abd9e9'],[.5,'#ffffbf'],[.75,'#fdae61'],[1,'#d7191c']];
 const LUT=lut(RAMP);
 const SCALE={heat:{lo:28,hi:52,ticks:['28 °C','34','40','46','52 °C'],txt:'Modelled ground surface temperature at this time.'},
+             lst:{lo:28,hi:44,ticks:[],txt:'Landsat land surface temperature (measured), shown on open ground.'},
              sun:{lo:0,hi:12,ticks:['0 h','3','6','9','12 h'],txt:'Hours of direct sun between 7 am and 7 pm. Blue spots stay shaded most of the day.'}};
 $('legBar').style.background='linear-gradient(90deg,'+RAMP.map(s=>s[1]+' '+s[0]*100+'%').join(',')+')';
 function paint(vals,g,lo,hi){
@@ -397,15 +434,72 @@ async function computeSunHours(){
 }
 function setMode(m){
   S.mode=m;$('mHeat').setAttribute('aria-pressed',m==='heat');$('mSun').setAttribute('aria-pressed',m==='sun');
-  const sc=SCALE[m];$('legTicks').innerHTML=sc.ticks.map(t=>`<span>${t}</span>`).join('');$('legTxt').textContent=sc.txt;
-  $('hStat').textContent=m==='heat'?'Campus ground right now':'Campus ground over the day';
-  [['s1l','in shade','mean sun'],['s2l','mean surface','8 h+ sun'],['s3l','above 45 °C','3 h or less']].forEach(([id,a,b])=>$(id).textContent=m==='heat'?a:b);
+  const sc=SCALE[m];$('legTxt').textContent=sc.txt;
+  $('mLst').setAttribute('aria-pressed',m==='lst');
+  if(m==='lst'&&L)sc.ticks=L.ticks;
+  $('legTicks').innerHTML=sc.ticks.map(t=>`<span>${t}</span>`).join('');
+  $('hStat').textContent=m==='heat'?'Campus ground right now':m==='sun'?'Campus ground over the day':'Landsat vs the model';
+  const LB={heat:['in shade','mean surface','above 45 °C'],sun:['mean sun','8 h+ sun','3 h or less'],lst:['mean measured','model − Landsat','correlation r']}[m];
+  ['s1l','s2l','s3l'].forEach((id,k)=>$(id).textContent=LB[k]);
   if(!G)return;
-  if(m==='sun')computeSunHours();else schedule();
+  if(m==='sun')computeSunHours();else if(m==='lst')showLst();else schedule();
 }
 function regrow(){G=S.user.length?ground(true):M.base;sunHrs=null;map.getSource('trees').setData(treeGeo());
   try{localStorage.setItem('vcal-utm-twin-trees',JSON.stringify(S.user.map(t=>({ll:toLL(t.x,t.y),r:t.r}))))}catch(e){}
   if(S.mode==='sun')computeSunHours();schedule()}
+
+/* ---------- Landsat ---------- */
+let L=null;
+function ll2utm(lat,lon,zone){const a=6378137,f=1/298.257223563,e2=f*(2-f),ep=e2/(1-e2),k0=.9996,p=lat*rad,l=(lon-(zone*6-183))*rad;
+  const sp=Math.sin(p),cp=Math.cos(p),tp=Math.tan(p),Nn=a/Math.sqrt(1-e2*sp*sp),T=tp*tp,C=ep*cp*cp,A=cp*l;
+  const Mm=a*((1-e2/4-3*e2*e2/64-5*e2**3/256)*p-(3*e2/8+3*e2*e2/32+45*e2**3/1024)*Math.sin(2*p)+(15*e2*e2/256+45*e2**3/1024)*Math.sin(4*p)-(35*e2**3/3072)*Math.sin(6*p));
+  const E=k0*Nn*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep)*A**5/120)+5e5;
+  let No=k0*(Mm+Nn*tp*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep)*A**6/720));if(lat<0)No+=1e7;return [E,No]}
+function loadTiffLib(){return window.GeoTIFF?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js';s.onload=res;s.onerror=()=>rej(new Error('could not load the GeoTIFF reader'));document.head.appendChild(s)})}
+async function readLst(file){
+  await loadTiffLib();
+  const tiff=await GeoTIFF.fromArrayBuffer(await file.arrayBuffer()),img=await tiff.getImage(),band=(await img.readRasters({samples:[0]}))[0];
+  const w=img.getWidth(),h=img.getHeight(),gk=img.getGeoKeys()||{},code=gk.ProjectedCSTypeGeoKey||gk.GeographicTypeGeoKey,[ox,oy]=img.getOrigin(),[rx,ry]=img.getResolution(),nd=img.getGDALNoData();
+  let proj;
+  if(code===4326||(!gk.ProjectedCSTypeGeoKey&&Math.abs(ox)<=180&&Math.abs(oy)<=90))proj=(lon,lat)=>[lon,lat];
+  else if((code>32600&&code<32661)||(code>32700&&code<32761)){const z=code%100;proj=(lon,lat)=>ll2utm(lat,lon,z)}
+  else throw new Error('unsupported projection (EPSG '+code+'). Export in EPSG:4326 or a WGS 84 UTM zone such as EPSG:32648');
+  let kelvin=0,cnt=0;for(let k=0;k<band.length;k+=97){const v=band[k];if(Number.isFinite(v)&&v!==nd&&v>-100){cnt++;if(v>200)kelvin++}}
+  const off=cnt&&kelvin/cnt>.5?273.15:0;
+  const v=new Float32Array(N).fill(NaN),pix=new Int32Array(N).fill(-1);let hit=0;
+  for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
+    const [lon,lat]=toLL(X0+(gx+.5)*CELL,Y1-(gy+.5)*CELL),[E,No]=proj(lon,lat),c=Math.floor((E-ox)/rx),r=Math.floor((No-oy)/ry);
+    if(c<0||r<0||c>=w||r>=h)continue;const k=r*w+c;let t=band[k];if(t===nd||!Number.isFinite(t))continue;t-=off;if(t<0||t>80)continue;
+    const i=gy*GW+gx;v[i]=t;pix[i]=k;hit++}
+  if(hit<N*.05)throw new Error(hit?'the file covers only a small part of the campus':'the file does not cover the UTM Skudai campus');
+  const vals=[];for(let i=0;i<N;i+=7)if(v[i]===v[i]&&M.base.cls[i]<5)vals.push(v[i]);vals.sort((a,b)=>a-b);
+  const lo=Math.floor(vals[Math.floor(vals.length*.02)]||28),hi=Math.max(lo+4,Math.ceil(vals[Math.floor(vals.length*.98)]||44));
+  return {v,pix,lo,hi,cover:hit/N,ticks:[0,.25,.5,.75,1].map((f,j)=>{const t=Math.round(lo+(hi-lo)*f);return j===0||j===4?t+' °C':String(t)})};
+}
+function compareLst(){
+  if(!L)return;const sun=sunAt(11);drawShadows(wx,sun,false);const sh=readA(work),T=heat(sun,11,sh,M.base);
+  const sm=new Map();
+  for(let i=0;i<N;i++){const k=L.pix[i];if(k<0)continue;let o=sm.get(k);if(!o){o=[0,0,0,L.v[i]];sm.set(k,o)}o[2]++;if(M.base.cls[i]<5){o[0]+=T[i];o[1]++}}
+  let n=0,sx=0,sy=0,sxx=0,syy=0,sxy=0;
+  for(const [k,o] of sm){if(o[1]<o[2]*.5)continue;const x=o[0]/o[1],y=o[3];n++;sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y}
+  if(n<10){L.cmp=null;$('lstOut').textContent='Too few open-ground Landsat pixels to compare.';return}
+  const r=(n*sxy-sx*sy)/Math.sqrt((n*sxx-sx*sx)*(n*syy-sy*sy)),bias=(sx-sy)/n;L.cmp={r,bias,n,meas:sy/n};
+  $('lstOut').textContent=`Across ${n} Landsat pixels of open ground, the model at 11:00 am on ${S.date} correlates with the measured temperature at r = ${r.toFixed(2)} and runs ${Math.abs(bias).toFixed(1)} °C ${bias>=0?'warmer':'cooler'} on average (measured mean ${(sy/n).toFixed(1)} °C).`;
+  if(S.mode==='lst')showLst();
+}
+function showLst(){
+  if(!L||!G)return;SCALE.lst.ticks=L.ticks;$('legTicks').innerHTML=L.ticks.map(t=>`<span>${t}</span>`).join('');
+  map.getSource('heat').updateImage({url:paint(L.v,G,L.lo,L.hi),coordinates:CORNERS});
+  const c=L.cmp;$('s1').textContent=c?c.meas.toFixed(1)+' °C':'–';$('s2').textContent=c?(c.bias>=0?'+':'−')+Math.abs(c.bias).toFixed(1)+' °C':'–';$('s3').textContent=c?c.r.toFixed(2):'–';
+}
+$('lstFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  if(!G){$('lstMsg').textContent='Wait for the campus model to finish loading, then choose the file again.';return}
+  $('lstMsg').textContent='Reading '+f.name+'…';
+  try{L=await readLst(f);$('lstMsg').textContent=`Loaded ${f.name}: covers ${Math.round(L.cover*100)}% of the campus model.`;$('mLst').hidden=false;compareLst();setMode('lst')}
+  catch(err){$('lstMsg').textContent='Could not use that file: '+(err&&err.message||err)+'.'}
+  e.target.value=''});
+$('copyGee').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('gee').textContent);$('copyMsg').textContent='Copied'}catch(e){$('copyMsg').textContent='Select the text below and copy it'}});
+$('mLst').addEventListener('click',()=>setMode('lst'));
 
 /* ---------- inspector ---------- */
 const CLS=['Open ground','Grass','Paving or car park','Road','Under tree canopy','Water','Building'];
@@ -432,14 +526,14 @@ function inspectPoint(x,y){
   for(let s=0;s<48;s++){const t=7+s*.25+.125,sun=sunAt(t);const sh=c===4||shadedAt(x,y,sun,near);if(!sh&&sun.alt>0)hrs+=.25;
     cells+=`<i style="background:${sh?'#34404c':'#f2b33d'}" title="${fmtT(7+s*.25)}"></i>`}
   const T=cur?cur.T[i]:NaN,shNow=c===4||(cur&&cur.shade[i]>127);
-  $('insp').innerHTML=`<dl><dt>Surface</dt><dd>${CLS[c]}</dd><dt>At ${fmtT(S.t)}</dt><dd>${T===T?T.toFixed(1)+' °C':'–'} · ${shNow?'in shade':'in full sun'}</dd><dt>Direct sun</dt><dd>${hrs.toFixed(1)} hours, 7 am–7 pm</dd></dl>
+  $('insp').innerHTML=`<dl><dt>Surface</dt><dd>${CLS[c]}</dd><dt>At ${fmtT(S.t)}</dt><dd>${T===T?T.toFixed(1)+' °C':'–'} · ${shNow?'in shade':'in full sun'}</dd><dt>Direct sun</dt><dd>${hrs.toFixed(1)} hours, 7 am–7 pm</dd>${L&&L.v[i]===L.v[i]?`<dt>Landsat</dt><dd>${L.v[i].toFixed(1)} °C measured</dd>`:''}</dl>
     <div class="strip" aria-label="Sun (yellow) and shade (grey) through the day">${cells}</div><div class="strip-t"><span>7 am</span><span>10</span><span>1 pm</span><span>4</span><span>7 pm</span></div>`;
 }
 function inspectBuilding(b){
   map.setFilter('bld-sel',['==',['get','id'],b.id]);
   $('insp').innerHTML=`<dl><dt>Building</dt><dd>${esc(b.n||'Unnamed')} </dd><dt>Type</dt><dd>${esc(b.t)}</dd><dt>Height</dt><dd>${b.h} m ${b.u?'(set by you)':b.e?'(estimated)':'(from OpenStreetMap)'}</dd></dl>
    <div class="row"><input type="number" id="hIn2" min="2" max="200" step="0.5" value="${b.h}" aria-label="New height in metres"><button class="pri" id="hSet">Set height</button></div>`;
-  $('hSet').addEventListener('click',()=>{const v=parseFloat($('hIn2').value);if(!(v>=2&&v<=200))return;b.h=v;b.e=0;b.u=1;map.getSource('bld').setData(bldGeo());sunHrs=null;if(S.mode==='sun')computeSunHours();schedule();inspectBuilding(b)});
+  $('hSet').addEventListener('click',()=>{const v=parseFloat($('hIn2').value);if(!(v>=2&&v<=200))return;b.h=v;b.e=0;b.u=1;map.getSource('bld').setData(bldGeo());sunHrs=null;compareLst();if(S.mode==='sun')computeSunHours();schedule();inspectBuilding(b)});
 }
 map.on('click',e=>{
   if(!G)return;const [x,y]=toM(e.lngLat.lng,e.lngLat.lat);
@@ -454,7 +548,7 @@ map.on('mouseleave','bld',()=>{map.getCanvas().style.cursor=S.plant?'crosshair':
 /* ---------- controls ---------- */
 S.date=new Date(Date.now()+8*36e5).toISOString().slice(0,10);$('date').value=S.date;
 $('time').addEventListener('input',e=>{S.t=+e.target.value;schedule()});
-$('date').addEventListener('change',e=>{if(!e.target.value)return;S.date=e.target.value;sunHrs=null;if(S.mode==='sun')computeSunHours();schedule()});
+$('date').addEventListener('change',e=>{if(!e.target.value)return;S.date=e.target.value;sunHrs=null;compareLst();if(S.mode==='sun')computeSunHours();schedule()});
 let timer=null;
 $('play').addEventListener('click',()=>{
   if(timer){clearInterval(timer);timer=null;$('play').textContent='Play day';$('play').setAttribute('aria-pressed','false');return}
