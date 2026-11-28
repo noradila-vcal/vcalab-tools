@@ -1,0 +1,67 @@
+# VCAL Tools: Virtual City Analytics Lab
+
+Free, browser-based urban analytics tools from the GRiSP Research Group, Universiti Teknologi Malaysia.
+
+| Tool | Folder | Web address after publishing |
+|---|---|---|
+| Landing page (lists all tools) | `/` | `https://noradila-vcal.github.io/vcalab-tools/` |
+| Mangrove Carbon Hub | `mangrove-carbon-hub/` | `https://noradila-vcal.github.io/vcalab-tools/mangrove-carbon-hub/` |
+| GeoAI Segmentation | `geoai-segmentation/` | `https://noradila-vcal.github.io/vcalab-tools/geoai-segmentation/` |
+| ReviewLens | `reviewlens/` | `https://noradila-vcal.github.io/vcalab-tools/reviewlens/` |
+| GeoLens Studio | `geolens-studio/` | `https://noradila-vcal.github.io/vcalab-tools/geolens-studio/` |
+
+
+
+---
+
+## Publish it (no coding, about 10 minutes)
+
+1. **Create a free GitHub account** at https://github.com/signup (skip this if you have one).
+2. **Create the repository.** Click **+** (top right) › **New repository**.
+   - Repository name: `vcalab-tools` (keep this exact name, because the "page not found" link uses it)
+   - Visibility: **Public** (free GitHub Pages needs a public repository)
+   - Click **Create repository**.
+3. **Upload the files.** On the new repository page, click **uploading an existing file**.
+   - Unzip `vcalab-tools.zip` on your computer.
+   - Open the unzipped `vcalab-tools` folder, select **everything inside it** (the four tool folders, `index.html`, `404.html` and `README.md`) and drag it onto the GitHub page. Drag the contents, not the outer folder.
+   - Wait until all files are listed, then click **Commit changes**.
+4. **Turn on GitHub Pages.** Go to **Settings** › **Pages**.
+   - Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+   - Branch: **main**, folder: **/ (root)**. Click **Save**.
+5. **Wait 1–3 minutes,** then refresh the Pages settings. Your address appears at the top: `https://noradila-vcal.github.io/vcalab-tools/`.
+
+## Update a tool later
+
+Open the tool's folder on GitHub (for example `reviewlens/`), click **Add file** › **Upload files**, and drop in the new version **renamed to `index.html`**. Click **Commit changes**. The site updates in about a minute, and GitHub keeps every earlier version under **History**.
+
+## Add a new tool
+
+Create a new folder with a short lowercase name (for example `heat-explorer`) and upload the tool into it as `index.html`. Then add a card for it to the landing page (`index.html`), or ask Claude to add one.
+
+---
+
+## Check that each tool works (do this after publishing)
+
+Open each address in Chrome or Edge, then on a phone, and run one small job from start to finish.
+
+| Tool | Quick test | Online services it relies on |
+|---|---|---|
+| Mangrove Carbon Hub | Choose the "Matang mangroves" preset › **Run Analysis** at 20 m | Element84 Earth Search (Sentinel-2), Microsoft Planetary Computer (ESA WorldCover), Esri and OpenStreetMap map tiles |
+| GeoAI Segmentation | **New study** › upload 2–3 street photos › **Run segmentation** with DeepLab v3 | TensorFlow.js DeepLab model (downloaded once from Google), Esri map tiles |
+| ReviewLens | **Load sample data** › **Run VADER** › open **Dashboard** | VADER lexicon from GitHub. Optional: Google Places API, Apify |
+| GeoLens Studio | Upload a small GeoJSON or CSV with coordinates › try **Analysis › Buffer zones** | Esri and OpenStreetMap map tiles. Optional: Gemini, Groq or OpenRouter for the Geo Agent |
+
+If a tool loads but shows no data, the outside service is usually the cause (temporarily down, or it changed its rules), not your files. Try again later.
+
+## Good practice for a public site
+
+- **Restrict API keys.** If you use a Google API key in ReviewLens, restrict it in Google Cloud Console to **HTTP referrers** `https://noradila-vcal.github.io/*`, so nobody else can use it.
+- **Saved keys are per browser.** GeoLens Studio and the other tools keep saved keys and studies in the visitor's own browser, not on GitHub. All tools on this site share one web address, so only host your own trusted tools here.
+- **Library versions.** The tools load fixed library versions, except GeoLens Studio, which loads `@turf/turf@7` (the newest 7.x). If GeoLens Studio ever breaks after a Turf update, change that line to an exact version.
+- **Re-test every few months,** and after any update to a tool.
+
+## Credits and data
+
+Contains modified Copernicus Sentinel data (Element84 Earth Search). ESA WorldCover 10 m 2021 © ESA, CC BY 4.0, via Microsoft Planetary Computer. Basemaps © Esri and OpenStreetMap contributors. VADER: Hutto & Gilbert (2014). DeepLab models: TensorFlow.js and VainF/DeepLabV3Plus-Pytorch (Cityscapes).
+
+© Virtual City Analytics Lab · GRiSP Research Group, Universiti Teknologi Malaysia
