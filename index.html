@@ -110,6 +110,14 @@ footer{padding:28px 0 40px;color:var(--mut);font-size:14px;border-top:1px solid 
       <div class="tags"><span>Landsat LST</span><span>Getis-Ord Gi*</span><span>GeoTIFF, CSV</span></div>
       <a class="btn" href="heat-shade-mapper/">Open Urban Heat &amp; Shade Mapper</a>
     </article>
+
+    <article class="tool">
+      <div class="tool-h"><div class="ic" style="background:#fff0e2"><svg viewBox="0 0 24 24" fill="none" stroke="#b5561a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20V10l4-2v12"/><path d="M9 20V6l5-2v16"/><path d="M14 20v-8h4v8"/><circle cx="19" cy="5" r="2"/></svg></div>
+        <div><h2>UTM Campus Digital Twin</h2><p class="one">3D heat and shade across UTM Skudai, hour by hour</p></div></div>
+      <p class="d">A 3D model of the UTM Skudai campus built from OpenStreetMap. Move the sun through any day to watch building and tree shadows sweep the campus, see modelled ground temperatures and hours of direct sun, click any spot for its sun-and-shade timeline, correct building heights, and plant trees to estimate the extra shade and cooling.</p>
+      <div class="tags"><span>3D buildings</span><span>Sun &amp; shadows</span><span>Tree scenarios</span></div>
+      <a class="btn" href="utm-digital-twin/">Open UTM Campus Digital Twin</a>
+    </article>
   </section>
 </main>
 
@@ -117,8 +125,8 @@ footer{padding:28px 0 40px;color:var(--mut);font-size:14px;border-top:1px solid 
   <div class="wrap two">
     <h2>Good to know</h2>
     <ul class="notes">
-      <li><b>Your data stays with you</b><span>All six tools do their processing inside your own browser, and your files are never uploaded to a server of ours. Only what a step needs goes out: Mangrove Carbon Hub sends your area's outline box to the satellite data catalogues, 15-Minute City Explorer asks OpenStreetMap for the streets around the point you click, and ReviewLens and GeoLens Studio send data only to the review or AI service you choose.</span></li>
-      <li><b>An internet connection is needed</b><span>The tools load free map, satellite and model libraries when they open. Mangrove Carbon Hub also reads Sentinel-2 and ESA WorldCover data live, and Urban Heat &amp; Shade Mapper loads Esri background maps. The demo district in the Heat &amp; Shade Mapper uses simulated values; load your own raster for real results.</span></li>
+      <li><b>Your data stays with you</b><span>All the tools do their processing inside your own browser, and your files are never uploaded to a server of ours. Only what a step needs goes out: Mangrove Carbon Hub sends your area's outline box to the satellite data catalogues, 15-Minute City Explorer asks OpenStreetMap for the streets around the point you click, UTM Campus Digital Twin asks OpenStreetMap for the campus buildings and trees, and ReviewLens and GeoLens Studio send data only to the review or AI service you choose.</span></li>
+      <li><b>An internet connection is needed</b><span>The tools load free map, satellite and model libraries when they open. Mangrove Carbon Hub also reads Sentinel-2 and ESA WorldCover data live, and Urban Heat &amp; Shade Mapper loads Esri background maps. The demo district in the Heat &amp; Shade Mapper uses simulated values; load your own raster for real results. Temperatures in the UTM Campus Digital Twin are modelled from land cover and sun position, not measured.</span></li>
       <li><b>Use a recent desktop browser for big jobs</b><span>Chrome, Edge, Firefox or Safari all work. Large study areas and many photos need a computer rather than a phone.</span></li>
       <li><b>Your own API keys</b><span>Keys for Google, Apify or AI providers stay in your browser and are sent only to that provider. Do not use these tools on a shared computer with your keys saved.</span></li>
     </ul>

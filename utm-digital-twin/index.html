@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UTM Campus Digital Twin · Heat &amp; Shade</title>
+<meta name="description" content="3D digital twin of the UTM Skudai campus: building shadows through the day, modelled surface heat, hours of sun and a plant-a-tree scenario. Virtual City Analytics Lab, GRiSP, UTM.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='none' stroke='%232f63f0' stroke-width='12'/%3E%3Ccircle cx='50' cy='50' r='28' fill='%2311151a'/%3E%3Ccircle cx='57' cy='44' r='12' fill='%23f08a3a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+/* VOICE: calm lab instrument, precise and quiet; the map does the talking.
+   IDEA: a sundial laid over the campus: one time slider moves the sun and every shadow follows.
+   PICTURE: full-screen tilted 3D campus with heat on the ground and live shadows.
+   COLOUR and TYPE: VCAL night #11151a panel, blue #2f63f0 accent, heat ramp blue to red; Space Grotesk + Inter.
+   LAYOUT: map fills the screen, a 360px control panel on the left; a bottom sheet on phones. */
+:root{--night:#11151a;--panel:#151a20;--ink:#eef1f4;--mut:#9aa4ae;--rule:#262d35;--acc:#2f63f0;--acc2:#86a6ff;--hot:#f08a3a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0;line-height:1.15}
+#map{position:absolute;inset:0 0 0 372px}
+#panel{position:absolute;top:0;left:0;bottom:0;width:372px;background:var(--panel);border-right:1px solid var(--rule);overflow-y:auto;padding:18px 20px 28px;display:flex;flex-direction:column;gap:18px}
+.brand{display:flex;gap:10px;align-items:center}
+.brand svg{width:30px;height:30px;flex:none}
+.brand a{color:var(--mut);font-size:13px;text-decoration:none}
+.brand a:hover{color:var(--ink)}
+h1{font-size:22px}
+.sub{color:var(--mut);font-size:13.5px;margin:4px 0 0}
+section{border-top:1px solid var(--rule);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+h2{font-size:15px;color:var(--ink)}
+label.l{font-size:13px;color:var(--mut)}
+.clock{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#tval{font:600 34px/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#sunTxt{color:var(--mut);font-size:13px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--hot);height:28px}
+input[type=date],select,input[type=number]{font:16px Inter,sans-serif;background:#0f1318;color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;min-height:40px;color-scheme:dark}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+button{font:600 14px Inter,sans-serif;min-height:40px;border-radius:999px;border:1px solid var(--rule);background:#1d232b;color:var(--ink);padding:0 16px;cursor:pointer}
+button:hover{background:#252c35}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.pri:hover{background:#2453d4}
+button[aria-pressed=true]{background:#3a2a1c;border-color:var(--hot);color:#ffd3b0}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#0f1318;border:1px solid var(--rule);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;min-height:36px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:#262e38;color:var(--ink)}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.tg label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;min-height:32px}
+.tg input{accent-color:var(--acc);width:18px;height:18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:#0f1318;border:1px solid var(--rule);border-radius:10px;padding:10px}
+.stat b{display:block;font:600 22px/1.1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:12px;color:var(--mut);line-height:1.3;display:block;margin-top:4px}
+.leg .bar{height:12px;border-radius:6px}
+.leg .ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:4px;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mut)}
+.out{background:#10241a;border:1px solid #24563a;border-radius:10px;padding:10px 12px;font-size:14px}
+.out:empty{display:none}
+#insp{font-size:14px}
+#insp dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0}
+#insp dt{color:var(--mut)}#insp dd{margin:0;font-variant-numeric:tabular-nums}
+.strip{display:grid;grid-template-columns:repeat(48,1fr);height:18px;border-radius:4px;overflow:hidden;margin-top:6px}
+.strip i{display:block}
+.strip-t{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut)}
+details{font-size:13px;color:var(--mut)}
+details summary{cursor:pointer;color:var(--ink);font-size:14px;min-height:32px}
+details p{margin:6px 0}
+.foot{font-size:12px;color:var(--mut)}
+.foot a{color:var(--acc2)}
+#loader{position:absolute;inset:0 0 0 372px;display:grid;place-items:center;background:rgba(17,21,26,.72);z-index:5;text-align:center;padding:20px}
+#loader[hidden]{display:none}
+#loader .box{max-width:360px}
+#loader .spin{width:38px;height:38px;border:3px solid #2a323c;border-top-color:var(--hot);border-radius:50%;margin:0 auto 14px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#hint{position:absolute;left:calc(372px + 16px);top:14px;z-index:4;background:rgba(17,21,26,.86);border:1px solid var(--rule);border-radius:999px;padding:8px 14px;font-size:13.5px;pointer-events:none}
+#hint[hidden]{display:none}
+.maplibregl-ctrl-attrib{font-size:11px}
+@media(prefers-reduced-motion:reduce){#loader .spin{animation:none}}
+@media(max-width:760px){
+  #map,#loader{inset:0 0 48vh 0}
+  #panel{top:auto;height:48vh;width:auto;right:0;border-right:0;border-top:1px solid var(--rule);border-radius:16px 16px 0 0}
+  #hint{left:12px;right:12px;text-align:center}
+}
+</style>
+</head>
+<body>
+<div id="map" aria-label="3D map of UTM Skudai campus"></div>
+<div id="hint" hidden>Click the map to plant a tree</div>
+<div id="loader"><div class="box"><div class="spin"></div><p id="ldTxt">Loading campus buildings and trees from OpenStreetMap…</p><button id="retry" class="pri" hidden>Try again</button></div></div>
+
+<aside id="panel">
+  <div>
+    <div class="brand">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" fill="none" stroke="#5a86ff" stroke-width="8" stroke-linecap="round" stroke-dasharray="222 48.2"/><circle cx="86.5" cy="27.2" r="6" fill="#5a86ff"/><circle cx="50" cy="50" r="31" fill="#2a323c"/><circle cx="56" cy="44" r="11" fill="#f08a3a"/></svg>
+      <a href="../">Virtual City Analytics Lab · tools</a>
+    </div>
+    <h1 style="margin-top:12px">UTM Campus Digital Twin</h1>
+    <p class="sub">Heat and shade across UTM Skudai, hour by hour</p>
+  </div>
+
+  <section aria-labelledby="hWhen">
+    <h2 id="hWhen">When</h2>
+    <div class="clock"><div id="tval">2:00 pm</div><div id="sunTxt"></div></div>
+    <input id="time" type="range" min="7" max="19" step="0.25" value="14" aria-label="Time of day">
+    <div class="row">
+      <input id="date" type="date" aria-label="Date">
+      <button id="play" style="flex:0 0 auto" aria-pressed="false">Play day</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="hShow">
+    <h2 id="hShow">Show</h2>
+    <div class="seg" role="group" aria-label="Map view">
+      <button id="mHeat" aria-pressed="true">Heat now</button>
+      <button id="mSun" aria-pressed="false">Sun hours (day)</button>
+    </div>
+    <div class="leg"><div class="bar" id="legBar"></div><div class="ticks" id="legTicks"></div><p class="note" id="legTxt" style="margin-top:4px"></p></div>
+    <div class="tg">
+      <label><input type="checkbox" id="tShadow" checked> Shadows</label>
+      <label><input type="checkbox" id="tHeat" checked> Heat layer</label>
+      <label><input type="checkbox" id="tBld" checked> 3D buildings</label>
+      <label><input type="checkbox" id="tTree" checked> Trees</label>
+    </div>
+    <div class="row"><label class="l" for="base" style="flex:0 0 auto">Background</label>
+      <select id="base"><option value="sat">Satellite</option><option value="gray">Light map</option></select></div>
+  </section>
+
+  <section aria-labelledby="hStat">
+    <h2 id="hStat">Campus ground right now</h2>
+    <div class="stats">
+      <div class="stat"><b id="s1">–</b><span id="s1l">in shade</span></div>
+      <div class="stat"><b id="s2">–</b><span id="s2l">mean surface</span></div>
+      <div class="stat"><b id="s3">–</b><span id="s3l">above 45 °C</span></div>
+    </div>
+    <p class="note">Open ground, paths, roads and lawns. Roofs and water are left out.</p>
+  </section>
+
+  <section aria-labelledby="hWhat">
+    <h2 id="hWhat">What if we plant trees?</h2>
+    <div class="row">
+      <button id="plant" aria-pressed="false">Plant trees</button>
+      <select id="crown" aria-label="Tree size"><option value="6">Small · 6 m crown</option><option value="10" selected>Medium · 10 m</option><option value="14">Large · 14 m</option></select>
+    </div>
+    <div class="row"><button id="undo">Undo</button><button id="clear">Clear trees</button></div>
+    <div class="out" id="wiOut"></div>
+  </section>
+
+  <section aria-labelledby="hIn">
+    <h2 id="hIn">Inspect</h2>
+    <div id="insp"><p class="note">Click a spot on the map to see its surface temperature and when it gets sun. Click a building to check or change its height.</p></div>
+  </section>
+
+  <section>
+    <div class="row"><button id="dlPng">Save map image</button><button id="dlTrees">Download trees</button></div>
+    <details>
+      <summary>How the model works</summary>
+      <p><b>Shadows</b> are cast by every building, woodland and tree using the sun's real position for UTM on the chosen date and time.</p>
+      <p><b>Heat</b> is a modelled surface temperature, not a measurement. It starts from a typical hot day in Johor (air about 26–33 °C), adds solar heating that depends on the surface (roads heat most, then paving, open ground, grass, tree canopy and water), cuts it by 85% in shade, and cools areas within about 20 m of tree canopy.</p>
+      <p><b>Building heights</b> come from OpenStreetMap where tagged; otherwise from the number of floors (3.2 m each) or a typical height for the building type. Estimated heights are shown lighter; click a building to correct one.</p>
+      <p>For measured temperatures from Landsat satellites, use the <a href="../heat-shade-mapper/" style="color:var(--acc2)">Urban Heat &amp; Shade Mapper</a>.</p>
+    </details>
+    <p class="foot">Buildings, trees and land cover © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Background © Esri. Developed by Dr. Noradila Rusli · Virtual City Analytics Lab, GRiSP Research Group, Universiti Teknologi Malaysia.</p>
+  </section>
+</aside>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+/* ---------- geometry frame ---------- */
+const BBOX={s:1.548,w:103.622,n:1.573,e:103.653};
+const CELL=2.5, rad=Math.PI/180;
+const lat0=(BBOX.s+BBOX.n)/2, lon0=(BBOX.w+BBOX.e)/2;
+const KX=111320*Math.cos(lat0*rad), KY=110574;
+const toM=(lon,lat)=>[(lon-lon0)*KX,(lat-lat0)*KY];
+const toLL=(x,y)=>[lon0+x/KX,lat0+y/KY];
+const X0=(BBOX.w-lon0)*KX, Y1=(BBOX.n-lat0)*KY;
+const GW=Math.ceil(((BBOX.e-lon0)*KX-X0)/CELL), GH=Math.ceil((Y1-(BBOX.s-lat0)*KY)/CELL), N=GW*GH;
+const XE=X0+GW*CELL, YB=Y1-GH*CELL;
+const CORNERS=[toLL(X0,Y1),toLL(XE,Y1),toLL(XE,YB),toLL(X0,YB)];
+const px=x=>(x-X0)/CELL, py=y=>(Y1-y)/CELL;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- sun position (after SunCalc, V. Agafonkin) ---------- */
+function sunPos(ms,lat,lon){
+  const d=ms/864e5-0.5+2440588-2451545;
+  const M=rad*(357.5291+0.98560028*d);
+  const C=rad*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M));
+  const L=M+C+rad*102.9372+Math.PI, e=rad*23.4397;
+  const dec=Math.asin(Math.sin(e)*Math.sin(L));
+  const ra=Math.atan2(Math.sin(L)*Math.cos(e),Math.cos(L));
+  const H=rad*(280.16+360.9856235*d)+rad*lon-ra, phi=rad*lat;
+  const alt=Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(H));
+  const az=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(dec)*Math.cos(phi));
+  return {alt:alt/rad,az:((az/rad+180)%360+360)%360};
+}
+const S={date:'',t:14,mode:'heat',plant:false,user:[],sel:null};
+function sunAt(h){const [Y,Mo,D]=S.date.split('-').map(Number);return sunPos(Date.UTC(Y,Mo-1,D)+(h-8)*36e5,lat0,lon0)}
+const fmtT=h=>{const hh=Math.floor(h+1e-6),mm=Math.round((h-hh)*60);return ((hh+11)%12+1)+':'+String(mm).padStart(2,'0')+(hh<12?' am':' pm')};
+const COMP=['north','north-east','east','south-east','south','south-west','west','north-west'];
+
+/* ---------- data from OpenStreetMap ---------- */
+const DATA={B:[],CAN:[],ROWS:[],TREES:[],G:[],P:[],W:[],R:[]};
+const HDEF={house:6,detached:6,terrace:7,residential:9,apartments:15,dormitory:12,hostel:12,university:12,college:12,school:9,commercial:9,office:12,retail:6,mosque:12,church:10,hospital:12,library:12,stadium:14,sports_hall:10,roof:4,shed:3,garage:3,garages:3,hut:3,kiosk:3,service:4,construction:6,industrial:8,warehouse:8,toilets:3,transportation:5,yes:9};
+const RW={motorway:22,trunk:18,primary:14,secondary:11,tertiary:9,residential:7,unclassified:7,service:5};
+const PAVED=/asphalt|concrete|paved|tartan|acrylic|paving|sett|artificial/;
+function parse(els){
+  let id=0;const D={B:[],CAN:[],ROWS:[],TREES:[],G:[],P:[],W:[],R:[]};
+  const closed=g=>g&&g.length>3&&g[0].lat===g[g.length-1].lat&&g[0].lon===g[g.length-1].lon;
+  const addArea=(t,ring,el)=>{
+    if(t.building&&t.building!=='no'){
+      let h=parseFloat(t.height),est=false;
+      if(!(h>0)){const lv=parseFloat(t['building:levels']);if(lv>0)h=lv*3.2+(t.roof?0:1);else h=HDEF[t.building]||9;est=true}
+      D.B.push({id:++id,r:ring,h:Math.round(h*10)/10,e:est?1:0,n:t.name||t['name:en']||'',t:t.building});return}
+    if(t.natural==='wood'||t.landuse==='forest')return D.CAN.push({r:ring,h:parseFloat(t.height)||14});
+    if(t.natural==='scrub')return D.CAN.push({r:ring,h:3});
+    if(t.natural==='water'||t.water||t.landuse==='reservoir'||t.landuse==='basin')return D.W.push(ring);
+    if(t.amenity==='parking')return D.P.push(ring);
+    if(t.leisure==='pitch'&&PAVED.test(t.surface||''))return D.P.push(ring);
+    if(/^(grass|meadow|recreation_ground|village_green)$/.test(t.landuse||'')||/^(park|pitch|garden|golf_course)$/.test(t.leisure||'')||t.natural==='grassland')return D.G.push(ring);
+    if(t.highway&&t.area==='yes')D.P.push(ring);
+  };
+  for(const el of els){
+    const t=el.tags||{};
+    if(el.type==='node'){if(t.natural==='tree'){const cr=parseFloat(t.diameter_crown);D.TREES.push({p:[el.lon,el.lat],r:cr>0?cr/2:3.5,h:parseFloat(t.height)||8})}continue}
+    if(el.type==='way'&&el.geometry){
+      const g=el.geometry,ll=g.map(p=>[+p.lon.toFixed(7),+p.lat.toFixed(7)]);
+      if(t.natural==='tree_row'){D.ROWS.push({l:ll,h:parseFloat(t.height)||8});continue}
+      if(t.highway&&t.area!=='yes'&&RW[t.highway]){D.R.push({l:ll,w:RW[t.highway]});continue}
+      if(closed(g))addArea(t,ll,el);continue}
+    if(el.type==='relation'&&el.members)for(const m of el.members)if(m.role==='outer'&&closed(m.geometry))addArea(t,m.geometry.map(p=>[+p.lon.toFixed(7),+p.lat.toFixed(7)]),el);
+  }
+  return D;
+}
+const CACHE='vcal-utm-twin-osm-v1';
+async function loadOSM(){
+  try{const c=JSON.parse(localStorage.getItem(CACHE)||'null');if(c&&Date.now()-c.at<30*864e5&&c.d.B.length)return c.d}catch(e){}
+  const b=`(${BBOX.s},${BBOX.w},${BBOX.n},${BBOX.e})`;
+  const q=`[out:json][timeout:90];(way["building"]${b};relation["building"]${b};node["natural"="tree"]${b};way["natural"~"^(wood|scrub|water|grassland|tree_row)$"]${b};way["water"]${b};way["landuse"~"^(forest|grass|meadow|recreation_ground|village_green|reservoir|basin)$"]${b};way["leisure"~"^(park|pitch|garden|golf_course)$"]${b};way["amenity"="parking"]${b};way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|service)$"]${b};);out geom;`;
+  const eps=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+  let err;
+  for(const u of eps){
+    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+      if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=parse(j.elements||[]);
+      if(!d.B.length)throw new Error('no buildings returned');
+      try{localStorage.setItem(CACHE,JSON.stringify({at:Date.now(),d}))}catch(e){}
+      return d}catch(e){err=e}
+  }
+  throw err;
+}
+
+/* ---------- rasters ---------- */
+const mk=()=>{const c=document.createElement('canvas');c.width=GW;c.height=GH;return c};
+const work=mk(), wx=work.getContext('2d',{willReadFrequently:true});
+const shc=mk(), shx=shc.getContext('2d',{willReadFrequently:true});
+const outc=mk(), ox=outc.getContext('2d');
+const ringM=r=>r.map(([lo,la])=>toM(lo,la));
+function path(c,ring,dx=0,dy=0){c.beginPath();for(let i=0;i<ring.length;i++){const X=px(ring[i][0])+dx,Y=py(ring[i][1])+dy;i?c.lineTo(X,Y):c.moveTo(X,Y)}c.closePath()}
+function line(c,l,w,dx=0,dy=0){c.lineWidth=w/CELL;c.beginPath();l.forEach((p,i)=>{const X=px(p[0])+dx,Y=py(p[1])+dy;i?c.lineTo(X,Y):c.moveTo(X,Y)});c.stroke()}
+function circ(c,x,y,r,dx=0,dy=0){c.beginPath();c.arc(px(x)+dx,py(y)+dy,Math.max(r/CELL,.7),0,7);c.fill()}
+function mask(draw,c=wx){c.clearRect(0,0,GW,GH);c.fillStyle='#000';c.strokeStyle='#000';c.lineCap='round';c.lineJoin='round';draw(c);const d=c.getImageData(0,0,GW,GH).data,m=new Uint8Array(N);for(let i=0;i<N;i++)m[i]=d[i*4+3];return m}
+let M={},B=[],CAN=[],ROWS=[],TREES=[];
+const allTrees=u=>u?TREES.concat(S.user):TREES;
+function buildStatic(){
+  B=DATA.B.map(b=>{const r=ringM(b.r);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const [x,y] of r){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}return {...b,m:r,bb:[x0,y0,x1,y1]}});
+  CAN=DATA.CAN.map(c=>({h:c.h,m:ringM(c.r)}));
+  ROWS=DATA.ROWS.map(r=>({h:r.h,m:ringM(r.l)}));
+  TREES=DATA.TREES.map(t=>{const [x,y]=toM(...t.p);return {x,y,r:t.r,h:t.h}});
+  M.B=mask(c=>B.forEach(b=>{path(c,b.m);c.fill()}));
+  M.W=mask(c=>DATA.W.forEach(r=>{path(c,ringM(r));c.fill()}));
+  M.G=mask(c=>DATA.G.forEach(r=>{path(c,ringM(r));c.fill()}));
+  M.P=mask(c=>DATA.P.forEach(r=>{path(c,ringM(r));c.fill()}));
+  M.R=mask(c=>DATA.R.forEach(r=>line(c,ringM(r.l),r.w)));
+  M.base=ground(false);
+}
+/* class codes: 0 open ground, 1 grass, 2 paving, 3 road, 4 tree canopy, 5 water, 6 building */
+function ground(withUser){
+  const can=mask(c=>{CAN.forEach(p=>{path(c,p.m);c.fill()});ROWS.forEach(r=>line(c,r.m,8));allTrees(withUser).forEach(t=>circ(c,t.x,t.y,t.r))});
+  const cls=new Uint8Array(N);
+  for(let i=0;i<N;i++)cls[i]=M.B[i]>127?6:M.W[i]>127?5:can[i]>127?4:M.R[i]>127?3:M.P[i]>127?2:M.G[i]>127?1:0;
+  const R=8,W1=GW+1,I=new Float32Array(W1*(GH+1));
+  for(let y=0;y<GH;y++){let s=0;for(let x=0;x<GW;x++){s+=cls[y*GW+x]===4?1:0;I[(y+1)*W1+x+1]=I[y*W1+x+1]+s}}
+  const near=new Float32Array(N);
+  for(let y=0;y<GH;y++){const ya=Math.max(0,y-R),yb=Math.min(GH,y+R+1);for(let x=0;x<GW;x++){const xa=Math.max(0,x-R),xb=Math.min(GW,x+R+1);near[y*GW+x]=(I[yb*W1+xb]-I[ya*W1+xb]-I[yb*W1+xa]+I[ya*W1+xa])/((yb-ya)*(xb-xa))}}
+  return {cls,near};
+}
+const shadowK=sun=>Math.min(1/Math.tan(Math.max(sun.alt,.5)*rad),12);
+function drawShadows(c,sun,withUser){
+  c.clearRect(0,0,GW,GH);c.fillStyle='#000';c.strokeStyle='#000';c.lineCap='round';c.lineJoin='round';
+  if(sun.alt<=0.5){c.fillRect(0,0,GW,GH);return}
+  const k=shadowK(sun),ux=-Math.sin(sun.az*rad)*k/CELL,uy=Math.cos(sun.az*rad)*k/CELL;
+  const prism=(ring,h)=>{const dx=ux*h,dy=uy*h;path(c,ring);c.fill();path(c,ring,dx,dy);c.fill();
+    for(let i=0;i<ring.length-1;i++){const a=ring[i],b=ring[i+1],ax=px(a[0]),ay=py(a[1]),bx=px(b[0]),by=py(b[1]);c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.lineTo(bx+dx,by+dy);c.lineTo(ax+dx,ay+dy);c.closePath();c.fill()}};
+  B.forEach(b=>prism(b.m,b.h));CAN.forEach(p=>prism(p.m,p.h));
+  ROWS.forEach(r=>line(c,r.m,8,ux*r.h*.7,uy*r.h*.7));
+  allTrees(withUser).forEach(t=>circ(c,t.x,t.y,t.r,ux*t.h*.7,uy*t.h*.7));
+}
+const readA=cv=>{const d=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,GW,GH).data,m=new Uint8Array(N);for(let i=0;i<N;i++)m[i]=d[i*4+3];return m};
+const GAIN=[12,8,17,20,3,2,0];
+function heat(sun,h,shade,g){
+  const s=Math.max(0,Math.sin(sun.alt*rad)),Ta=29.5+3.5*Math.sin(Math.PI*(h-9)/12),T=new Float32Array(N);
+  for(let i=0;i<N;i++){const c=g.cls[i];if(c===6){T[i]=NaN;continue}const sh=c===4?1:shade[i]/255;
+    T[i]=Ta+GAIN[c]*s*(1-.85*sh)-(c===4?0:2.5*g.near[i]*(.4+.6*s))}
+  return T;
+}
+function stats(T,shade,g,zone){
+  let n=0,sh=0,sum=0,hot=0;
+  for(let i=0;i<N;i++){const c=g.cls[i];if(c>=5||(zone&&zone[i]<128))continue;n++;if(c===4||shade[i]>127)sh++;sum+=T[i];if(T[i]>45)hot++}
+  return {n,shade:n?sh/n:0,mean:n?sum/n:0,hot:n?hot/n:0};
+}
+
+/* ---------- colour ---------- */
+function lut(stops){const o=new Uint8Array(256*3);const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  for(let k=0;k<256;k++){const v=k/255;let j=0;while(j<stops.length-2&&v>stops[j+1][0])j++;const [a,ca]=stops[j],[b,cb]=stops[j+1],f=Math.min(1,Math.max(0,(v-a)/(b-a))),A=hx(ca),Bc=hx(cb);for(let q=0;q<3;q++)o[k*3+q]=Math.round(A[q]+(Bc[q]-A[q])*f)}return o}
+const RAMP=[[0,'#2c7bb6'],[.25,'#abd9e9'],[.5,'#ffffbf'],[.75,'#fdae61'],[1,'#d7191c']];
+const LUT=lut(RAMP);
+const SCALE={heat:{lo:28,hi:52,ticks:['28 °C','34','40','46','52 °C'],txt:'Modelled ground surface temperature at this time.'},
+             sun:{lo:0,hi:12,ticks:['0 h','3','6','9','12 h'],txt:'Hours of direct sun between 7 am and 7 pm. Blue spots stay shaded most of the day.'}};
+$('legBar').style.background='linear-gradient(90deg,'+RAMP.map(s=>s[1]+' '+s[0]*100+'%').join(',')+')';
+function paint(vals,g,lo,hi){
+  const img=ox.createImageData(GW,GH),d=img.data;
+  for(let i=0;i<N;i++){const v=vals[i];if(g.cls[i]===6||v!==v){continue}const k=Math.max(0,Math.min(255,Math.round((v-lo)/(hi-lo)*255)))*3;d[i*4]=LUT[k];d[i*4+1]=LUT[k+1];d[i*4+2]=LUT[k+2];d[i*4+3]=255}
+  ox.putImageData(img,0,0);return outc.toDataURL('image/png');
+}
+
+/* ---------- map ---------- */
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+const map=new maplibregl.Map({container:'map',center:[103.6386,1.5597],zoom:15.6,pitch:58,bearing:-25,maxPitch:75,preserveDrawingBuffer:true,
+  maxBounds:[[103.595,1.525],[103.68,1.595]],attributionControl:{compact:true,customAttribution:'© OpenStreetMap contributors'},
+  style:{version:8,sources:{
+    sat:{type:'raster',tiles:[ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'},
+    gray:{type:'raster',tiles:[ESRI+'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:16,attribution:'© Esri'}},
+    layers:[{id:'sat',type:'raster',source:'sat'},{id:'gray',type:'raster',source:'gray',layout:{visibility:'none'}}]}});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
+map.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-right');
+const BLANK=(()=>{const c=document.createElement('canvas');c.width=c.height=1;return c.toDataURL()})();
+const octo=(x,y,r)=>{const p=[];for(let i=0;i<=8;i++){const a=i/8*2*Math.PI;p.push(toLL(x+r*Math.cos(a),y+r*Math.sin(a)))}return [p]};
+function bldGeo(){return {type:'FeatureCollection',features:B.map(b=>({type:'Feature',id:b.id,properties:{id:b.id,h:b.h,e:b.e},geometry:{type:'Polygon',coordinates:[b.r]}}))}}
+function treeGeo(){const f=CAN.map(c=>({type:'Feature',properties:{h:c.h,b:0,u:0},geometry:{type:'Polygon',coordinates:[c.m.map(p=>toLL(...p))]}}));
+  allTrees(true).forEach(t=>f.push({type:'Feature',properties:{h:t.h,b:t.h*.35,u:t.u?1:0},geometry:{type:'Polygon',coordinates:octo(t.x,t.y,t.r)}}));
+  return {type:'FeatureCollection',features:f}}
+function addLayers(){
+  map.addSource('heat',{type:'image',url:BLANK,coordinates:CORNERS});
+  map.addSource('shade',{type:'image',url:BLANK,coordinates:CORNERS});
+  map.addLayer({id:'heat',type:'raster',source:'heat',paint:{'raster-opacity':.74,'raster-fade-duration':0}});
+  map.addLayer({id:'shade',type:'raster',source:'shade',paint:{'raster-opacity':.42,'raster-fade-duration':0}});
+  map.addSource('trees',{type:'geojson',data:treeGeo()});
+  map.addLayer({id:'trees',type:'fill-extrusion',source:'trees',paint:{'fill-extrusion-color':['case',['==',['get','u'],1],'#5fd17d','#3d7a4d'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':['get','b'],'fill-extrusion-opacity':.88}});
+  map.addSource('bld',{type:'geojson',data:bldGeo()});
+  map.addLayer({id:'bld',type:'fill-extrusion',source:'bld',paint:{'fill-extrusion-color':['case',['==',['get','e'],1],'#c7ccd3','#e9ecef'],'fill-extrusion-height':['get','h'],'fill-extrusion-opacity':.93,'fill-extrusion-vertical-gradient':true}});
+  map.addLayer({id:'bld-sel',type:'fill-extrusion',source:'bld',filter:['==',['get','id'],-1],paint:{'fill-extrusion-color':'#2f63f0','fill-extrusion-height':['+',['get','h'],.3],'fill-extrusion-opacity':.95}});
+}
+
+/* ---------- update cycle ---------- */
+let G=null,cur=null,sunHrs=null,pending=false,busy=false;
+function zoneMask(){return mask(c=>S.user.forEach(t=>circ(c,t.x,t.y,30)))}
+function update(){
+  const sun=sunAt(S.t);
+  $('tval').textContent=fmtT(S.t);
+  $('sunTxt').textContent=sun.alt>0?`Sun ${Math.round(sun.alt)}° high, in the ${COMP[Math.round(sun.az/45)%8]}`:'Sun below the horizon';
+  map.setLight({anchor:'map',position:[1.2,sun.az,Math.min(89,Math.max(0,90-sun.alt))],intensity:sun.alt>0?.45:.15,color:'#ffffff'});
+  drawShadows(shx,sun,true);const shade=readA(shc);
+  map.getSource('shade').updateImage({url:shc.toDataURL('image/png'),coordinates:CORNERS});
+  const T=heat(sun,S.t,shade,G);cur={T,shade,sun};
+  if(S.mode==='heat'){
+    map.getSource('heat').updateImage({url:paint(T,G,28,52),coordinates:CORNERS});
+    const st=stats(T,shade,G);
+    $('s1').textContent=Math.round(st.shade*100)+'%';$('s2').textContent=st.mean.toFixed(1)+' °C';$('s3').textContent=Math.round(st.hot*100)+'%';
+  }
+  scenario(sun,T,shade);
+  if(S.sel&&S.sel.kind==='pt')inspectPoint(S.sel.x,S.sel.y);
+}
+function scenario(sun,T,shade){
+  const o=$('wiOut');if(!S.user.length){o.textContent='';return}
+  const z=zoneMask();
+  drawShadows(wx,sun,false);const sh0=readA(work);const T0=heat(sun,S.t,sh0,M.base);
+  const a=stats(T0,sh0,M.base,z),b=stats(T,shade,G,z);
+  const dT=b.mean-a.mean,dS=(b.shade-a.shade)*100;
+  o.textContent=`${S.user.length} new tree${S.user.length>1?'s':''} at ${fmtT(S.t)}: within 30 m of them the ground is ${Math.abs(dT).toFixed(1)} °C ${dT<=0?'cooler':'warmer'} on average and ${Math.abs(Math.round(dS))} points ${dS>=0?'more':'less'} of it is shaded (${Math.round(a.shade*100)}% → ${Math.round(b.shade*100)}%).`;
+}
+function schedule(){if(pending||!G)return;pending=true;requestAnimationFrame(()=>{pending=false;update()})}
+const frame=()=>new Promise(r=>setTimeout(r,0));
+async function computeSunHours(){
+  if(busy)return;busy=true;$('s1').textContent=$('s2').textContent=$('s3').textContent='…';
+  const acc=new Float32Array(N);
+  for(let t=7;t<19;t+=.5){const sun=sunAt(t+.25);if(sun.alt<=0)continue;drawShadows(wx,sun,true);const a=readA(work);
+    for(let i=0;i<N;i++){const sh=G.cls[i]===4?1:a[i]/255;acc[i]+=(1-sh)*.5}await frame()}
+  sunHrs=acc;busy=false;
+  if(S.mode!=='sun')return;
+  map.getSource('heat').updateImage({url:paint(acc,G,0,12),coordinates:CORNERS});
+  let n=0,s=0,lo=0,hi=0;for(let i=0;i<N;i++){if(G.cls[i]>=5)continue;n++;s+=acc[i];if(acc[i]<=3)lo++;if(acc[i]>=8)hi++}
+  $('s1').textContent=(s/n).toFixed(1)+' h';$('s2').textContent=Math.round(hi/n*100)+'%';$('s3').textContent=Math.round(lo/n*100)+'%';
+}
+function setMode(m){
+  S.mode=m;$('mHeat').setAttribute('aria-pressed',m==='heat');$('mSun').setAttribute('aria-pressed',m==='sun');
+  const sc=SCALE[m];$('legTicks').innerHTML=sc.ticks.map(t=>`<span>${t}</span>`).join('');$('legTxt').textContent=sc.txt;
+  $('hStat').textContent=m==='heat'?'Campus ground right now':'Campus ground over the day';
+  [['s1l','in shade','mean sun'],['s2l','mean surface','8 h+ sun'],['s3l','above 45 °C','3 h or less']].forEach(([id,a,b])=>$(id).textContent=m==='heat'?a:b);
+  if(!G)return;
+  if(m==='sun')computeSunHours();else schedule();
+}
+function regrow(){G=S.user.length?ground(true):M.base;sunHrs=null;map.getSource('trees').setData(treeGeo());
+  try{localStorage.setItem('vcal-utm-twin-trees',JSON.stringify(S.user.map(t=>({ll:toLL(t.x,t.y),r:t.r}))))}catch(e){}
+  if(S.mode==='sun')computeSunHours();schedule()}
+
+/* ---------- inspector ---------- */
+const CLS=['Open ground','Grass','Paving or car park','Road','Under tree canopy','Water','Building'];
+function inPoly(x,y,r){let s=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)s=!s}return s}
+function inPrism(x,y,ring,bb,h,sx,sy){const dx=sx*h,dy=sy*h;
+  if(x<Math.min(bb[0],bb[0]+dx)||x>Math.max(bb[2],bb[2]+dx)||y<Math.min(bb[1],bb[1]+dy)||y>Math.max(bb[3],bb[3]+dy))return false;
+  if(inPoly(x,y,ring)||inPoly(x-dx,y-dy,ring))return true;
+  for(let i=0;i<ring.length-1;i++){const a=ring[i],b=ring[i+1];if(inPoly(x,y,[a,b,[b[0]+dx,b[1]+dy],[a[0]+dx,a[1]+dy],a]))return true}return false}
+const bbOf=r=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of r){a=Math.min(a,x);c=Math.max(c,x);b=Math.min(b,y);d=Math.max(d,y)}return [a,b,c,d]};
+function shadedAt(x,y,sun,near){
+  if(sun.alt<=0.5)return true;const k=shadowK(sun),sx=-Math.sin(sun.az*rad)*k,sy=-Math.cos(sun.az*rad)*k;
+  for(const b of near.B)if(inPrism(x,y,b.m,b.bb,b.h,sx,sy))return true;
+  for(const c of near.C)if(inPrism(x,y,c.m,c.bb,c.h,sx,sy))return true;
+  for(const t of near.T){const o=t.h*.7;if(Math.hypot(x-t.x-sx*o,y-t.y-sy*o)<t.r)return true}
+  return false}
+function inspectPoint(x,y){
+  const gx=Math.floor(px(x)),gy=Math.floor(py(y));if(gx<0||gy<0||gx>=GW||gy>=GH){$('insp').innerHTML='<p class="note">That spot is outside the campus model.</p>';return}
+  const i=gy*GW+gx,c=G.cls[i];
+  if(c===6){$('insp').innerHTML='<p class="note">That is a rooftop. Click the building itself to see its height.</p>';return}
+  const R=900,nr=o=>Math.abs(o.bb[0]-x)<R&&Math.abs(o.bb[1]-y)<R;
+  CAN.forEach(p=>p.bb||(p.bb=bbOf(p.m)));
+  const near={B:B.filter(nr),C:CAN.filter(nr),T:allTrees(true).filter(t=>Math.abs(t.x-x)<300&&Math.abs(t.y-y)<300)};
+  let cells='',hrs=0;
+  for(let s=0;s<48;s++){const t=7+s*.25+.125,sun=sunAt(t);const sh=c===4||shadedAt(x,y,sun,near);if(!sh&&sun.alt>0)hrs+=.25;
+    cells+=`<i style="background:${sh?'#34404c':'#f2b33d'}" title="${fmtT(7+s*.25)}"></i>`}
+  const T=cur?cur.T[i]:NaN,shNow=c===4||(cur&&cur.shade[i]>127);
+  $('insp').innerHTML=`<dl><dt>Surface</dt><dd>${CLS[c]}</dd><dt>At ${fmtT(S.t)}</dt><dd>${T===T?T.toFixed(1)+' °C':'–'} · ${shNow?'in shade':'in full sun'}</dd><dt>Direct sun</dt><dd>${hrs.toFixed(1)} hours, 7 am–7 pm</dd></dl>
+    <div class="strip" aria-label="Sun (yellow) and shade (grey) through the day">${cells}</div><div class="strip-t"><span>7 am</span><span>10</span><span>1 pm</span><span>4</span><span>7 pm</span></div>`;
+}
+function inspectBuilding(b){
+  map.setFilter('bld-sel',['==',['get','id'],b.id]);
+  $('insp').innerHTML=`<dl><dt>Building</dt><dd>${esc(b.n||'Unnamed')} </dd><dt>Type</dt><dd>${esc(b.t)}</dd><dt>Height</dt><dd>${b.h} m ${b.u?'(set by you)':b.e?'(estimated)':'(from OpenStreetMap)'}</dd></dl>
+   <div class="row"><input type="number" id="hIn2" min="2" max="200" step="0.5" value="${b.h}" aria-label="New height in metres"><button class="pri" id="hSet">Set height</button></div>`;
+  $('hSet').addEventListener('click',()=>{const v=parseFloat($('hIn2').value);if(!(v>=2&&v<=200))return;b.h=v;b.e=0;b.u=1;map.getSource('bld').setData(bldGeo());sunHrs=null;if(S.mode==='sun')computeSunHours();schedule();inspectBuilding(b)});
+}
+map.on('click',e=>{
+  if(!G)return;const [x,y]=toM(e.lngLat.lng,e.lngLat.lat);
+  if(S.plant){const r=+$('crown').value/2;S.user.push({x,y,r,h:r*1.6+4,u:1});regrow();return}
+  const f=map.queryRenderedFeatures(e.point,{layers:['bld']});
+  if(f.length){const b=B.find(o=>o.id===f[0].properties.id);if(b){S.sel={kind:'b'};inspectBuilding(b);return}}
+  map.setFilter('bld-sel',['==',['get','id'],-1]);S.sel={kind:'pt',x,y};inspectPoint(x,y);
+});
+map.on('mousemove','bld',()=>{if(!S.plant)map.getCanvas().style.cursor='pointer'});
+map.on('mouseleave','bld',()=>{map.getCanvas().style.cursor=S.plant?'crosshair':''});
+
+/* ---------- controls ---------- */
+S.date=new Date(Date.now()+8*36e5).toISOString().slice(0,10);$('date').value=S.date;
+$('time').addEventListener('input',e=>{S.t=+e.target.value;schedule()});
+$('date').addEventListener('change',e=>{if(!e.target.value)return;S.date=e.target.value;sunHrs=null;if(S.mode==='sun')computeSunHours();schedule()});
+let timer=null;
+$('play').addEventListener('click',()=>{
+  if(timer){clearInterval(timer);timer=null;$('play').textContent='Play day';$('play').setAttribute('aria-pressed','false');return}
+  $('play').textContent='Pause';$('play').setAttribute('aria-pressed','true');
+  timer=setInterval(()=>{S.t=S.t>=19?7:S.t+.25;$('time').value=S.t;schedule()},450)});
+$('mHeat').addEventListener('click',()=>setMode('heat'));$('mSun').addEventListener('click',()=>setMode('sun'));
+const vis=(ids,on)=>ids.forEach(id=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',on?'visible':'none'));
+$('tShadow').addEventListener('change',e=>vis(['shade'],e.target.checked));
+$('tHeat').addEventListener('change',e=>vis(['heat'],e.target.checked));
+$('tBld').addEventListener('change',e=>vis(['bld','bld-sel'],e.target.checked));
+$('tTree').addEventListener('change',e=>vis(['trees'],e.target.checked));
+$('base').addEventListener('change',e=>{vis(['sat'],e.target.value==='sat');vis(['gray'],e.target.value==='gray')});
+$('plant').addEventListener('click',()=>{S.plant=!S.plant;$('plant').setAttribute('aria-pressed',S.plant);$('plant').textContent=S.plant?'Planting: click map':'Plant trees';$('hint').hidden=!S.plant;map.getCanvas().style.cursor=S.plant?'crosshair':''});
+$('undo').addEventListener('click',()=>{if(S.user.length){S.user.pop();regrow()}});
+$('clear').addEventListener('click',()=>{if(S.user.length){S.user=[];regrow()}});
+function dl(name,href){const a=document.createElement('a');a.href=href;a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$('dlPng').addEventListener('click',()=>{try{dl(`utm-twin-${S.date}-${fmtT(S.t).replace(/[: ]/g,'')}.png`,map.getCanvas().toDataURL('image/png'))}catch(e){}});
+$('dlTrees').addEventListener('click',()=>{const fc={type:'FeatureCollection',features:S.user.map(t=>({type:'Feature',properties:{crown_m:t.r*2,height_m:+t.h.toFixed(1)},geometry:{type:'Point',coordinates:toLL(t.x,t.y)}}))};
+  dl('utm-twin-planted-trees.geojson',URL.createObjectURL(new Blob([JSON.stringify(fc,null,1)],{type:'application/geo+json'})))});
+setMode('heat');
+
+/* ---------- start ---------- */
+const mapReady=new Promise(r=>map.on('load',r));
+async function start(){
+  $('loader').hidden=false;$('retry').hidden=true;$('ldTxt').textContent='Loading campus buildings and trees from OpenStreetMap…';
+  try{
+    let d;try{[d]=await Promise.all([loadOSM(),mapReady])}catch(e){$('ldTxt').textContent='Could not reach OpenStreetMap ('+(e&&e.message||'network error')+'). Check your connection and try again.';$('retry').hidden=false;$('loader').querySelector('.spin').style.display='none';return}
+    Object.assign(DATA,d);
+    $('ldTxt').textContent=`Building the 3D campus: ${d.B.length} buildings, ${d.TREES.length} mapped trees…`;await frame();
+    buildStatic();
+    try{const u=JSON.parse(localStorage.getItem('vcal-utm-twin-trees')||'[]');S.user=u.map(o=>{const [x,y]=toM(...o.ll);return {x,y,r:o.r,h:o.r*1.6+4,u:1}})}catch(e){}
+    G=S.user.length?ground(true):M.base;
+    if(!map.getSource('heat'))addLayers();else{map.getSource('bld').setData(bldGeo());map.getSource('trees').setData(treeGeo())}
+    $('loader').hidden=true;update();
+  }catch(e){console.error(e);$('ldTxt').textContent='Something went wrong while building the campus model ('+(e&&e.message||'error')+'). Reload the page to try again.';$('loader').querySelector('.spin').style.display='none'}
+}
+$('retry').addEventListener('click',()=>{$('loader').querySelector('.spin').style.display='';start()});
+start();
+window.__twin={S,sunAt,stats,get G(){return G},get cur(){return cur},M,DATA,GW,GH,toLL,toM};
+}
+</script>
+</body>
+</html>
