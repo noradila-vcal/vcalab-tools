@@ -9,6 +9,7 @@ Free, browser-based urban analytics tools from the GRiSP Research Group, Univers
 | GeoAI Segmentation | `geoai-segmentation/` | `https://noradila-vcal.github.io/vcalab-tools/geoai-segmentation/` |
 | ReviewLens | `reviewlens/` | `https://noradila-vcal.github.io/vcalab-tools/reviewlens/` |
 | GeoLens Studio | `geolens-studio/` | `https://noradila-vcal.github.io/vcalab-tools/geolens-studio/` |
+| Urban Heat & Shade Mapper | `heat-shade-mapper/` | `https://noradila-vcal.github.io/vcalab-tools/heat-shade-mapper/` |
 
 
 
@@ -50,6 +51,7 @@ Open each address in Chrome or Edge, then on a phone, and run one small job from
 | GeoAI Segmentation | **New study** › upload 2–3 street photos › **Run segmentation** with DeepLab v3 | TensorFlow.js DeepLab model (downloaded once from Google), Esri map tiles |
 | ReviewLens | **Load sample data** › **Run VADER** › open **Dashboard** | VADER lexicon from GitHub. Optional: Google Places API, Apify |
 | GeoLens Studio | Upload a small GeoJSON or CSV with coordinates › try **Analysis › Buffer zones** | Esri and OpenStreetMap map tiles. Optional: Gemini, Groq or OpenRouter for the Geo Agent |
+| Urban Heat & Shade Mapper | Choose **Plant trees** › drag across the red hot spot › check the green outline and the cooling figure; then load a GeoTIFF exported with the built-in Earth Engine script | Esri map tiles, Leaflet (cdnjs), geotiff.js (jsDelivr, only when a GeoTIFF is loaded) |
 
 If a tool loads but shows no data, the outside service is usually the cause (temporarily down, or it changed its rules), not your files. Try again later.
 
@@ -62,6 +64,6 @@ If a tool loads but shows no data, the outside service is usually the cause (tem
 
 ## Credits and data
 
-Contains modified Copernicus Sentinel data (Element84 Earth Search). ESA WorldCover 10 m 2021 © ESA, CC BY 4.0, via Microsoft Planetary Computer. Basemaps © Esri and OpenStreetMap contributors. VADER: Hutto & Gilbert (2014). DeepLab models: TensorFlow.js and VainF/DeepLabV3Plus-Pytorch (Cityscapes).
+Contains modified Copernicus Sentinel data (Element84 Earth Search). ESA WorldCover 10 m 2021 © ESA, CC BY 4.0, via Microsoft Planetary Computer. Landsat 8/9 Collection 2 courtesy of the U.S. Geological Survey (via Google Earth Engine, in the Heat & Shade Mapper export script). Basemaps © Esri and OpenStreetMap contributors. VADER: Hutto & Gilbert (2014). DeepLab models: TensorFlow.js and VainF/DeepLabV3Plus-Pytorch (Cityscapes).
 
 © Virtual City Analytics Lab · GRiSP Research Group, Universiti Teknologi Malaysia

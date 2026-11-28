@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Urban Heat & Shade Mapper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+/* Leaflet 1.9.4 essentials, inlined */
+.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-marker-shadow,.leaflet-tile-container,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-zoom-box,.leaflet-image-layer,.leaflet-layer{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;-webkit-tap-highlight-color:transparent;font:12px/1.5 Inter,sans-serif;background:#dfe3e2;outline-offset:1px}
+.leaflet-container.leaflet-touch-drag,.leaflet-container.leaflet-touch-zoom{touch-action:none}
+.leaflet-tile,.leaflet-marker-icon{user-select:none;-webkit-user-drag:none}
+.leaflet-tile{visibility:hidden}.leaflet-tile-loaded{visibility:inherit}
+.leaflet-container img.leaflet-tile,.leaflet-container img.leaflet-image-layer{max-width:none!important;max-height:none!important;width:auto;padding:0}
+.leaflet-container .leaflet-overlay-pane svg{max-width:none!important;max-height:none!important}
+.leaflet-pane{z-index:400}.leaflet-tile-pane{z-index:200}.leaflet-overlay-pane{z-index:400}.leaflet-shadow-pane{z-index:500}.leaflet-marker-pane{z-index:600}.leaflet-tooltip-pane{z-index:650}.leaflet-popup-pane{z-index:700}
+.leaflet-zoom-animated{transform-origin:0 0}
+.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1)}
+.leaflet-zoom-anim .leaflet-tile,.leaflet-pan-anim .leaflet-tile{transition:none}
+.leaflet-zoom-anim .leaflet-zoom-hide{visibility:hidden}
+.leaflet-interactive{cursor:pointer}.leaflet-grab{cursor:grab}.leaflet-dragging .leaflet-grab{cursor:move}
+.leaflet-control{position:relative;z-index:800;pointer-events:auto;float:left;clear:both}
+.leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}
+.leaflet-top{top:0}.leaflet-right{right:0}.leaflet-bottom{bottom:0}.leaflet-left{left:0}
+.leaflet-right .leaflet-control{float:right}
+.leaflet-top .leaflet-control{margin-top:10px}.leaflet-left .leaflet-control{margin-left:10px}.leaflet-bottom .leaflet-control{margin-bottom:10px}.leaflet-right .leaflet-control{margin-right:10px}
+.leaflet-bottom.leaflet-right .leaflet-control{margin:0}
+.leaflet-bar{box-shadow:0 1px 5px rgba(0,0,0,.4);border-radius:6px;overflow:hidden}
+.leaflet-bar a{background:#fff;border-bottom:1px solid #ccc;width:36px;height:36px;line-height:36px;display:block;text-align:center;text-decoration:none;color:#111;font:600 20px Inter,sans-serif}
+.leaflet-bar a:last-child{border-bottom:0}
+.leaflet-control-attribution{background:rgba(255,255,255,.85);padding:0 6px;color:#333;font-size:11px;line-height:1.5}
+.leaflet-control-attribution a{color:#0b6b8a}
+.leaflet-control-scale-line{border:2px solid #555;border-top:none;line-height:1.1;padding:2px 5px 1px;font-size:11px;white-space:nowrap;background:rgba(255,255,255,.85);color:#222}
+.px{image-rendering:pixelated;image-rendering:crisp-edges}
+</style>
+<style>
+/* VOICE: a lab instrument for city heat — clinical, exact, calm.
+   IDEA: a thermal survey sheet: the map is the instrument, figures sit in the margin.
+   PICTURE: the live LST grid you paint trees onto, cooling as you draw.
+   COLOUR and TYPE: white field, thermal ramp blue→yellow→red, leaf green for trees; Archivo + Inter.
+   LAYOUT: map left, controls and results right; correlation band, then data and methods. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141414);--ink:light-dark(#171615,#ecebe7);--mute:light-dark(#5e5b57,#a8a59f);--line:light-dark(#e5e2dd,#2d2c2a);--panel:light-dark(#f5f3f0,#1d1d1c);--heat:#d23f2a;--leaf:#2c8a4b;--cool:#1d7f9e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:26px;margin-bottom:12px}h3{font-size:17px;margin-bottom:8px}
+.band{padding:clamp(24px,3.5vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.top{padding-bottom:18px}.kicker{color:var(--mute);font-size:14px;margin:0 0 10px}
+.lede{max-width:68ch;color:var(--mute);margin:12px 0 0}
+.ramp{height:8px;background:linear-gradient(90deg,#2b3f94,#3aa3c8,#f3e07f,#ef8a24,#b0122d)}
+.app{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--line);border-radius:0;background:transparent}
+.seg button:last-child{border-right:0}
+button,.btn{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cool);outline-offset:2px}
+.mapwrap{position:relative}
+.map{position:relative;width:100%;height:clamp(380px,64vh,640px);border-radius:12px;overflow:hidden;background:var(--panel)}
+.map.brush,.map.brush .leaflet-grab,.map.brush .leaflet-interactive{cursor:crosshair}
+.flag{position:absolute;z-index:1001;left:56px;top:10px;right:10px;pointer-events:none;display:flex;flex-wrap:wrap;gap:6px}
+.flag span{background:rgba(20,20,20,.78);color:#fff;font-size:13px;padding:5px 9px;border-radius:6px}
+.inline{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:0}
+.inline input[type=checkbox]{width:20px;height:20px;accent-color:var(--leaf)}
+.ctrl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin-bottom:10px}
+.ctrl label{margin-top:0}
+@media(max-width:600px){.ctrl{grid-template-columns:minmax(0,1fr)}}
+.legend{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
+.lg{height:12px;flex:1 1 180px;border-radius:3px}.chips{display:flex;flex-wrap:wrap;gap:4px 12px}
+.chips span{display:inline-flex;gap:6px;align-items:center}.chips i{width:12px;height:12px;border-radius:2px;display:inline-block}
+.read{font-size:14px;min-height:44px;margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--panel);font-variant-numeric:tabular-nums}
+.side{display:grid;gap:18px}.card{border-top:1px solid var(--line);padding-top:14px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input[type=range]{width:100%;height:44px;accent-color:var(--leaf)}
+input[type=number],select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 auto}
+.stat{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.stat b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.big{font:600 clamp(34px,4vw,46px)/1 Archivo,sans-serif;color:var(--cool);font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.fig{position:relative;min-height:300px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.alt{background:var(--panel)}
+pre{overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13px;line-height:1.5}
+code{overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600;min-height:32px}
+.msg{font-size:14px;margin-top:8px}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.seg button{padding:0 10px}}
+@media(prefers-reduced-motion:no-preference){.big{transition:color .3s}}
+</style>
+</head>
+<body>
+<div class="ramp" aria-hidden="true"></div>
+<header class="band top"><div class="wrap">
+  <p class="kicker"><a href="../" style="color:inherit">Virtual City Analytics Lab</a> · GRiSP Research Group, Universiti Teknologi Malaysia</p>
+  <h1>Urban Heat & Shade Mapper</h1>
+  <p class="lede">Map land surface temperature beside tree canopy and built-up cover, find statistically significant hot spots with Getis-Ord Gi*, and paint new trees onto the map to estimate how much cooler the street grid could become.</p>
+</div></header>
+
+<main class="band" style="padding-top:8px"><div class="wrap app">
+  <section aria-label="Map">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Layer" id="layers">
+        <button data-l="lst" aria-pressed="true">Temperature</button>
+        <button data-l="gi" aria-pressed="false">Hot spots (Gi*)</button>
+        <button data-l="can" aria-pressed="false">Tree canopy</button>
+        <button data-l="bld" aria-pressed="false">Built-up</button>
+        <button data-l="cool" aria-pressed="false">Cooling</button>
+      </div>
+      <div class="seg" role="group" aria-label="View" id="views">
+        <button data-v="base" aria-pressed="false">Baseline</button>
+        <button data-v="scen" aria-pressed="true">With new trees</button>
+      </div>
+    </div>
+    <div class="ctrl">
+      <div><label for="basemap">Background map (Esri)</label>
+        <select id="basemap"><option value="img">World Imagery (satellite)</option><option value="topo">World Topographic</option><option value="street">World Street Map</option><option value="gray">Light Gray Canvas</option></select></div>
+      <div><label for="opa">Data layer opacity: <span id="opaV"></span>%</label><input type="range" id="opa" min="0" max="100" step="5" value="65"></div>
+      <label class="inline" for="outl"><input type="checkbox" id="outl" checked> New canopy outline</label>
+    </div>
+    <div class="mapwrap">
+      <div class="map" id="map" aria-label="Map; choose Plant trees, then drag to add canopy"></div>
+      <div class="flag" id="flags"></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="read" id="read" aria-live="polite">Hover over the map to read a cell. Drag to plant trees.</div>
+    <p class="note" id="dsLabel"></p>
+  </section>
+
+  <aside class="side">
+    <div>
+      <h3>What if we add trees here?</h3>
+      <div class="seg" role="group" aria-label="Brush mode" id="modes">
+        <button data-m="pan" aria-pressed="false">Move map</button>
+        <button data-m="plant" aria-pressed="true">Plant trees</button>
+        <button data-m="erase" aria-pressed="false">Remove</button>
+      </div>
+      <label for="rad">Brush radius: <span id="radV"></span> m</label>
+      <input type="range" id="rad" min="30" max="300" step="15" value="75">
+      <label for="amt">Canopy added: +<span id="amtV"></span>% cover per cell</label>
+      <input type="range" id="amt" min="10" max="70" step="5" value="35">
+      <div class="row" style="margin-top:8px"><button id="undo">Undo</button><button id="clear">Clear scenario</button></div>
+      <p class="note">New canopy is outlined in light green with a white edge on every layer. Trees are only placed on free ground: never on water, and never beyond 100% minus existing built-up and canopy cover. Scroll or use + / − to zoom in any mode; use Move map to drag the map.</p>
+    </div>
+    <div class="card">
+      <p class="note" style="margin:0 0 4px">Mean cooling where trees were added</p>
+      <div class="big" id="bigCool">0.0 °C</div>
+      <div id="stats" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:10px"><button id="copy">Copy results</button></div>
+      <p class="msg" id="copyMsg" aria-live="polite"></p>
+    </div>
+    <div class="card">
+      <h3>Hot spot settings</h3>
+      <label for="giR">Neighbourhood distance (Gi* window)</label>
+      <select id="giR"><option value="1">1 cell (queen contiguity)</option><option value="2" selected>2 cells</option><option value="3">3 cells</option><option value="5">5 cells</option></select>
+      <label for="spill">Cooling spill-over to neighbours: <span id="spillV"></span>%</label>
+      <input type="range" id="spill" min="0" max="60" step="5" value="30">
+    </div>
+  </aside>
+</div></main>
+
+<section class="band alt"><div class="wrap">
+  <h2 id="corrTitle">Greenery and temperature</h2>
+  <p class="lede" id="corrText" style="margin-top:0;color:var(--ink)"></p>
+  <div class="grid2" style="margin-top:20px">
+    <div><h3>Tree canopy vs LST</h3><div class="fig"><canvas id="sc1" aria-label="Scatter of canopy against LST"></canvas></div></div>
+    <div><h3>Built-up cover vs LST</h3><div class="fig"><canvas id="sc2" aria-label="Scatter of built-up cover against LST"></canvas></div></div>
+  </div>
+  <p class="note">Each dot is one grid cell (up to 4,000 sampled). The line is the least-squares fit.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Use your own city</h2>
+  <p class="lede" style="margin-top:0">Load a 3-band GeoTIFF (band 1 LST in °C, band 2 tree canopy %, band 3 built-up %) in EPSG:4326 or a WGS 84 UTM zone; it is placed on the map automatically. Or load a CSV with columns <code>row,col,lst,canopy,building</code> and give the north-west corner and cell size below. Large rasters are averaged down to about 220 cells across.</p>
+  <div class="row" style="max-width:760px;margin-top:14px">
+    <input type="file" id="file" accept=".tif,.tiff,.csv" class="btn" style="padding:10px;flex:1 1 100%">
+    <div style="flex:1 1 140px"><label for="latIn">CSV north edge (lat)</label><input type="number" id="latIn" value="1.4760" step="0.0001"></div>
+    <div style="flex:1 1 140px"><label for="lonIn">CSV west edge (lon)</label><input type="number" id="lonIn" value="103.7450" step="0.0001"></div>
+    <div style="flex:1 1 120px"><label for="cellIn">CSV cell size (m)</label><input type="number" id="cellIn" value="30" min="1"></div>
+  </div>
+  <div class="row" style="max-width:640px;margin-top:8px"><button id="demo">Reload demo district</button></div>
+  <p class="msg" id="fileMsg" aria-live="polite"></p>
+
+  <details>
+    <summary>Google Earth Engine script to export the 3-band grid (Landsat 8/9 + ESA WorldCover)</summary>
+    <p class="note">Edit the rectangle to your city. Use EPSG:32647 (UTM 47N) for cities west of 102°E such as Kuala Lumpur or Penang, and EPSG:32648 (UTM 48N) for Johor Bahru and east of 102°E.</p>
+    <div class="row" style="margin:8px 0"><button id="copyGee">Copy script</button></div>
+    <pre><code id="gee">// Urban Heat &amp; Shade Mapper — 30 m export grid
+var aoi = ee.Geometry.Rectangle([103.72, 1.44, 103.79, 1.50]); // edit to your city
+var crs = 'EPSG:32648';
+
+// Landsat 8/9 Collection 2 Level-2 surface temperature, clouds masked
+var lst = ee.ImageCollection('LANDSAT/LC08/C02/T1_L2')
+  .merge(ee.ImageCollection('LANDSAT/LC09/C02/T1_L2'))
+  .filterBounds(aoi).filterDate('2024-01-01', '2025-12-31')
+  .filter(ee.Filter.lt('CLOUD_COVER', 40))
+  .map(function (img) {
+    var qa = img.select('QA_PIXEL');
+    var clear = qa.bitwiseAnd(1 &lt;&lt; 3).eq(0).and(qa.bitwiseAnd(1 &lt;&lt; 4).eq(0));
+    return img.select('ST_B10').multiply(0.00341802).add(149.0)
+      .subtract(273.15).updateMask(clear).rename('lst');
+  }).median();
+
+// ESA WorldCover 10 m → share of each 30 m cell (%)
+var wc = ee.ImageCollection('ESA/WorldCover/v200').first();
+function share(cls, name) {
+  return wc.eq(cls).reduceResolution({reducer: ee.Reducer.mean(), maxPixels: 1024})
+    .reproject({crs: crs, scale: 30}).multiply(100).rename(name);
+}
+var grid = lst.reproject({crs: crs, scale: 30}).rename('lst')
+  .addBands(share(10, 'canopy'))   // 10 = tree cover
+  .addBands(share(50, 'building')) // 50 = built-up
+  .clip(aoi).toFloat();
+
+Map.centerObject(aoi, 14);
+Map.addLayer(grid.select('lst'), {min: 26, max: 42, palette: ['2b3f94','3aa3c8','f3e07f','ef8a24','b0122d']}, 'LST');
+Export.image.toDrive({image: grid, description: 'uhsm_grid', region: aoi,
+  scale: 30, crs: crs, maxPixels: 1e9});</code></pre>
+  </details>
+
+  <details>
+    <summary>Methods and limits</summary>
+    <h3 style="margin-top:10px">Raster overlay and correlation</h3>
+    <p>All three layers share one grid, so every cell carries LST, canopy and built-up cover. Pearson's r is computed for each pair, and LST is modelled by ordinary least squares as LST = a + b₁·canopy + b₂·built-up, excluding water cells.</p>
+    <h3>Getis-Ord Gi*</h3>
+    <p>For each cell, Gi* = (Σⱼ wᵢⱼxⱼ − x̄ Σⱼ wᵢⱼ) / (S √[(n Σⱼ wᵢⱼ² − (Σⱼ wᵢⱼ)²)/(n − 1)]), with binary weights over a square window that includes the cell itself. The z-score is classed at 90%, 95% and 99% confidence (|z| ≥ 1.645, 1.96, 2.576). No correction for multiple testing (such as FDR) is applied.</p>
+    <h3>Tree scenario</h3>
+    <p>Added canopy is converted to a temperature change using the fitted canopy coefficient b₁, holding built-up cover constant. A share of each cell's effect spreads to neighbours with a Gaussian kernel (σ = 60 m), as a simple stand-in for park cooling spill-over. This is a statistical estimate of surface temperature, not air temperature or comfort, and it assumes the cross-sectional relationship holds when trees are added. A positive b₁ is treated as no cooling.</p>
+  </details>
+</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">Virtual City Analytics Lab · GRiSP Research Group, UTM. Demo data is simulated; load your own raster for real results.</div></footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const st = {W:0,H:0,cell:30,lst:null,can:null,bld:null,water:null,valid:null,add:null,label:''};
+let layer='lst', view='scen', mode='plant', undo=[], painting=false, hoverXY=null, dom={lo:26,hi:40};
+let model={a:0,b1:0,b2:0,r2:0}, rC=0, rB=0, giBase=null, giScen=null, dT=null, scenLst=null, raf=0;
+
+const fmt=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'–';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function boxBlur(a,W,H,r,pass){let s=Float32Array.from(a),t=new Float32Array(a.length);
+  for(let p=0;p<pass;p++){for(let y=0;y<H;y++)for(let x=0;x<W;x++){let sum=0,n=0;for(let k=-r;k<=r;k++){const xx=x+k;if(xx>=0&&xx<W){sum+=s[y*W+xx];n++}}t[y*W+x]=sum/n}
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){let sum=0,n=0;for(let k=-r;k<=r;k++){const yy=y+k;if(yy>=0&&yy<H){sum+=t[yy*W+x];n++}}s[y*W+x]=sum/n}}
+  return s}
+function gauss(a,W,H,sig){if(sig<0.3)return Float32Array.from(a);const R=Math.ceil(sig*3),k=[];let ks=0;for(let i=-R;i<=R;i++){const v=Math.exp(-(i*i)/(2*sig*sig));k.push(v);ks+=v}
+  const t=new Float32Array(a.length),o=new Float32Array(a.length);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0;for(let i=-R;i<=R;i++){const xx=x+i;if(xx>=0&&xx<W)s+=a[y*W+xx]*k[i+R]}t[y*W+x]=s/ks}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0;for(let i=-R;i<=R;i++){const yy=y+i;if(yy>=0&&yy<H)s+=t[yy*W+x]*k[i+R]}o[y*W+x]=s/ks}
+  return o}
+
+// ---------- simulated demo district ----------
+function demo(){
+  const W=96,H=72,N=W*H,r=rng(42);
+  const n1=boxBlur(Float32Array.from({length:N},()=>r()-0.5),W,H,3,3), n2=boxBlur(Float32Array.from({length:N},()=>r()-0.5),W,H,1,2);
+  let m1=0;for(const v of n1)m1=Math.max(m1,Math.abs(v));let m2=0;for(const v of n2)m2=Math.max(m2,Math.abs(v));
+  const lst=new Float32Array(N),can=new Float32Array(N),bld=new Float32Array(N),water=new Uint8Array(N),valid=new Uint8Array(N).fill(1);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,u=x/W,v=y/H,a=n1[i]/m1,b=n2[i]/m2;
+    const rv=0.3+0.12*Math.sin(u*3.4)+0.25*u, dr=Math.abs(v-rv);
+    let B=34+14*a, C=22+12*b;
+    const cbd=Math.exp(-(((u-0.45)/0.14)**2+((v-0.6)/0.12)**2)); B+=48*cbd; C-=18*cbd;
+    if(u>0.7&&v>0.62){B=66+10*a;C=3+3*Math.abs(b)}
+    const park=Math.exp(-(((u-0.22)/0.08)**2+((v-0.22)/0.1)**2)); C+=70*park; B-=34*park;
+    if(u>0.78&&v<0.24-0.08*Math.sin(u*9)){C=86+6*b;B=2}
+    if(Math.abs(v-(0.86-0.12*u))<0.014){B=Math.max(B,78);C=Math.min(C,4)}
+    if(dr<0.07){C+=28*(1-dr/0.07);B-=20*(1-dr/0.07)}
+    B=Math.max(0,Math.min(95,B));C=Math.max(0,Math.min(100-B,C));
+    if(dr<0.022){water[i]=1;B=0;C=0}
+    can[i]=C;bld[i]=B;
+    lst[i]=water[i]?27.2+0.6*a:30.4+0.085*B-0.075*C+2.0*a+0.5*b-1.3*Math.exp(-dr/0.045)+0.35*(r()-0.5);
+  }
+  load({W,H,cell:30,lst,can,bld,water,valid,demo:true,bounds:boundsFrom(1.476,103.745,W,H,30),label:'Simulated 2.9 × 2.2 km district at 30 m cells, placed over central Johor Bahru only to show how the tool works. The values are not real measurements; load your own raster for real results.'});
+  // open mid-use: a street-tree corridor through the hot core
+  for(let t=0;t<=1;t+=0.02)stamp(33+t*22,40+t*9,2.2,35,'plant');
+  recompute(true);
+}
+
+function load(d){Object.assign(st,d);st.add=new Float32Array(st.W*st.H);undo=[];
+  $('#dsLabel').textContent=st.label;
+  const vals=[];for(let i=0;i<st.lst.length;i++)if(st.valid[i]&&Number.isFinite(st.lst[i]))vals.push(st.lst[i]);vals.sort((a,b)=>a-b);
+  dom={lo:vals[Math.floor(vals.length*0.02)]||0,hi:vals[Math.floor(vals.length*0.98)]||1};
+  fit();giBase=gi(st.lst);placeData();recompute(true);drawCharts();}
+
+// ---------- statistics ----------
+function ok(i){return st.valid[i]&&!st.water[i]&&Number.isFinite(st.lst[i])&&Number.isFinite(st.can[i])&&Number.isFinite(st.bld[i])}
+function pear(xs,ys){const n=xs.length;let mx=0,my=0;for(let i=0;i<n;i++){mx+=xs[i];my+=ys[i]}mx/=n;my/=n;let sxy=0,sxx=0,syy=0;
+  for(let i=0;i<n;i++){const a=xs[i]-mx,b=ys[i]-my;sxy+=a*b;sxx+=a*a;syy+=b*b}const m=sxy/sxx;return{r:sxy/Math.sqrt(sxx*syy),m,c:my-m*mx}}
+function fit(){const C=[],B=[],Y=[];for(let i=0;i<st.lst.length;i++)if(ok(i)){C.push(st.can[i]);B.push(st.bld[i]);Y.push(st.lst[i])}
+  const n=Y.length;rC=pear(C,Y).r;rB=pear(B,Y).r;
+  const M=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];for(let i=0;i<n;i++){const x=[1,C[i],B[i]];for(let a=0;a<3;a++){for(let b=0;b<3;b++)M[a][b]+=x[a]*x[b];M[a][3]+=x[a]*Y[i]}}
+  for(let c=0;c<3;c++){let p=c;for(let rr=c+1;rr<3;rr++)if(Math.abs(M[rr][c])>Math.abs(M[p][c]))p=rr;[M[c],M[p]]=[M[p],M[c]];
+    for(let rr=0;rr<3;rr++)if(rr!==c){const f=M[rr][c]/M[c][c];for(let k=c;k<4;k++)M[rr][k]-=f*M[c][k]}}
+  const a=M[0][3]/M[0][0],b1=M[1][3]/M[1][1],b2=M[2][3]/M[2][2];let my=0;for(const y of Y)my+=y;my/=n;let sr=0,stt=0;
+  for(let i=0;i<n;i++){const e=Y[i]-(a+b1*C[i]+b2*B[i]);sr+=e*e;stt+=(Y[i]-my)**2}
+  model={a,b1,b2,r2:1-sr/stt,n};}
+function gi(x){const W=st.W,H=st.H,R=+$('#giR').value,z=new Float32Array(W*H).fill(NaN);let n=0,s=0,s2=0;
+  for(let i=0;i<x.length;i++)if(st.valid[i]&&Number.isFinite(x[i])){n++;s+=x[i];s2+=x[i]*x[i]}
+  const mean=s/n,S=Math.sqrt(s2/n-mean*mean);
+  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx;if(!st.valid[i]||!Number.isFinite(x[i]))continue;let sw=0,swx=0;
+    for(let dy=-R;dy<=R;dy++){const yy=y+dy;if(yy<0||yy>=H)continue;for(let dx=-R;dx<=R;dx++){const x2=xx+dx;if(x2<0||x2>=W)continue;const j=yy*W+x2;if(st.valid[j]&&Number.isFinite(x[j])){sw++;swx+=x[j]}}}
+    z[i]=(swx-mean*sw)/(S*Math.sqrt((n*sw-sw*sw)/(n-1)))}
+  return z}
+const giClass=z=>!Number.isFinite(z)?null:z>=2.576?3:z>=1.96?2:z>=1.645?1:z<=-2.576?-3:z<=-1.96?-2:z<=-1.645?-1:0;
+const giName={3:'hot spot, 99%',2:'hot spot, 95%',1:'hot spot, 90%',0:'not significant','-1':'cold spot, 90%','-2':'cold spot, 95%','-3':'cold spot, 99%'};
+
+function recompute(full){const N=st.W*st.H,sp=+$('#spill').value/100,sig=60/st.cell,b1=Math.min(model.b1,0);
+  const bl=gauss(st.add,st.W,st.H,sig);dT=new Float32Array(N);scenLst=new Float32Array(N);
+  for(let i=0;i<N;i++){const eff=(1-sp)*st.add[i]+sp*bl[i];dT[i]=(st.valid[i]&&!st.water[i])?b1*eff:0;scenLst[i]=st.lst[i]+dT[i]}
+  if(full||layer==='gi')giScen=gi(scenLst);
+  stats();render();}
+
+// ---------- rendering ----------
+const RAMP_T=[[43,63,148],[58,163,200],[243,224,127],[239,138,36],[176,18,45]],RAMP_C=[[244,242,236],[168,212,150],[44,138,75],[16,74,40]],
+  RAMP_B=[[244,242,236],[180,176,170],[92,88,84],[38,36,34]],RAMP_K=[[244,242,236],[150,214,214],[29,127,158],[14,60,98]],WATER=[150,190,212],NA=[220,220,220];
+const GI_COL={3:[176,18,45],2:[226,90,52],1:[244,165,130],0:[236,234,230],'-1':[146,197,222],'-2':[67,147,195],'-3':[33,102,172]};
+function ramp(st_,t){t=Math.max(0,Math.min(1,t))*(st_.length-1);const i=Math.min(st_.length-2,Math.floor(t)),f=t-i,a=st_[i],b=st_[i+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+const rgb=c=>`rgb(${c.map(Math.round).join(',')})`, grad=s=>`linear-gradient(90deg,${s.map(rgb).join(',')})`;
+// ---------- map (Leaflet + free Esri basemaps) ----------
+const off=document.createElement('canvas'),mc=$('#map');
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+const BASE={img:['World_Imagery',19],topo:['World_Topo_Map',19],street:['World_Street_Map',19],gray:['Canvas/World_Light_Gray_Base',16]};
+const hasL=typeof L!=='undefined',BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+let map=null,baseLayer=null,overlay=null,outHalo=null,outLine=null,cursor=null,tileFail=false;
+function flags(){const f=[];if(st.demo)f.push('Simulated demo values, not measurements for this place');
+  if(tileFail)f.push('Esri background is blocked in this preview window; it appears when the page is opened as a file or hosted on GitHub Pages');
+  if(!hasL)f.push('Map library could not load');$('#flags').innerHTML=f.map(t=>`<span>${esc(t)}</span>`).join('')}
+function setBase(k){if(!map)return;const [p,z]=BASE[k];if(baseLayer)map.removeLayer(baseLayer);
+  baseLayer=L.tileLayer(ESRI+p+'/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:z,maxZoom:20,attribution:'Background © <a href="https://www.esri.com">Esri</a> and its data providers'}).addTo(map);
+  baseLayer.on('tileerror',()=>{if(!tileFail){tileFail=true;flags()}});baseLayer.bringToBack()}
+if(hasL){map=L.map(mc,{maxZoom:20,zoomSnap:0.5});L.control.scale({metric:true,imperial:false,position:'bottomleft'}).addTo(map);
+  overlay=L.imageOverlay(BLANK,[[0,0],[0.01,0.01]],{className:'px',opacity:.65,interactive:false}).addTo(map);
+  outHalo=L.polyline([],{color:'#ffffff',weight:5,opacity:.95,interactive:false,lineCap:'square'}).addTo(map);
+  outLine=L.polyline([],{color:'#9ef59a',weight:2.5,opacity:1,interactive:false,lineCap:'square'}).addTo(map);
+  cursor=L.circle([0,0],{radius:75,weight:2,color:'#9ef59a',dashArray:'6 5',fillColor:'#ffffff',fillOpacity:.1,interactive:false});
+  setBase('img');new ResizeObserver(()=>map.invalidateSize()).observe(mc)}
+function boundsFrom(n,w,W,H,cell){const dl=H*cell/110574,dw=W*cell/(111320*Math.cos(n*Math.PI/180));return[[n-dl,w],[n,w+dw]]}
+function ll2cell(ll){const b=st.bounds;return[(ll.lng-b[0][1])/(b[1][1]-b[0][1])*st.W,(b[1][0]-ll.lat)/(b[1][0]-b[0][0])*st.H]}
+function cell2ll(x,y){const b=st.bounds;return[b[1][0]-y/st.H*(b[1][0]-b[0][0]),b[0][1]+x/st.W*(b[1][1]-b[0][1])]}
+function placeData(){if(!map){flags();return}overlay.setBounds(L.latLngBounds(st.bounds));map.fitBounds(st.bounds,{padding:[12,12]});flags()}
+function coolMax(){let m=0;for(const v of dT)m=Math.max(m,-v);return Math.max(0.5,m)}
+function render(){const W=st.W,H=st.H;off.width=W;off.height=H;const oc=off.getContext('2d'),im=oc.createImageData(W,H),sc=view==='scen',
+  L_=sc?scenLst:st.lst,G=sc?giScen:giBase,km=coolMax();
+  for(let i=0;i<W*H;i++){let c,a=255;
+    if(!st.valid[i]||!Number.isFinite(st.lst[i])){c=NA;a=0}
+    else if(layer==='lst')c=ramp(RAMP_T,(L_[i]-dom.lo)/(dom.hi-dom.lo));
+    else if(layer==='gi'){const k=giClass(G[i]);c=GI_COL[k]||NA;if(k===0)a=70}
+    else if(st.water[i]){c=WATER;a=0}
+    else if(layer==='can')c=ramp(RAMP_C,(st.can[i]+(sc?st.add[i]:0))/100);
+    else if(layer==='bld')c=ramp(RAMP_B,st.bld[i]/100);
+    else{const t=-dT[i]/km;c=ramp(RAMP_K,t);a=t<0.02?0:Math.round(90+165*Math.min(1,t*2))}
+    im.data.set([c[0],c[1],c[2],a],i*4)}
+  oc.putImageData(im,0,0);if(overlay)overlay.setUrl(off.toDataURL());outline();legend(km);}
+function outline(){if(!map)return;const segs=[];
+  if($('#outl').checked){const W=st.W,H=st.H,P=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&st.add[y*W+x]>0;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!P(x,y))continue;
+      if(!P(x,y-1))segs.push([cell2ll(x,y),cell2ll(x+1,y)]);if(!P(x,y+1))segs.push([cell2ll(x,y+1),cell2ll(x+1,y+1)]);
+      if(!P(x-1,y))segs.push([cell2ll(x,y),cell2ll(x,y+1)]);if(!P(x+1,y))segs.push([cell2ll(x+1,y),cell2ll(x+1,y+1)])}}
+  outHalo.setLatLngs(segs);outLine.setLatLngs(segs)}
+function setMode(v){mode=v;mc.classList.toggle('brush',v!=='pan');if(!map)return;
+  if(v==='pan'){map.dragging.enable();cursor.remove()}else{map.dragging.disable();cursor.setStyle({color:v==='plant'?'#9ef59a':'#ff6b57'})}}
+function legend(km){const el=$('#legend');let h='';
+  if(layer==='lst')h=`<span>${fmt(dom.lo)} °C</span><div class="lg" style="background:${grad(RAMP_T)}"></div><span>${fmt(dom.hi)} °C</span><span>Land surface temperature</span>`;
+  else if(layer==='gi')h='<div class="chips">'+[3,2,1,0,-1,-2,-3].map(k=>`<span><i style="background:${rgb(GI_COL[k])}"></i>${giName[k]}</span>`).join('')+'</div>';
+  else if(layer==='can')h=`<span>0%</span><div class="lg" style="background:${grad(RAMP_C)}"></div><span>100%</span><span>Tree canopy${view==='scen'?' incl. new trees':''}</span>`;
+  else if(layer==='bld')h=`<span>0%</span><div class="lg" style="background:${grad(RAMP_B)}"></div><span>100%</span><span>Built-up cover</span>`;
+  else h=`<span>0 °C</span><div class="lg" style="background:${grad(RAMP_K)}"></div><span>−${fmt(km)} °C</span><span>Estimated LST cooling</span>`;
+  el.innerHTML=h}
+
+// ---------- scenario brush ----------
+function stamp(cx,cy,rc,amt,m){const W=st.W,H=st.H;for(let y=Math.max(0,Math.floor(cy-rc));y<=Math.min(H-1,Math.ceil(cy+rc));y++)for(let x=Math.max(0,Math.floor(cx-rc));x<=Math.min(W-1,Math.ceil(cx+rc));x++){
+  if((x+0.5-cx)**2+(y+0.5-cy)**2>rc*rc)continue;const i=y*W+x;if(!ok(i))continue;
+  st.add[i]=m==='plant'?Math.max(st.add[i],Math.min(Math.max(0,100-st.bld[i]-st.can[i]),amt)):0}}
+function brush(e){const [x,y]=ll2cell(map.mouseEventToLatLng(e));stamp(x,y,Math.max(0.5,+$('#rad').value/st.cell),+$('#amt').value,mode);if(!raf)raf=requestAnimationFrame(()=>{raf=0;recompute(false)})}
+mc.addEventListener('pointerdown',e=>{if(!map||mode==='pan'||e.button>0||e.target.closest('.leaflet-control'))return;
+  try{mc.setPointerCapture(e.pointerId)}catch(_){}undo.push(st.add.slice());if(undo.length>40)undo.shift();painting=true;brush(e);e.preventDefault()});
+mc.addEventListener('pointermove',e=>{if(!map)return;const ll=map.mouseEventToLatLng(e);readout(ll2cell(ll));
+  if(mode!=='pan'){cursor.setLatLng(ll).setRadius(+$('#rad').value);if(!map.hasLayer(cursor))cursor.addTo(map)}if(painting)brush(e)});
+const end=()=>{if(painting){painting=false;recompute(true)}};
+mc.addEventListener('pointerup',end);mc.addEventListener('pointercancel',end);
+mc.addEventListener('pointerleave',()=>{if(!painting&&cursor)cursor.remove()});
+function readout([fx,fy]){const x=Math.floor(fx),y=Math.floor(fy);if(x<0||y<0||x>=st.W||y>=st.H)return;const i=y*st.W+x,el=$('#read');
+  if(!st.valid[i]||!Number.isFinite(st.lst[i])){el.textContent=`Cell ${y}, ${x}: no data`;return}
+  if(st.water[i]){el.textContent=`Cell ${y}, ${x}: water · LST ${fmt(st.lst[i])} °C`;return}
+  const g=giClass((view==='scen'?giScen:giBase)[i]);
+  el.textContent=`Cell ${y}, ${x} · LST ${fmt(st.lst[i])} °C${st.add[i]>0?` → ${fmt(scenLst[i])} °C`:''} · canopy ${fmt(st.can[i],0)}%${st.add[i]>0?` + ${fmt(st.add[i],0)}%`:''} · built-up ${fmt(st.bld[i],0)}% · ${giName[g]}`}
+
+// ---------- results ----------
+let summary=[];
+function stats(){const N=st.W*st.H,ca=st.cell*st.cell;let n=0,sB=0,sS=0,mx=-Infinity,addA=0,tc=0,tcS=0,maxC=0,hb=0,hs=0,gn=0,cooled=0;
+  for(let i=0;i<N;i++){if(!st.valid[i]||!Number.isFinite(st.lst[i]))continue;n++;sB+=st.lst[i];sS+=scenLst[i];mx=Math.max(mx,st.lst[i]);
+    if(st.add[i]>0){tc++;tcS+=-dT[i];addA+=st.add[i]/100*ca}maxC=Math.max(maxC,-dT[i]);if(-dT[i]>=0.1)cooled++;
+    const a=giClass(giBase[i]),b=giClass(giScen?giScen[i]:giBase[i]);gn++;if(a>=2)hb++;if(b>=2)hs++}
+  const meanC=tc?tcS/tc:0;$('#bigCool').textContent=(meanC>0?'−':'')+fmt(meanC)+' °C';
+  const pct=v=>fmt(100*v/gn)+'%';
+  summary=[['Mean LST, baseline',fmt(sB/n)+' °C'],['Mean LST, with new trees',fmt(sS/n)+' °C'],['Hottest cell',fmt(mx)+' °C'],
+    ['Hot spot cells (≥95%), baseline',pct(hb)],['Hot spot cells (≥95%), with trees',pct(hs)],['New canopy added',fmt(addA/10000,2)+' ha'],
+    ['Cells planted',tc.toLocaleString()],['Area cooled by ≥0.1 °C',fmt(cooled*ca/10000,1)+' ha'],['Largest cooling in a cell','−'+fmt(maxC)+' °C']];
+  $('#stats').innerHTML=summary.map(([k,v])=>`<div class="stat"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');}
+function corrText(){const per10=model.b1*10,s=model.b1<0;
+  $('#corrTitle').textContent=s?`Each extra 10% of tree canopy goes with ${fmt(Math.abs(per10))} °C cooler surfaces`:'Canopy shows no cooling relationship in this data';
+  $('#corrText').textContent=`Pearson r between canopy and LST is ${fmt(rC,2)}, and between built-up cover and LST is ${fmt(rB,2)}. A joint model, LST = ${fmt(model.a,2)} ${model.b1<0?'−':'+'} ${fmt(Math.abs(model.b1),3)}·canopy ${model.b2<0?'−':'+'} ${fmt(Math.abs(model.b2),3)}·built-up, explains ${fmt(model.r2*100,0)}% of the variation across ${model.n.toLocaleString()} land cells. The tree scenario uses the canopy coefficient.`}
+
+// ---------- scatter charts ----------
+function scatter(cvs,key,col){const box=cvs.parentElement,d=devicePixelRatio||1,W=box.clientWidth,H=box.clientHeight;cvs.width=W*d;cvs.height=H*d;
+  const g=cvs.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);if(!st.lst)return;
+  const cs=getComputedStyle(document.body),ink=cs.color,mute=getComputedStyle($('.note')).color,narrow=W<520;
+  const idx=[];for(let i=0;i<st.lst.length;i++)if(ok(i))idx.push(i);const step=Math.max(1,Math.ceil(idx.length/4000));
+  const X=idx.map(i=>st[key][i]),Y=idx.map(i=>st.lst[i]),f=pear(X,Y),l=44,r=12,t=12,b=40;
+  const ylo=Math.floor(dom.lo-1),yhi=Math.ceil(dom.hi+1),px=v=>l+v/100*(W-l-r),py=v=>t+(1-(v-ylo)/(yhi-ylo))*(H-t-b);
+  g.strokeStyle=mute;g.globalAlpha=.35;g.lineWidth=1;g.font='12px Inter,sans-serif';g.fillStyle=mute;
+  for(let v=0;v<=100;v+=narrow?50:25){g.beginPath();g.moveTo(px(v),t);g.lineTo(px(v),H-b);g.stroke()}
+  const ys=Math.max(1,Math.round((yhi-ylo)/(narrow?3:5)));for(let v=ylo;v<=yhi;v+=ys){g.beginPath();g.moveTo(l,py(v));g.lineTo(W-r,py(v));g.stroke()}
+  g.globalAlpha=1;for(let v=0;v<=100;v+=narrow?50:25){g.textAlign='center';g.fillText(v+'%',px(v),H-b+16)}
+  for(let v=ylo;v<=yhi;v+=ys){g.textAlign='right';g.fillText(v+'°',l-6,py(v)+4)}
+  g.textAlign='center';g.fillText(key==='can'?'Tree canopy (%)':'Built-up cover (%)',l+(W-l-r)/2,H-6);
+  g.fillStyle=col;g.globalAlpha=.28;for(let k=0;k<idx.length;k+=step)g.fillRect(px(X[k])-1.5,py(Y[k])-1.5,3,3);
+  g.globalAlpha=1;g.strokeStyle=ink;g.lineWidth=2;g.beginPath();g.moveTo(px(0),py(f.c));g.lineTo(px(100),py(f.c+100*f.m));g.stroke();
+  g.fillStyle=ink;g.textAlign='right';g.font='600 13px Inter,sans-serif';g.fillText(`r = ${fmt(f.r,2)}  ·  ${f.m<0?'−':'+'}${fmt(Math.abs(f.m*10),2)} °C per 10%`,W-r-4,t+14)}
+function drawCharts(){corrText();scatter($('#sc1'),'can','#2c8a4b');scatter($('#sc2'),'bld','#b0122d')}
+const roCh=new ResizeObserver(()=>{if(st.lst){scatter($('#sc1'),'can','#2c8a4b');scatter($('#sc2'),'bld','#b0122d')}});roCh.observe($('#sc1').parentElement);
+new MutationObserver(()=>st.lst&&drawCharts()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+// ---------- controls ----------
+function seg(id,attr,set){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  for(const x of $(id).querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);set(b.dataset[attr])})}
+seg('#layers','l',v=>{layer=v;if(v==='gi'&&!giScen)giScen=gi(scenLst);render()});
+seg('#views','v',v=>{view=v;render()});seg('#modes','m',setMode);setMode('plant');
+const sync=()=>{$('#opaV').textContent=$('#opa').value;$('#radV').textContent=$('#rad').value;$('#amtV').textContent=$('#amt').value;$('#spillV').textContent=$('#spill').value};sync();
+$('#rad').addEventListener('input',()=>{sync();if(cursor)cursor.setRadius(+$('#rad').value)});
+$('#opa').addEventListener('input',()=>{sync();if(overlay)overlay.setOpacity($('#opa').value/100)});
+$('#basemap').addEventListener('change',e=>setBase(e.target.value));
+$('#outl').addEventListener('change',outline);$('#amt').addEventListener('input',sync);
+$('#spill').addEventListener('input',()=>{sync();recompute(true)});
+$('#giR').addEventListener('change',()=>{giBase=gi(st.lst);recompute(true)});
+$('#undo').addEventListener('click',()=>{if(undo.length){st.add=undo.pop();recompute(true)}});
+$('#clear').addEventListener('click',()=>{undo.push(st.add.slice());st.add.fill(0);recompute(true)});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('#undo').click()}});
+async function copy(text,msgEl){try{await navigator.clipboard.writeText(text);msgEl.textContent='Copied.'}catch(_){msgEl.textContent='Copy was blocked here; select the text and copy it by hand.'}}
+$('#copy').addEventListener('click',()=>copy([...summary.map(r=>r.join('\t')),['Canopy coefficient (°C per % canopy)',fmt(model.b1,4)].join('\t'),['Model R²',fmt(model.r2,3)].join('\t'),['Gi* window (cells)',$('#giR').value].join('\t')].join('\n'),$('#copyMsg')));
+$('#copyGee').addEventListener('click',e=>copy($('#gee').textContent,$('#fileMsg')));
+$('#demo').addEventListener('click',()=>{demo();$('#fileMsg').textContent='Demo district reloaded.'});
+
+// ---------- import ----------
+function downsample(bands,w,h,cell){const f=Math.max(1,Math.ceil(Math.max(w,h)/220));if(f===1)return{bands,w,h,cell};
+  const W=Math.ceil(w/f),H=Math.ceil(h/f);const out=bands.map(()=>new Float32Array(W*H).fill(NaN));
+  bands.forEach((b,k)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0,n=0;for(let yy=y*f;yy<Math.min(h,y*f+f);yy++)for(let xx=x*f;xx<Math.min(w,x*f+f);xx++){const v=b[yy*w+xx];if(Number.isFinite(v)){s+=v;n++}}if(n)out[k][y*W+x]=s/n}});
+  return{bands:out,w:W,h:H,cell:cell*f}}
+function finish(bands,w,h,cell,name,bounds){let mc=0;for(const v of bands[1])if(Number.isFinite(v))mc=Math.max(mc,v);if(mc<=1.0001)bands[1]=bands[1].map(v=>v*100);
+  let mb=0;for(const v of bands[2])if(Number.isFinite(v))mb=Math.max(mb,v);if(mb<=1.0001)bands[2]=bands[2].map(v=>v*100);
+  const d=downsample(bands,w,h,cell),N=d.w*d.h,valid=new Uint8Array(N);for(let i=0;i<N;i++)valid[i]=d.bands.every(b=>Number.isFinite(b[i]))?1:0;
+  if(valid.reduce((a,b)=>a+b,0)<30)throw new Error('Fewer than 30 cells have all three values.');
+  load({W:d.w,H:d.h,cell:d.cell,lst:d.bands[0],can:d.bands[1],bld:d.bands[2],water:new Uint8Array(N),valid,demo:false,bounds,label:`${name}: ${d.w} × ${d.h} cells at about ${fmt(d.cell,0)} m.`});}
+function utm2ll(E,N,zone,south){const a=6378137,f=1/298.257223563,k0=0.9996,e2=f*(2-f),ep=e2/(1-e2),x=E-500000,y=south?N-10000000:N;
+  const mu=y/k0/(a*(1-e2/4-3*e2*e2/64-5*e2*e2*e2/256)),r=Math.sqrt(1-e2),e1=(1-r)/(1+r);
+  const p=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+  const sp=Math.sin(p),cp=Math.cos(p),C=ep*cp*cp,T=Math.tan(p)**2,Nn=a/Math.sqrt(1-e2*sp*sp),R=a*(1-e2)/Math.pow(1-e2*sp*sp,1.5),D=x/(Nn*k0);
+  const lat=p-(Nn*Math.tan(p)/R)*(D*D/2-(5+3*T+10*C-4*C*C-9*ep)*D**4/24+(61+90*T+298*C+45*T*T-252*ep-3*C*C)*D**6/720);
+  const lon=(D-(1+2*T+C)*D**3/6+(5-2*C+28*T-3*C*C+8*ep+24*T*T)*D**5/120)/cp;
+  return[lat*180/Math.PI,zone*6-183+lon*180/Math.PI]}
+function loadLib(){return window.GeoTIFF?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js';s.onload=res;s.onerror=()=>rej(new Error('Could not load the GeoTIFF reader.'));document.head.appendChild(s)})}
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0],msg=$('#fileMsg');if(!f)return;msg.textContent='Reading '+f.name+'…';
+  try{if(/\.csv$/i.test(f.name)){const rows=(await f.text()).trim().split(/\r?\n/),hd=rows.shift().toLowerCase().split(',').map(s=>s.trim());
+      const ix=k=>{const j=hd.indexOf(k);if(j<0)throw new Error('Missing column "'+k+'".');return j},R=ix('row'),C=ix('col'),Li=ix('lst'),Ci=ix('canopy'),Bi=ix('building');
+      const recs=rows.map(l=>l.split(',').map(Number));let w=0,h=0;for(const r of recs){h=Math.max(h,r[R]+1);w=Math.max(w,r[C]+1)}
+      if(!(w>1&&h>1&&w*h<4e6))throw new Error('Row and col must be 0-based integers.');
+      const b=[0,1,2].map(()=>new Float32Array(w*h).fill(NaN));for(const r of recs){const i=r[R]*w+r[C];b[0][i]=r[Li];b[1][i]=r[Ci];b[2][i]=r[Bi]}
+      const cs=+$('#cellIn').value||30;finish(b,w,h,cs,f.name,boundsFrom(+$('#latIn').value,+$('#lonIn').value,w,h,cs))}
+    else{await loadLib();const tiff=await GeoTIFF.fromArrayBuffer(await f.arrayBuffer()),img=await tiff.getImage(),ras=await img.readRasters();
+      if(ras.length<3)throw new Error('Need 3 bands (LST, canopy, built-up); this file has '+ras.length+'.');
+      const nd=img.getGDALNoData(),w=img.getWidth(),h=img.getHeight(),gk=img.getGeoKeys()||{},code=gk.ProjectedCSTypeGeoKey||gk.GeographicTypeGeoKey,bb=img.getBoundingBox();
+      let res=Math.abs(img.getResolution()[0]),bounds;
+      if(code===4326||(!gk.ProjectedCSTypeGeoKey&&Math.abs(bb[0])<=180&&Math.abs(bb[1])<=90)){bounds=[[bb[1],bb[0]],[bb[3],bb[2]]];res*=111320}
+      else if((code>32600&&code<32661)||(code>32700&&code<32761)){const z=code%100,s=code>32700,c=[[bb[0],bb[1]],[bb[0],bb[3]],[bb[2],bb[1]],[bb[2],bb[3]]].map(([e,n])=>utm2ll(e,n,z,s));
+        bounds=[[Math.min(...c.map(p=>p[0])),Math.min(...c.map(p=>p[1]))],[Math.max(...c.map(p=>p[0])),Math.max(...c.map(p=>p[1]))]]}
+      else throw new Error('Unsupported projection (EPSG '+code+'). Export in EPSG:4326 or a WGS 84 UTM zone, e.g. EPSG:32647 or 32648.');
+      const b=[0,1,2].map(k=>Float32Array.from(ras[k],v=>(nd!==null&&v===nd)||!Number.isFinite(v)?NaN:v));finish(b,w,h,res,f.name,bounds)}
+    msg.textContent='Loaded '+f.name+'. Paint trees on the map above to test a scenario.'}
+  catch(err){msg.textContent='Could not load that file: '+err.message}});
+
+demo();
+}
+</script>
+</body>
+</html>

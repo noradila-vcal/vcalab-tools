@@ -102,6 +102,14 @@ footer{padding:28px 0 40px;color:var(--mut);font-size:14px;border-top:1px solid 
       <div class="tags"><span>OpenStreetMap</span><span>Network analysis</span><span>CSV, GeoJSON, PNG</span></div>
       <a class="btn" href="https://noradila-vcal.github.io/15min-city/">Open 15-Minute City Explorer</a>
     </article>
+
+    <article class="tool">
+      <div class="tool-h"><div class="ic" style="background:#fde9e4"><svg viewBox="0 0 24 24" fill="none" stroke="#a8321f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0z"/><path d="M12 9v6"/><path d="M18 4c1.5 1 2 2.5 2 4"/><path d="M19 11c-1-.6-1.6-1.6-1.6-2.7"/></svg></div>
+        <div><h2>Urban Heat &amp; Shade Mapper</h2><p class="one">Hot spots, tree canopy and "what if we add trees here?"</p></div></div>
+      <p class="d">Maps land surface temperature from Landsat over an Esri background, alongside tree canopy and built-up cover. It finds significant hot and cold spots with Getis-Ord Gi*, measures how greenery and building cover relate to temperature, and lets you paint new trees on the map to estimate the cooling, with an Earth Engine script to export your own city.</p>
+      <div class="tags"><span>Landsat LST</span><span>Getis-Ord Gi*</span><span>GeoTIFF, CSV</span></div>
+      <a class="btn" href="heat-shade-mapper/">Open Urban Heat &amp; Shade Mapper</a>
+    </article>
   </section>
 </main>
 
@@ -109,8 +117,8 @@ footer{padding:28px 0 40px;color:var(--mut);font-size:14px;border-top:1px solid 
   <div class="wrap two">
     <h2>Good to know</h2>
     <ul class="notes">
-      <li><b>Your data stays with you</b><span>All five tools do their processing inside your own browser, and your files are never uploaded to a server of ours. Only what a step needs goes out: Mangrove Carbon Hub sends your area's outline box to the satellite data catalogues, 15-Minute City Explorer asks OpenStreetMap for the streets around the point you click, and ReviewLens and GeoLens Studio send data only to the review or AI service you choose.</span></li>
-      <li><b>An internet connection is needed</b><span>The tools load free map, satellite and model libraries when they open. Mangrove Carbon Hub also reads Sentinel-2 and ESA WorldCover data live.</span></li>
+      <li><b>Your data stays with you</b><span>All six tools do their processing inside your own browser, and your files are never uploaded to a server of ours. Only what a step needs goes out: Mangrove Carbon Hub sends your area's outline box to the satellite data catalogues, 15-Minute City Explorer asks OpenStreetMap for the streets around the point you click, and ReviewLens and GeoLens Studio send data only to the review or AI service you choose.</span></li>
+      <li><b>An internet connection is needed</b><span>The tools load free map, satellite and model libraries when they open. Mangrove Carbon Hub also reads Sentinel-2 and ESA WorldCover data live, and Urban Heat &amp; Shade Mapper loads Esri background maps. The demo district in the Heat &amp; Shade Mapper uses simulated values; load your own raster for real results.</span></li>
       <li><b>Use a recent desktop browser for big jobs</b><span>Chrome, Edge, Firefox or Safari all work. Large study areas and many photos need a computer rather than a phone.</span></li>
       <li><b>Your own API keys</b><span>Keys for Google, Apify or AI providers stay in your browser and are sent only to that provider. Do not use these tools on a shared computer with your keys saved.</span></li>
     </ul>
