@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeoLens Studio — Free Web Mapping & Spatial Analysis</title>
+
+<!-- ===================== FREE LIBRARIES (CDN) ===================== -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
+<script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/simple-statistics@7.8.3/dist/simple-statistics.min.js"></script>
+<script src="https://unpkg.com/chroma-js@2.4.2/chroma.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+<style>
+/* ===================== THEME ===================== */
+:root{--font:'Inter',system-ui,-apple-system,sans-serif;--head:'Space Grotesk','Inter',sans-serif;--r:14px;
+  --a1:#22D3EE;--a2:#8B5CF6;--grad:linear-gradient(135deg,var(--a1),var(--a2));--ok:#34D399;--err:#F87171;--warn:#FBBF24}
+[data-theme=dark]{--bg:#0B1020;--bg2:#0f1630;--panel:rgba(17,24,48,.80);--solid:#131b36;--border:rgba(148,163,255,.15);
+  --text:#E6EAF7;--muted:#8C96B8;--input:rgba(255,255,255,.06);--hover:rgba(255,255,255,.08);--shadow:0 12px 40px rgba(0,0,0,.45)}
+[data-theme=light]{--bg:#EEF2FA;--bg2:#e3e8f4;--panel:rgba(255,255,255,.86);--solid:#ffffff;--border:rgba(30,41,90,.13);
+  --text:#141a33;--muted:#5d6687;--input:rgba(20,30,80,.05);--hover:rgba(20,30,80,.06);--shadow:0 12px 30px rgba(30,40,90,.16)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 var(--font);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+svg.lucide{width:18px;height:18px;stroke-width:2}
+.muted{color:var(--muted)} .small{font-size:12px}
+a{color:var(--a1)}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px}
+
+/* ===================== APP SHELL ===================== */
+#app{display:flex;flex-direction:column;height:100vh}
+#topbar{height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--border);
+  background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:1200}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--head);font-weight:700;font-size:17px;letter-spacing:.3px;white-space:nowrap}
+.orb{width:32px;height:32px;border-radius:10px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 0 20px rgba(34,211,238,.45)}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sp{flex:1}
+.tb-group{display:flex;align-items:center;gap:6px}
+.tb-select{display:flex;align-items:center;gap:6px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:0 8px;height:36px}
+.tb-select select{background:transparent;border:none;outline:none;height:34px;cursor:pointer}
+.tb-select select option{background:var(--solid)}
+#body{flex:1;display:flex;min-height:0;position:relative}
+#rail{width:64px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;border-right:1px solid var(--border);
+  background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:1100}
+.rail-btn{width:44px;height:44px;border-radius:12px;border:1px solid transparent;background:transparent;color:var(--muted);
+  display:grid;place-items:center;cursor:pointer;position:relative;transition:all .2s}
+.rail-btn:hover{background:var(--hover);color:var(--text)}
+.rail-btn.active{color:#fff;background:var(--grad);box-shadow:0 0 18px rgba(139,92,246,.5)}
+.rail-btn[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:54px;top:50%;transform:translateY(-50%);white-space:nowrap;
+  background:var(--solid);color:var(--text);border:1px solid var(--border);padding:5px 10px;border-radius:8px;font-size:12px;box-shadow:var(--shadow);z-index:5}
+#panel{width:0;flex:none;overflow:hidden;transition:width .25s ease;background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-right:1px solid var(--border);z-index:1050}
+#panel.open{width:340px}
+.panel-inner{width:340px;height:100%;display:flex;flex-direction:column}
+.panel-head{display:flex;align-items:center;gap:8px;padding:14px 14px 10px}
+.panel-head h2{margin:0;font:600 16px var(--head);flex:1}
+#panelBody{flex:1;overflow:auto;padding:4px 14px 24px}
+#stage{flex:1;position:relative;min-width:0;overflow:hidden}
+#mapwrap{position:absolute;inset:0;overflow:hidden;background:var(--bg2)}
+#map{position:absolute;inset:0;z-index:0}
+
+/* ===================== CONTROLS ===================== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--border);
+  background:var(--input);cursor:pointer;transition:all .2s;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--hover);border-color:rgba(34,211,238,.4)}
+.btn.primary{background:var(--grad);border:none;color:#fff;box-shadow:0 4px 18px rgba(139,92,246,.35)}
+.btn.primary:hover{box-shadow:0 4px 24px rgba(34,211,238,.5);filter:brightness(1.08)}
+.btn.danger{background:rgba(248,113,113,.15);border-color:rgba(248,113,113,.4);color:var(--err)}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px}
+.btn.block{width:100%}
+.btn svg.lucide{width:16px;height:16px}
+.icon-btn{width:32px;height:32px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);display:inline-grid;place-items:center;cursor:pointer;transition:all .2s}
+.icon-btn:hover{background:var(--hover);color:var(--text);border-color:var(--border)}
+.icon-btn.on{color:var(--a1);border-color:rgba(34,211,238,.4);background:rgba(34,211,238,.1)}
+.icon-btn svg.lucide{width:16px;height:16px}
+.field{display:flex;flex-direction:column;gap:5px;margin:10px 0}
+.field>label,.ctl>span{font-size:12px;color:var(--muted);font-weight:500}
+input[type=text],input[type=number],input[type=search],input[type=password],select,textarea{width:100%;background:var(--input);border:1px solid var(--border);
+  border-radius:10px;padding:8px 10px;outline:none;transition:border .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--a1);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+select option{background:var(--solid);color:var(--text)}
+input[type=range]{width:100%;accent-color:var(--a1)}
+input[type=color]{width:34px;height:28px;border:1px solid var(--border);border-radius:8px;padding:2px;background:var(--input);cursor:pointer;flex:none}
+.ctl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 0}
+.ctl.range{flex-direction:column;align-items:stretch;gap:4px}
+.ctl.range>span{display:flex;justify-content:space-between}
+.ctl.range b{color:var(--text);font-weight:600}
+.chk{display:flex;align-items:center;gap:8px;margin:9px 0;cursor:pointer;font-size:13px}
+.chk input{accent-color:var(--a2);width:16px;height:16px}
+.row{display:flex;align-items:center}.row.gap{gap:8px}.row.end{justify-content:flex-end;gap:8px;margin-top:16px}.row.wrap{flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sec{border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;margin:12px 0;background:rgba(255,255,255,.015)}
+.sec-t{font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
+.sec-t::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--grad);box-shadow:0 0 8px var(--a1)}
+.seg{display:flex;background:var(--input);border:1px solid var(--border);border-radius:11px;padding:3px;gap:3px;margin:10px 0}
+.seg button{flex:1;border:none;background:transparent;padding:7px 4px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--muted);transition:all .2s}
+.seg button.on{background:var(--grad);color:#fff;box-shadow:0 2px 10px rgba(139,92,246,.4)}
+.empty{text-align:center;padding:30px 10px;color:var(--muted)}
+.empty svg.lucide{width:36px;height:36px;opacity:.6}
+.empty.small{padding:14px}
+
+/* layers panel */
+.dropzone{border:1.5px dashed rgba(34,211,238,.45);border-radius:var(--r);padding:20px 12px;text-align:center;cursor:pointer;
+  background:linear-gradient(135deg,rgba(34,211,238,.06),rgba(139,92,246,.06));transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 10px}
+.dropzone:hover{border-color:var(--a1);box-shadow:0 0 22px rgba(34,211,238,.18) inset}
+.dropzone svg.lucide{width:30px;height:30px;color:var(--a1)}
+.dropzone small{color:var(--muted);font-size:11.5px}
+.lcard{border:1px solid var(--border);border-radius:12px;padding:9px 10px;margin:8px 0;background:var(--input);cursor:pointer;transition:all .2s}
+.lcard:hover{border-color:rgba(34,211,238,.35)}
+.lcard.active{border-color:var(--a1);box-shadow:0 0 0 1px rgba(34,211,238,.25),0 0 18px rgba(34,211,238,.12)}
+.lrow{display:flex;align-items:center;gap:8px}
+.lname{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lname input{padding:4px 6px}
+.lmeta{font-size:11.5px;color:var(--muted);margin:2px 0 4px 40px}
+.lacts{display:flex;gap:2px;margin-left:34px;flex-wrap:wrap}
+.lacts .icon-btn{width:28px;height:28px}
+.ldot{width:16px;height:16px;border-radius:5px;flex:none;border:1px solid rgba(255,255,255,.3)}
+.section-title{font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);font-weight:600;margin:16px 0 4px}
+
+/* style panel */
+.pal-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+.pal{height:22px;border-radius:7px;border:2px solid transparent;cursor:pointer;transition:transform .15s}
+.pal:hover{transform:scale(1.06)}
+.pal.on{border-color:var(--text);box-shadow:0 0 10px rgba(34,211,238,.5)}
+.cls-row{display:grid;grid-template-columns:34px 1fr 78px;gap:6px;align-items:center;margin:5px 0}
+.cls-row input[type=text],.cls-row input[type=number]{padding:5px 7px;font-size:12px}
+.cls-head{display:grid;grid-template-columns:34px 1fr 78px;gap:6px;font-size:11px;color:var(--muted);margin-top:8px}
+.cat-row{display:grid;grid-template-columns:34px 1fr;gap:6px;align-items:center;margin:5px 0}
+.cat-row input[type=text]{padding:5px 7px;font-size:12px}
+
+/* analysis panel */
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.tool{border:1px solid var(--border);background:var(--input);border-radius:12px;padding:10px;cursor:pointer;text-align:left;transition:all .2s;display:flex;flex-direction:column;gap:6px;min-height:74px}
+.tool:hover{border-color:var(--a1);box-shadow:0 0 16px rgba(34,211,238,.18);transform:translateY(-1px)}
+.tool .ti{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(34,211,238,.18),rgba(139,92,246,.18));color:var(--a1)}
+.tool b{font-size:12.5px;font-weight:600;line-height:1.25}
+
+/* ===================== MAP ELEMENTS (title, legend, etc.) ===================== */
+.mel{position:absolute;z-index:10;color:var(--text)}
+.mel .grip{position:absolute;top:-10px;left:-10px;width:22px;height:22px;border-radius:7px;background:var(--grad);color:#fff;display:grid;place-items:center;
+  opacity:0;cursor:move;transition:opacity .2s;z-index:2;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.mel .grip svg.lucide{width:13px;height:13px}
+.mel:hover .grip{opacity:1}
+.bg-glass{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow)}
+.bg-solid{background:var(--solid);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow)}
+.bg-none{background:transparent;border:none;box-shadow:none}
+.bg-none #mapTitle,.bg-none #mapSubtitle{text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 12px rgba(0,0,0,.35)}
+#titleBox{top:16px;left:50%;transform:translateX(-50%);padding:10px 22px;max-width:80%;text-align:center}
+#mapTitle{margin:0;font-family:var(--head);font-weight:700;font-size:26px;line-height:1.15;outline:none;min-width:40px}
+#mapSubtitle{margin:3px 0 0;font-size:13px;color:var(--muted);outline:none}
+#legendBox{left:16px;bottom:46px;padding:12px 14px;min-width:150px;max-width:280px;max-height:60%;overflow:auto;font-size:13px}
+#legendTitle{font:700 1.08em var(--head);margin-bottom:6px;outline:none}
+.lg-layer{margin:6px 0 4px}
+.lg-name{font-weight:600;font-size:.92em;margin:4px 0;outline:none;color:var(--muted)}
+.lg-item{display:flex;align-items:center;gap:8px;margin:3px 0}
+.lg-item span{outline:none}
+.sw{display:inline-block;flex:none}
+.sw.pt{width:12px;height:12px;border-radius:50%;border:1.5px solid}
+.sw.pg{width:18px;height:13px;border-radius:3px;border:1.5px solid}
+.sw.ln{width:20px;height:4px;border-radius:2px}
+.lg-heat{height:10px;border-radius:5px;background:linear-gradient(90deg,#3b82f6,#22d3ee,#a3e635,#facc15,#ef4444);margin:4px 0}
+.lg-heat-l{display:flex;justify-content:space-between;font-size:.85em;color:var(--muted)}
+#northBox{top:16px;right:16px;color:var(--text);filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+#northArrow svg{width:100%;height:auto;display:block}
+#creditsBox{right:12px;bottom:24px;font-size:11px;padding:4px 10px;max-width:50%;outline:none;color:var(--muted)}
+#logoBox{right:16px;bottom:60px}
+#logoBox img{display:block;max-width:100%}
+[contenteditable]:hover{outline:1px dashed rgba(34,211,238,.45);outline-offset:2px;border-radius:4px}
+[contenteditable]:focus{outline:1px solid var(--a1);outline-offset:2px;border-radius:4px}
+body.exporting [contenteditable]{outline:none!important}
+body.exporting .grip{display:none!important}
+
+/* Leaflet overrides */
+.leaflet-container{background:var(--bg2);font-family:var(--font)}
+.leaflet-bar{border:1px solid var(--border)!important;border-radius:12px!important;overflow:hidden;box-shadow:var(--shadow)!important}
+.leaflet-bar a{background:var(--panel)!important;color:var(--text)!important;border-bottom:1px solid var(--border)!important;backdrop-filter:blur(10px)}
+.leaflet-bar a:hover{background:var(--solid)!important;color:var(--a1)!important}
+.leaflet-control-attribution{background:var(--panel)!important;color:var(--muted)!important;font-size:10px!important;border-radius:8px 0 0 0}
+.leaflet-control-attribution a{color:var(--muted)!important}
+.leaflet-control-scale-line{background:var(--panel)!important;color:var(--text)!important;border-color:var(--text)!important;font-weight:600;font-size:11px;padding:1px 6px!important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--solid);color:var(--text);border:1px solid var(--border);box-shadow:var(--shadow)}
+.leaflet-popup-content-wrapper{border-radius:14px}
+.leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
+.pop{min-width:200px;max-height:260px;overflow:auto}
+.pop-h{font:600 13px var(--head);margin-bottom:6px;color:var(--a1)}
+.pop table{border-collapse:collapse;width:100%;font-size:12px}
+.pop th{text-align:left;color:var(--muted);font-weight:500;padding:3px 8px 3px 0;vertical-align:top;white-space:nowrap}
+.pop td{padding:3px 0;word-break:break-word}
+.leaflet-tooltip.map-label{background:transparent;border:none;box-shadow:none;padding:0;font-weight:600;white-space:nowrap}
+.leaflet-tooltip.map-label::before{display:none}
+.map-label .halo{text-shadow:0 0 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.9)}
+.map-label .halo-l{text-shadow:0 0 3px #fff,0 0 2px #fff}
+
+/* ===================== FLOATING UI ===================== */
+#busy{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:10px;padding:8px 16px;
+  border-radius:999px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow);backdrop-filter:blur(10px);font-size:13px}
+#busy.show{display:flex}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(34,211,238,.25);border-top-color:var(--a1);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#measureBox{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:10px;padding:8px 10px 8px 16px;
+  border-radius:14px;background:var(--panel);border:1px solid rgba(34,211,238,.4);box-shadow:0 0 24px rgba(34,211,238,.2);backdrop-filter:blur(10px)}
+#measureBox.show{display:flex}
+#measureTxt{font-size:13px;min-width:200px}
+#layoutBar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:40;display:none;gap:8px;align-items:center;padding:6px 8px;border-radius:14px;
+  background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow);backdrop-filter:blur(10px)}
+#layoutBar select{width:auto;height:30px;padding:0 8px}
+body.layout-mode #layoutBar{display:flex}
+body.layout-mode #rail,body.layout-mode #panel,body.layout-mode #chatFab,body.layout-mode #chatPanel{display:none!important}
+body.layout-mode #stage{background:repeating-linear-gradient(45deg,var(--bg),var(--bg) 12px,var(--bg2) 12px,var(--bg2) 24px)}
+body.layout-mode #mapwrap{box-shadow:0 20px 60px rgba(0,0,0,.5);border-radius:4px}
+#dropOverlay{position:fixed;inset:0;z-index:5000;display:none;place-items:center;background:rgba(11,16,32,.6);backdrop-filter:blur(6px)}
+#dropOverlay.show{display:grid}
+#dropOverlay div{padding:40px 60px;border:2px dashed var(--a1);border-radius:24px;font:600 20px var(--head);color:#fff;box-shadow:0 0 40px rgba(34,211,238,.35)}
+
+/* chat */
+#chatFab{position:fixed;right:22px;bottom:22px;width:58px;height:58px;border-radius:50%;border:none;background:var(--grad);color:#fff;cursor:pointer;z-index:1500;
+  display:grid;place-items:center;box-shadow:0 8px 30px rgba(139,92,246,.55);animation:pulse 3s ease-in-out infinite}
+#chatFab svg.lucide{width:26px;height:26px}
+@keyframes pulse{0%,100%{box-shadow:0 8px 30px rgba(139,92,246,.55)}50%{box-shadow:0 8px 40px rgba(34,211,238,.75)}}
+#chatPanel{position:fixed;right:22px;bottom:92px;width:390px;height:580px;max-height:calc(100vh - 120px);z-index:1500;display:none;flex-direction:column;
+  background:var(--panel);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:hidden}
+#chatPanel.show{display:flex;animation:pop .2s ease}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+#chatPanel header{display:flex;align-items:center;gap:10px;padding:12px 12px 10px 14px;border-bottom:1px solid var(--border)}
+.ava{width:34px;height:34px;border-radius:11px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 0 14px rgba(34,211,238,.4)}
+#chatPanel header b{font-family:var(--head);display:block}
+#chatPanel header small{color:var(--muted);font-size:11.5px}
+#chatMsgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:9px 13px;border-radius:14px;font-size:13.5px;line-height:1.5;word-wrap:break-word}
+.msg.user{align-self:flex-end;background:var(--grad);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--input);border:1px solid var(--border);border-bottom-left-radius:4px}
+.msg ul{margin:4px 0;padding-left:18px}
+.msg code{background:rgba(0,0,0,.25);padding:1px 5px;border-radius:5px;font-size:12px}
+.tcard{align-self:flex-start;font-size:12px;padding:6px 10px;border-radius:10px;border:1px solid var(--border);border-left:3px solid var(--a1);background:rgba(34,211,238,.06)}
+.tcard.err{border-left-color:var(--err);background:rgba(248,113,113,.07)}
+.tcard.ok{border-left-color:var(--ok)}
+.typing{align-self:flex-start;display:flex;gap:4px;padding:12px 14px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--a1);animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:0 12px 8px}
+.chip{flex:none;border:1px solid var(--border);background:var(--input);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;transition:all .2s}
+.chip:hover{border-color:var(--a1);color:var(--a1)}
+#chatForm{display:flex;gap:8px;padding:10px 12px 12px;border-top:1px solid var(--border)}
+#chatInput{resize:none;max-height:110px;min-height:40px}
+#chatForm .send{width:42px;height:40px;flex:none;border:none;border-radius:11px;background:var(--grad);color:#fff;cursor:pointer;display:grid;place-items:center}
+
+/* modal + toast */
+#modalBack{position:fixed;inset:0;z-index:3000;display:none;place-items:center;background:rgba(5,8,20,.55);backdrop-filter:blur(4px);padding:16px}
+#modalBack.show{display:grid}
+.modal{width:min(560px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;background:var(--solid);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);animation:pop .2s ease}
+.modal.wide{width:min(980px,100%)}
+.modal-head{display:flex;align-items:center;padding:14px 16px 6px 20px}
+.modal-head h3{margin:0;flex:1;font:600 17px var(--head)}
+.modal-body{padding:6px 20px 20px;overflow:auto}
+.tbl-wrap{overflow:auto;max-height:60vh;border:1px solid var(--border);border-radius:12px;margin-top:10px}
+.tbl{border-collapse:collapse;width:100%;font-size:12.5px}
+.tbl th{position:sticky;top:0;background:var(--solid);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;color:var(--muted);font-weight:600}
+.tbl th:hover{color:var(--a1)}
+.tbl td{padding:6px 10px;border-bottom:1px solid var(--border);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.tbl tbody tr{cursor:pointer}.tbl tbody tr:hover{background:rgba(34,211,238,.08)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.stat{border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--input)}
+.stat small{color:var(--muted);font-size:11px;display:block}
+.stat b{font:600 16px var(--head)}
+#toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:6000;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{pointer-events:auto;padding:10px 16px;border-radius:12px;background:var(--solid);border:1px solid var(--border);border-left:4px solid var(--a1);box-shadow:var(--shadow);
+  font-size:13px;max-width:min(520px,90vw);animation:pop .2s ease}
+.toast.ok{border-left-color:var(--ok)}.toast.error{border-left-color:var(--err)}.toast.warn{border-left-color:var(--warn)}
+.tour-step{display:flex;gap:14px;align-items:flex-start}
+.tour-ico{width:54px;height:54px;flex:none;border-radius:16px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 0 24px rgba(34,211,238,.4)}
+.tour-ico svg.lucide{width:28px;height:28px}
+.dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--border)}.dots i.on{background:var(--a1);box-shadow:0 0 8px var(--a1)}
+#fatal{position:fixed;inset:0;z-index:9999;display:none;place-items:center;background:var(--bg);text-align:center;padding:30px}
+
+/* responsive */
+@media (max-width:760px){
+  .brand .bt{display:none}
+  #rail{width:54px}.rail-btn{width:40px;height:40px}
+  #panel{position:absolute;left:54px;right:0;bottom:0;top:auto;height:62%;width:auto!important;border-radius:18px 18px 0 0;border:1px solid var(--border);
+    transform:translateY(105%);transition:transform .25s ease}
+  #panel.open{transform:none}
+  .panel-inner{width:100%}
+  #chatPanel{right:10px;left:10px;width:auto;bottom:86px}
+  .tb-select .lbl{display:none}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body data-theme="dark">
+<div id="fatal"><div><h2>Map libraries could not load</h2><p class="muted">GeoLens Studio needs an internet connection the first time it opens (to load free map libraries). Please connect and reload the page.</p></div></div>
+
+<div id="app">
+  <!-- ===================== TOP BAR ===================== -->
+  <header id="topbar">
+    <div class="brand"><div class="orb"><i data-lucide="globe-2"></i></div><span class="bt">GeoLens <span class="grad-text">Studio</span></span></div>
+    <span class="sp"></span>
+    <div class="tb-group">
+      <label class="tb-select" title="Basemap"><i data-lucide="map"></i><span class="lbl small muted">Basemap</span><select id="basemapSel"></select></label>
+      <button class="icon-btn" id="measureBtn" title="Measure distance & area"><i data-lucide="pencil-ruler"></i></button>
+      <button class="icon-btn" id="layoutBtn" title="Layout mode (compose & print)"><i data-lucide="frame"></i></button>
+      <button class="icon-btn" id="themeBtn" title="Light / dark theme"><i data-lucide="sun"></i></button>
+      <button class="icon-btn" id="helpBtn" title="Quick tour"><i data-lucide="info"></i></button>
+    </div>
+  </header>
+
+  <div id="body">
+    <!-- ===================== LEFT RAIL ===================== -->
+    <nav id="rail">
+      <button class="rail-btn" data-panel="layers" data-tip="Layers & upload"><i data-lucide="layers"></i></button>
+      <button class="rail-btn" data-panel="style" data-tip="Style / symbology"><i data-lucide="palette"></i></button>
+      <button class="rail-btn" data-panel="analysis" data-tip="Spatial analysis"><i data-lucide="flask-conical"></i></button>
+      <button class="rail-btn" data-panel="layout" data-tip="Title, legend, scale"><i data-lucide="layout-template"></i></button>
+      <button class="rail-btn" data-panel="export" data-tip="Export & save"><i data-lucide="download"></i></button>
+    </nav>
+
+    <!-- ===================== SIDE PANEL ===================== -->
+    <aside id="panel"><div class="panel-inner">
+      <div class="panel-head"><h2 id="panelTitle">Layers</h2><button class="icon-btn" id="panelClose" title="Close"><i data-lucide="x"></i></button></div>
+      <div id="panelBody"></div>
+    </div></aside>
+
+    <!-- ===================== MAP STAGE ===================== -->
+    <main id="stage">
+      <div id="mapwrap">
+        <div id="map"></div>
+        <div id="titleBox" class="mel bg-glass"><div class="grip" title="Drag to move"><i data-lucide="move"></i></div>
+          <h1 id="mapTitle" contenteditable="true" spellcheck="false"></h1><p id="mapSubtitle" contenteditable="true" spellcheck="false"></p></div>
+        <div id="legendBox" class="mel bg-glass"><div class="grip" title="Drag to move"><i data-lucide="move"></i></div>
+          <div id="legendTitle" contenteditable="true" spellcheck="false"></div><div id="legendItems"></div></div>
+        <div id="northBox" class="mel"><div class="grip" title="Drag to move"><i data-lucide="move"></i></div><div id="northArrow"></div></div>
+        <div id="creditsBox" class="mel bg-glass"><div class="grip" title="Drag to move"><i data-lucide="move"></i></div><div id="creditsTxt" contenteditable="true" spellcheck="false"></div></div>
+        <div id="logoBox" class="mel" style="display:none"><div class="grip" title="Drag to move"><i data-lucide="move"></i></div><img id="logoImg" alt="logo"></div>
+      </div>
+      <div id="busy"><div class="spin"></div><span id="busyTxt">Working…</span></div>
+      <div id="measureBox"><i data-lucide="pencil-ruler"></i><span id="measureTxt">Click on the map to start measuring</span>
+        <button class="btn sm" id="mUndo">Undo</button><button class="btn sm" id="mClear">Clear</button><button class="btn sm primary" id="mDone">Done</button></div>
+      <div id="layoutBar"><span class="small muted">Frame</span>
+        <select id="frameSel"><option value="free">Full screen</option><option value="a4l">A4 landscape</option><option value="a4p">A4 portrait</option><option value="169">16:9 slide</option><option value="square">Square</option></select>
+        <button class="btn sm" data-act="export-png" data-scale="2"><i data-lucide="image"></i>PNG</button>
+        <button class="btn sm" data-act="export-pdf"><i data-lucide="file-text"></i>PDF</button>
+        <button class="btn sm primary" id="exitLayout"><i data-lucide="x"></i>Exit layout</button></div>
+    </main>
+  </div>
+</div>
+
+<!-- ===================== AI CHAT ===================== -->
+<button id="chatFab" title="Geo Agent — AI assistant"><i data-lucide="sparkles"></i></button>
+<section id="chatPanel">
+  <header><div class="ava"><i data-lucide="bot"></i></div><div style="flex:1;min-width:0"><b>Geo Agent</b><small id="agentStatus">Help mode</small></div>
+    <button class="icon-btn" id="aiSettingsBtn" title="AI settings"><i data-lucide="settings"></i></button>
+    <button class="icon-btn" id="chatClear" title="Clear chat"><i data-lucide="eraser"></i></button>
+    <button class="icon-btn" id="chatClose" title="Close"><i data-lucide="x"></i></button></header>
+  <div id="chatMsgs"></div>
+  <div id="chips"></div>
+  <form id="chatForm"><textarea id="chatInput" rows="1" placeholder="Ask me, or tell me what to do with your map…"></textarea><button class="send" title="Send"><i data-lucide="send"></i></button></form>
+</section>
+
+<div id="modalBack"></div>
+<div id="toasts"></div>
+<div id="dropOverlay"><div>Drop your data to add it to the map</div></div>
+<input type="file" id="fileIn" multiple hidden accept=".geojson,.json,.zip,.kml,.gpx,.csv,.tsv,.txt,.xlsx,.xls">
+<input type="file" id="logoIn" hidden accept="image/*">
+
+<script>
+'use strict';
+/* =====================================================================
+   CONFIG — change names, colours and defaults here
+   ===================================================================== */
+const CONFIG = {
+  appName: 'GeoLens Studio',
+  center: [1.5000, 103.7450],   // default map centre (Johor Bahru area)
+  zoom: 12,
+  defaultBasemap: 'dark',
+  layerColors: ['#22D3EE','#A78BFA','#F472B6','#34D399','#FBBF24','#F87171','#60A5FA','#FB923C'],
+  maxCategories: 40,
+  maxLabels: 2000
+};
+const FONTS = ['Space Grotesk','Inter','Orbitron','Georgia','Arial','Courier New'];
+const CUSTOM_PAL = {
+  Viridis:['#440154','#3b528b','#21918c','#5ec962','#fde725'],
+  Magma:['#000004','#3b0f70','#8c2981','#de4968','#fe9f6d','#fcfdbf'],
+  Cyber:['#1e1b4b','#5b21b6','#8b5cf6','#22d3ee','#a5f3fc'],
+  Neon:['#0f172a','#7c3aed','#ec4899','#f97316','#fde047']
+};
+const PAL = {
+  sequential:['YlOrRd','OrRd','YlGnBu','Blues','Greens','Purples','PuBuGn','RdPu','Viridis','Magma','Cyber','Neon'],
+  diverging:['RdYlBu','RdYlGn','Spectral','RdBu','PiYG','BrBG','PuOr','RdGy'],
+  qualitative:['Set2','Set1','Dark2','Paired','Pastel1','Accent','Set3','Pastel2']
+};
+const ALL_PALETTES = [...PAL.sequential,...PAL.diverging,...PAL.qualitative];
+const ESRI_ATTR='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, FAO, NOAA, USGS, &copy; OpenStreetMap contributors, and the GIS User Community';
+const BASEMAPS = {
+  dark:{name:'Esri Dark Gray',url:'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',ref:'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',attr:ESRI_ATTR,nativeZoom:16},
+  light:{name:'Esri Light Gray',url:'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',ref:'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',attr:ESRI_ATTR,nativeZoom:16},
+  street:{name:'Esri Streets',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',attr:ESRI_ATTR},
+  satellite:{name:'Esri Satellite',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',ref:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',attr:'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'},
+  topo:{name:'Esri Topographic',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',attr:ESRI_ATTR},
+  natgeo:{name:'Esri National Geographic',url:'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',attr:'Tiles &copy; Esri &mdash; National Geographic, Esri, DeLorme, NAVTEQ, UNEP-WCMC, USGS, NASA, ESA, METI, NRCAN, GEBCO, NOAA, iPC',nativeZoom:16},
+  osm:{name:'OpenStreetMap',url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',attr:'&copy; OpenStreetMap contributors'},
+  none:{name:'No basemap',url:null}
+};
+const NORTH = {
+  1:`<svg viewBox="0 0 60 84"><text x="30" y="17" text-anchor="middle" font-family="Space Grotesk,Arial,sans-serif" font-weight="700" font-size="17" fill="currentColor">N</text><path d="M30 24 L45 74 L30 63 L15 74 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M30 24 L30 63 L15 74 Z" fill="currentColor"/></svg>`,
+  2:`<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="30" fill="none" stroke="currentColor" stroke-width="2" opacity=".6"/><path d="M40 6 L48 40 L40 36 L32 40 Z" fill="currentColor"/><path d="M40 74 L32 40 L40 44 L48 40 Z" fill="none" stroke="currentColor" stroke-width="2"/><text x="40" y="58" text-anchor="middle" font-family="Space Grotesk,Arial,sans-serif" font-weight="700" font-size="12" fill="currentColor">N</text></svg>`,
+  3:`<svg viewBox="0 0 60 84"><defs><linearGradient id="ng" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs><path d="M30 8 L52 70 L30 56 L8 70 Z" fill="url(#ng)"/><path d="M30 8 L30 56 L8 70 Z" fill="#ffffff" opacity=".25"/><text x="30" y="82" text-anchor="middle" font-family="Orbitron,Arial,sans-serif" font-weight="800" font-size="12" fill="currentColor">N</text></svg>`
+};
+
+/* =====================================================================
+   HELPERS
+   ===================================================================== */
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NUMRE = /^\s*[-+]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?([eE][-+]?\d+)?\s*$/;
+const num = v=>{ if(v===null||v===undefined||v===''||typeof v==='boolean') return null; if(typeof v==='number') return isFinite(v)?v:null;
+  const s=String(v); if(!NUMRE.test(s)||!/\d/.test(s)) return null; const n=parseFloat(s.replace(/,/g,'')); return isFinite(n)?n:null; };
+const fmt = n=>{ if(n==null||!isFinite(n)) return '–'; const a=Math.abs(n);
+  if(a>=1e6) return (n/1e6).toFixed(2).replace(/\.?0+$/,'')+'M';
+  if(a>=1000) return Math.round(n).toLocaleString();
+  if(a>=1) return String(+n.toFixed(2)); if(a===0) return '0'; return String(+n.toPrecision(3)); };
+const fmtCell = v=>v==null?'':typeof v==='object'?JSON.stringify(v):String(v);
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const clone = o=>JSON.parse(JSON.stringify(o));
+const FC = feats=>({type:'FeatureCollection',features:feats});
+const slug = s=>(String(s||'map').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'map').slice(0,60);
+const store = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+               set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function icons(){ try{ if(window.lucide) lucide.createIcons(); }catch(e){} }
+const LIBS={L:'Leaflet',turf:'Turf.js',Papa:'PapaParse',shp:'shpjs',toGeoJSON:'togeojson',XLSX:'SheetJS',ss:'simple-statistics',chroma:'chroma.js',Chart:'Chart.js',html2canvas:'html2canvas',jspdf:'jsPDF'};
+function need(lib){ if(!window[lib]) throw new Error(`${LIBS[lib]||lib} did not load — please check your internet connection and reload.`); }
+function toHex(c,d='#888888'){ try{ return chroma(c).hex(); }catch(e){ return d; } }
+function download(content,filename,type){ const blob=content instanceof Blob?content:new Blob([content],{type}); const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=filename; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
+function rng(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+
+function toast(msg,type='info',ms=3200){ const t=document.createElement('div'); t.className='toast '+type; t.innerHTML=msg; $('#toasts').appendChild(t);
+  setTimeout(()=>{t.style.transition='opacity .3s';t.style.opacity='0';setTimeout(()=>t.remove(),300)},ms); }
+function showBusy(on,txt='Working…'){ $('#busy').classList.toggle('show',!!on); $('#busyTxt').textContent=txt; }
+
+let modalOnClose=null;
+function openModal(title,html,opt={}){ const back=$('#modalBack');
+  back.innerHTML=`<div class="modal ${opt.wide?'wide':''}"><div class="modal-head"><h3>${title}</h3><button class="icon-btn" data-close title="Close"><i data-lucide="x"></i></button></div><div class="modal-body">${html}</div></div>`;
+  back.classList.add('show'); icons(); modalOnClose=opt.onClose||null; return back.querySelector('.modal-body'); }
+function closeModal(){ const back=$('#modalBack'); if(!back.classList.contains('show')) return; back.classList.remove('show'); back.innerHTML='';
+  const cb=modalOnClose; modalOnClose=null; if(cb) cb(); }
+function confirmBox(msg,okText='Delete'){ return new Promise(res=>{ let done=false;
+  const b=openModal('Please confirm',`<p>${msg}</p><div class="row end"><button class="btn" data-close>Cancel</button><button class="btn danger" id="cfmOk">${okText}</button></div>`,{onClose:()=>{ if(!done) res(false); }});
+  b.querySelector('#cfmOk').onclick=()=>{ done=true; closeModal(); res(true); }; }); }
+
+/* =====================================================================
+   STATE
+   ===================================================================== */
+const S = {
+  layers:[], nextId:1, activeLayerId:null, basemap:CONFIG.defaultBasemap, theme:'dark', panel:null,
+  layout:{showTitle:true,title:'My Map',subtitle:'Click here to edit the subtitle',font:'Space Grotesk',titleSize:26,titleColor:'',titleBg:'glass',align:'center',
+    showLegend:true,legendTitle:'Legend',legendSize:13,legendBg:'glass',showScale:true,scaleUnits:'metric',scalePos:'bottomleft',
+    showNorth:true,northStyle:1,northSize:52,showCredits:true,credits:'Data: your sources · Map made with GeoLens Studio',logo:null,logoSize:90,positions:{},frame:'a4l'}
+};
+const activeLayer = ()=>S.layers.find(l=>l.id===S.activeLayerId)||S.layers[S.layers.length-1]||null;
+const L_ = id=>S.layers.find(l=>l.id===+id);
+function findLayer(q){ if(q==null) return null; if(typeof q==='number'||/^\d+$/.test(String(q))){ const l=L_(q); if(l) return l; }
+  const s=String(q).toLowerCase().trim();
+  return S.layers.find(l=>l.name.toLowerCase()===s)||S.layers.find(l=>l.name.toLowerCase().includes(s))||S.layers.find(l=>s.includes(l.name.toLowerCase()))||null; }
+function needLayer(q){ const l=findLayer(q); if(!l) throw new Error(`Layer "${q}" not found. Available: ${S.layers.map(l=>l.name).join(', ')||'none'}`); return l; }
+function matchField(ly,f){ if(!f) return null; const ks=Object.keys(ly.fields); const s=String(f).toLowerCase();
+  return ks.find(k=>k===f)||ks.find(k=>k.toLowerCase()===s)||ks.find(k=>k.toLowerCase().includes(s))||null; }
+function matchPalette(p){ const s=String(p||'').toLowerCase(); return ALL_PALETTES.find(x=>x.toLowerCase()===s)||ALL_PALETTES.find(x=>x.toLowerCase().includes(s))||'YlOrRd'; }
+const numFields = ly=>Object.keys(ly.fields).filter(k=>ly.fields[k]==='number');
+
+/* =====================================================================
+   MAP INIT
+   ===================================================================== */
+if(!window.L){ document.getElementById('fatal').style.display='grid'; throw new Error('Leaflet missing'); }
+const map = L.map('map',{zoomControl:true,preferCanvas:true}).setView(CONFIG.center,CONFIG.zoom);
+const canvasR = L.canvas({padding:0.5});
+map.createPane('basemapLabels'); map.getPane('basemapLabels').style.zIndex=350; map.getPane('basemapLabels').style.pointerEvents='none';
+let baseLayer=null, scaleCtl=null;
+function setBasemap(key){ if(!BASEMAPS[key]) key='dark'; S.basemap=key; if(baseLayer){ map.removeLayer(baseLayer); baseLayer=null; }
+  const b=BASEMAPS[key]; if(b.url){ const o={maxZoom:19,maxNativeZoom:b.nativeZoom||19,crossOrigin:true};
+    const base=L.tileLayer(b.url,Object.assign({attribution:b.attr},o)); baseLayer=b.ref?L.layerGroup([base,L.tileLayer(b.ref,Object.assign({pane:'basemapLabels',opacity:.9},o))]):base;
+    baseLayer.addTo(map); if(base.bringToBack) base.bringToBack(); }
+  const sel=$('#basemapSel'); if(sel) sel.value=key; }
+function applyScale(){ if(scaleCtl){ map.removeControl(scaleCtl); scaleCtl=null; } if(!S.layout.showScale) return; const u=S.layout.scaleUnits;
+  scaleCtl=L.control.scale({position:S.layout.scalePos,metric:u!=='imperial',imperial:u!=='metric',maxWidth:160}).addTo(map); }
+
+/* =====================================================================
+   DATA: LAYERS
+   ===================================================================== */
+function geomTypeOf(fc){ const c={Point:0,Line:0,Polygon:0}; for(const f of fc.features){ const t=f.geometry&&f.geometry.type||'';
+  if(t.includes('Point')) c.Point++; else if(t.includes('Line')) c.Line++; else if(t.includes('Polygon')) c.Polygon++; }
+  const types=Object.keys(c).filter(k=>c[k]); return types.length===1?types[0]:types.length?'Mixed':'Unknown'; }
+function analyzeFields(fc){ const f={}; for(const ft of fc.features.slice(0,800)){ for(const [k,v] of Object.entries(ft.properties||{})){
+  if(v===null||v===undefined||v==='') { if(!(k in f)) f[k]=null; continue; } const t=num(v)!=null?'number':'text';
+  if(f[k]==null) f[k]=t; else if(f[k]!==t) f[k]='text'; } } for(const k in f) if(f[k]==null) f[k]='text'; return f; }
+function cleanFC(fc){ const out=FC((fc.features||[]).filter(f=>f&&f.geometry&&f.geometry.coordinates!==undefined||f&&f.geometry&&f.geometry.type==='GeometryCollection'));
+  out.features.forEach(f=>{ if(!f.properties||typeof f.properties!=='object') f.properties={}; f.type='Feature'; }); return out; }
+function uniqueName(n){ n=String(n||'Layer').trim()||'Layer'; let name=n,i=2; while(S.layers.some(l=>l.name===name)) name=`${n} (${i++})`; return name; }
+function defaultStyle(){ const c=CONFIG.layerColors[(S.nextId-1)%CONFIG.layerColors.length];
+  return {mode:'single',color:c,stroke:'#ffffff',weight:1.2,radius:6,fillOpacity:0.7,field:null,method:'jenks',classes:5,palette:'YlOrRd',reverse:false,
+    catPalette:'Set2',breaks:null,colors:null,classLabels:null,cats:null,otherColor:'#7f8aa3',proportional:false,
+    heatField:null,heatRadius:25,heatBlur:15,labelField:'',labelSize:12,labelColor:'#ffffff',labelHalo:true}; }
+function addLayer(fc,name,style,opt={}){ fc=cleanFC(fc); if(!fc.features.length){ toast('No features with geometry were found in this data.','error'); return null; }
+  const ly={id:S.nextId++,name:uniqueName(name),geojson:fc,fields:analyzeFields(fc),geomType:geomTypeOf(fc),visible:true,opacity:1,legendName:null,lf:null};
+  ly.style=Object.assign(defaultStyle(),style||{});
+  if(ly.style.mode==='graduated'||ly.style.mode==='categorized'){ if(!ly.style.field||!ly.fields[ly.style.field]) ly.style.mode='single'; else computeClasses(ly,false); }
+  S.layers.push(ly); S.activeLayerId=ly.id; renderLayer(ly);
+  if(!opt.silent){ checkProjected(fc); renderLegend(); refreshPanel(); }
+  return ly; }
+function addAndFit(fc,name,style){ const ly=addLayer(fc,name,style); if(ly){ fitLayer(ly); toast(`Added <b>${esc(ly.name)}</b> — ${ly.geojson.features.length} features`,'ok'); } return ly; }
+function fitLayer(ly){ try{ const b=L.geoJSON(ly.geojson).getBounds(); if(b.isValid()) map.fitBounds(b,{padding:[50,50],maxZoom:17}); }catch(e){} }
+function checkProjected(fc){ try{ const cs=turf.coordAll(FC(fc.features.slice(0,60))); if(cs.some(c=>Math.abs(c[0])>180||Math.abs(c[1])>90))
+  toast('⚠️ This data looks <b>projected</b> (not latitude/longitude). Please re-save it as WGS84 / EPSG:4326 (e.g., in QGIS) so it appears in the right place.','warn',9000); }catch(e){} }
+function removeLayer(ly){ if(ly.lf) map.removeLayer(ly.lf); S.layers=S.layers.filter(l=>l!==ly); if(S.activeLayerId===ly.id) S.activeLayerId=S.layers.length?S.layers[S.layers.length-1].id:null; renderLegend(); refreshPanel(); }
+
+/* ===================== SYMBOLOGY ENGINE ===================== */
+function paletteColors(name,n,rev){ let cs; try{ cs=chroma.scale(CUSTOM_PAL[name]||name).mode('lab').colors(Math.max(n,1)); }
+  catch(e){ cs=chroma.scale(['#ffffcc','#fd8d3c','#800026']).mode('lab').colors(Math.max(n,1)); } return rev?cs.reverse():cs; }
+function catColors(name,n){ let base; try{ base=(chroma.brewer&&(chroma.brewer[name]||chroma.brewer[String(name).toLowerCase()]))||CUSTOM_PAL[name]||chroma.scale(name).colors(8); }catch(e){ base=CONFIG.layerColors; }
+  base=base.map(c=>toHex(c)); return n<=base.length?base.slice(0,n):chroma.scale(base).mode('lch').colors(n); }
+function makeLabels(b){ return b.slice(0,-1).map((v,i)=>`${fmt(v)} – ${fmt(b[i+1])}`); }
+function classify(b,v){ const n=b.length-1; for(let i=0;i<n;i++) if(v<=b[i+1]) return i; return n-1; }
+function computeBreaks(vals,method,n){ const s=[...vals].sort((a,b)=>a-b); const min=s[0], max=s[s.length-1]; const uniq=[...new Set(s)].length;
+  n=Math.max(1,Math.min(n,uniq)); if(n===1||min===max) return [min,max]; let b;
+  if(method==='quantile'){ b=[min]; for(let i=1;i<n;i++) b.push(ss.quantileSorted(s,i/n)); b.push(max); }
+  else if(method==='equal'){ b=[]; for(let i=0;i<=n;i++) b.push(min+(max-min)*i/n); }
+  else if(method==='stddev'){ const m=ss.mean(s), sd=ss.standardDeviation(s)||1; b=[min]; for(let i=1;i<n;i++){ const v=m+sd*(i-n/2); if(v>min&&v<max) b.push(v); } b.push(max); }
+  else { try{ const cl=ss.ckmeans(s,n); b=[cl[0][0],...cl.map(c=>c[c.length-1])]; }catch(e){ b=[]; for(let i=0;i<=n;i++) b.push(min+(max-min)*i/n); } }
+  b=[...new Set(b.map(v=>+v.toPrecision(12)))].sort((x,y)=>x-y); if(b.length<2) b=[min,max]; return b; }
+function computeClasses(ly,reset){ const s=ly.style;
+  if(s.mode==='categorized'){ if(!reset&&s.cats) return; const freq=new Map();
+    for(const f of ly.geojson.features){ const v=String(f.properties[s.field]??'(none)'); freq.set(v,(freq.get(v)||0)+1); }
+    let vals=[...freq.keys()]; if(vals.length>CONFIG.maxCategories){ vals=[...freq.entries()].sort((a,b)=>b[1]-a[1]).slice(0,CONFIG.maxCategories-1).map(e=>e[0]);
+      toast(`"${esc(s.field)}" has ${freq.size} categories — showing the top ${CONFIG.maxCategories-1}, the rest are grouped as “Other”.`,'warn',5000); }
+    vals.sort((a,b)=>{ const na=num(a),nb=num(b); return (na!=null&&nb!=null)?na-nb:a.localeCompare(b); });
+    const old=new Map((s.cats||[]).map(c=>[c.value,c])); const cs=catColors(s.catPalette,vals.length);
+    s.cats=vals.map((v,i)=>({value:v,color:reset?cs[i]:(old.get(v)?.color||cs[i]),label:old.get(v)?.label||v})); return; }
+  if(s.mode==='graduated'){ if(!reset&&s.breaks&&s.colors) return;
+    const vals=ly.geojson.features.map(f=>num(f.properties[s.field])).filter(v=>v!=null);
+    if(!vals.length){ toast(`Field "${esc(s.field)}" has no numbers.`,'warn'); s.breaks=null; return; }
+    if(s.method==='manual') s.method='jenks'; s.breaks=computeBreaks(vals,s.method,s.classes); const n=s.breaks.length-1;
+    s.colors=paletteColors(s.palette,n,s.reverse); s.classLabels=makeLabels(s.breaks); } }
+function recolor(ly){ const s=ly.style; if(s.mode==='graduated'&&s.breaks) s.colors=paletteColors(s.palette,s.breaks.length-1,s.reverse);
+  if(s.mode==='categorized'&&s.cats){ const cs=catColors(s.catPalette,s.cats.length); s.cats.forEach((c,i)=>c.color=cs[i]); } }
+function featStyle(ly,f){ const s=ly.style; let fill=s.color, r=s.radius;
+  if(s.mode==='categorized'&&s.cats){ const v=String(f.properties[s.field]??'(none)'); const c=s.cats.find(c=>c.value===v); fill=c?c.color:s.otherColor; }
+  else if(s.mode==='graduated'&&s.breaks&&s.colors){ const v=num(f.properties[s.field]); if(v==null) fill='#6b7280'; else { const i=classify(s.breaks,v); fill=s.colors[i];
+    if(s.proportional){ const n=s.colors.length; r=s.radius*(0.6+(n>1?i/(n-1):0)*1.6); } } }
+  const isLine=f.geometry&&/Line/.test(f.geometry.type);
+  return {color:isLine?fill:s.stroke,weight:isLine?Math.max(s.weight,2):s.weight,opacity:ly.opacity,fillColor:fill,fillOpacity:s.fillOpacity*ly.opacity,radius:r}; }
+const labelKey = s=>[s.labelField,s.labelSize,s.labelColor,s.labelHalo].join('|');
+function renderLayer(ly){ if(ly.lf){ map.removeLayer(ly.lf); ly.lf=null; } if(!ly.visible) return; const s=ly.style;
+  if(s.mode==='heatmap'){ if(!L.heatLayer){ toast('Heatmap library did not load.','error'); return; }
+    const pts=[]; let maxW=0; for(const f of ly.geojson.features){ try{ const c=f.geometry.type==='Point'?f.geometry.coordinates:turf.centroid(f).geometry.coordinates;
+      const w=s.heatField?(num(f.properties[s.heatField])??0):1; maxW=Math.max(maxW,w); pts.push([c[1],c[0],w]); }catch(e){} }
+    if(s.heatField&&maxW>0) pts.forEach(p=>p[2]=p[2]/maxW);
+    ly.lf=L.heatLayer(pts,{radius:s.heatRadius,blur:s.heatBlur,maxZoom:16,minOpacity:0.25,gradient:{0.2:'#3b82f6',0.4:'#22d3ee',0.6:'#a3e635',0.8:'#facc15',1:'#ef4444'}}).addTo(map);
+    setTimeout(()=>{ if(ly.lf&&ly.lf._canvas) ly.lf._canvas.style.opacity=ly.opacity; },0); ly._labelKey=null; return; }
+  const doLabels=s.labelField&&ly.geojson.features.length<=CONFIG.maxLabels;
+  if(s.labelField&&!doLabels) toast(`Labels skipped: more than ${CONFIG.maxLabels} features.`,'warn');
+  const halo=s.labelHalo?(chroma(toHex(s.labelColor)).luminance()>0.4?'halo':'halo-l'):'';
+  ly.lf=L.geoJSON(ly.geojson,{renderer:canvasR,style:f=>featStyle(ly,f),
+    pointToLayer:(f,ll)=>L.circleMarker(ll,Object.assign({renderer:canvasR},featStyle(ly,f))),
+    onEachFeature:(f,l)=>{ l.on('click',e=>{ if(M.on) return; L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(popupHTML(ly,f)).openOn(map); });
+      if(doLabels){ const t=f.properties[s.labelField]; if(t!=null&&t!=='') l.bindTooltip(`<span class="${halo}" style="font-size:${s.labelSize}px;color:${esc(s.labelColor)}">${esc(t)}</span>`,{permanent:true,direction:'center',className:'map-label',interactive:false}); } }
+  }).addTo(map); ly._labelKey=labelKey(s); }
+function renderAll(){ S.layers.forEach(renderLayer); }
+function restyle(ly){ const s=ly.style; if(!ly.lf||!ly.lf.setStyle||s.mode==='heatmap'||ly._labelKey!==labelKey(s)){ renderAll(); return; }
+  ly.lf.eachLayer(l=>{ const st=featStyle(ly,l.feature); l.setStyle(st); if(l.setRadius) l.setRadius(st.radius); }); }
+let _rq=new Set(), _raf=0;
+function scheduleRender(ly){ _rq.add(ly); if(_raf) return; _raf=requestAnimationFrame(()=>{ _raf=0; const q=[..._rq]; _rq.clear(); q.forEach(restyle); renderLegend(); }); }
+function popupHTML(ly,f){ const ent=Object.entries(f.properties||{}).slice(0,30);
+  return `<div class="pop"><div class="pop-h">${esc(ly.name)}</div><table>${ent.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(fmtCell(v))}</td></tr>`).join('')||'<tr><td class="muted">No attributes</td></tr>'}</table></div>`; }
+function setMode(ly,m){ if(!ly) return; const s=ly.style;
+  if(m==='graduated'){ const nf=numFields(ly); if(!nf.length){ toast('This layer has no numeric fields for graduated colours.','warn'); return; } if(!s.field||ly.fields[s.field]!=='number') s.field=nf[0]; }
+  if(m==='categorized'){ const fs=Object.keys(ly.fields); if(!fs.length){ toast('This layer has no attribute fields.','warn'); return; }
+    if(!s.field||!ly.fields[s.field]||ly.fields[s.field]==='number') s.field=fs.find(k=>ly.fields[k]==='text')||s.field||fs[0]; }
+  if(m==='heatmap'&&!L.heatLayer){ toast('Heatmap library did not load.','error'); return; }
+  s.mode=m; computeClasses(ly,true); renderAll(); renderLegend(); refreshPanel(); }
+
+/* ===================== LEGEND ===================== */
+function swatch(geom,c,s){ if(geom==='Line') return `<i class="sw ln" style="background:${c}"></i>`;
+  if(geom==='Point') return `<i class="sw pt" style="background:${c};border-color:${s.stroke}"></i>`;
+  return `<i class="sw pg" style="background:${chroma(toHex(c)).alpha(Math.max(.25,s.fillOpacity)).css()};border-color:${s.stroke}"></i>`; }
+function renderLegend(){ const box=$('#legendBox'); const vis=S.layers.filter(l=>l.visible).reverse(); box.style.display=(S.layout.showLegend&&vis.length)?'':'none';
+  const lt=$('#legendTitle'); if(document.activeElement!==lt) lt.textContent=S.layout.legendTitle; lt.style.display=S.layout.legendTitle?'':'none';
+  let h=''; for(const ly of vis){ const s=ly.style, g=ly.geomType==='Mixed'?'Polygon':ly.geomType, nm=esc(ly.legendName??ly.name);
+    h+=`<div class="lg-layer">`;
+    if(s.mode==='single') h+=`<div class="lg-item">${swatch(g,s.color,s)}<span contenteditable="true" spellcheck="false" data-lgname="${ly.id}">${nm}</span></div>`;
+    else { h+=`<div class="lg-name" contenteditable="true" spellcheck="false" data-lgname="${ly.id}">${nm}</div>`;
+      if(s.mode==='categorized'&&s.cats){ s.cats.slice(0,30).forEach((c,i)=>h+=`<div class="lg-item">${swatch(g,c.color,s)}<span contenteditable="true" spellcheck="false" data-lgcat="${ly.id}:${i}">${esc(c.label)}</span></div>`);
+        if(s.cats.length>30) h+=`<div class="small muted">+ ${s.cats.length-30} more</div>`; }
+      if(s.mode==='graduated'&&s.classLabels) s.classLabels.forEach((t,i)=>h+=`<div class="lg-item">${swatch(g,s.colors[i],s)}<span contenteditable="true" spellcheck="false" data-lgcls="${ly.id}:${i}">${esc(t)}</span></div>`);
+      if(s.mode==='heatmap') h+=`<div class="lg-heat"></div><div class="lg-heat-l"><span>Low</span><span>High</span></div>`; }
+    h+='</div>'; }
+  $('#legendItems').innerHTML=h; }
+
+/* ===================== MAP LAYOUT ===================== */
+function setText(el,t){ if(document.activeElement!==el&&el.textContent!==t) el.textContent=t; }
+function setBg(el,v){ el.classList.remove('bg-glass','bg-solid','bg-none'); el.classList.add('bg-'+(v||'glass')); }
+function applyLayout(){ const l=S.layout, tb=$('#titleBox');
+  setText($('#mapTitle'),l.title); setText($('#mapSubtitle'),l.subtitle);
+  $('#mapSubtitle').style.display=(l.subtitle||document.activeElement===$('#mapSubtitle'))?'':'none';
+  tb.style.display=(l.showTitle&&(l.title||l.subtitle))?'':'none';
+  const mt=$('#mapTitle'); mt.style.fontFamily=`'${l.font}', sans-serif`; mt.style.fontSize=l.titleSize+'px'; mt.style.color=l.titleColor||'';
+  $('#mapSubtitle').style.fontSize=Math.max(11,Math.round(l.titleSize*0.5))+'px'; tb.style.textAlign=l.align; setBg(tb,l.titleBg);
+  const lb=$('#legendBox'); lb.style.fontSize=l.legendSize+'px'; setBg(lb,l.legendBg);
+  $('#northBox').style.display=l.showNorth?'':'none'; $('#northArrow').innerHTML=NORTH[l.northStyle]||NORTH[1]; $('#northBox').style.width=l.northSize+'px';
+  $('#creditsBox').style.display=l.showCredits?'':'none'; setText($('#creditsTxt'),l.credits);
+  if(l.logo){ $('#logoBox').style.display=''; $('#logoImg').src=l.logo; $('#logoBox').style.width=l.logoSize+'px'; } else $('#logoBox').style.display='none';
+  applyScale(); applyPositions(); renderLegend(); }
+function applyPositions(){ for(const id of ['titleBox','legendBox','northBox','creditsBox','logoBox']){ const el=$('#'+id), p=S.layout.positions[id];
+  if(p){ Object.assign(el.style,{left:(p.x*100)+'%',top:(p.y*100)+'%',right:'auto',bottom:'auto',transform:'none'}); }
+  else Object.assign(el.style,{left:'',top:'',right:'',bottom:'',transform:''}); } }
+function makeDraggable(el){ const grip=el.querySelector('.grip'); grip.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
+  const wrap=$('#mapwrap').getBoundingClientRect(), r=el.getBoundingClientRect(), ox=e.clientX-r.left, oy=e.clientY-r.top; let x=r.left-wrap.left, y=r.top-wrap.top;
+  const move=ev=>{ x=clamp(ev.clientX-wrap.left-ox,0,wrap.width-30); y=clamp(ev.clientY-wrap.top-oy,0,wrap.height-30);
+    Object.assign(el.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto',transform:'none'}); };
+  const up=()=>{ window.removeEventListener('pointermove',move); S.layout.positions[el.id]={x:x/wrap.width,y:y/wrap.height}; applyPositions(); };
+  window.addEventListener('pointermove',move); window.addEventListener('pointerup',up,{once:true}); }); }
+const FRAMES={free:null,a4l:297/210,a4p:210/297,'169':16/9,square:1};
+function fitFrame(){ const w=$('#mapwrap'); const r=FRAMES[S.layout.frame];
+  if(!document.body.classList.contains('layout-mode')||!r){ w.style.cssText=''; map.invalidateSize(); return; }
+  const st=$('#stage').getBoundingClientRect(); const aw=st.width-48, ah=st.height-90; let W=aw,H=aw/r; if(H>ah){ H=ah; W=ah*r; }
+  Object.assign(w.style,{left:(st.width-W)/2+'px',top:(60+(ah-H)/2)+'px',width:W+'px',height:H+'px',right:'auto',bottom:'auto'}); map.invalidateSize(); }
+function toggleLayoutMode(on){ on=on??!document.body.classList.contains('layout-mode'); document.body.classList.toggle('layout-mode',on);
+  $('#layoutBtn').classList.toggle('on',on); $('#frameSel').value=S.layout.frame; setTimeout(fitFrame,30);
+  if(on) toast('Layout mode: drag title/legend by their corner handle, click text to edit, then export.','info',5000); }
+
+/* =====================================================================
+   FILE UPLOAD
+   ===================================================================== */
+function toFC(j){ if(!j) throw new Error('Empty file'); if(j.type==='FeatureCollection') return j; if(j.type==='Feature') return FC([j]);
+  if(Array.isArray(j)&&j[0]&&j[0].type==='Feature') return FC(j); if(j.type&&j.coordinates) return FC([{type:'Feature',geometry:j,properties:{}}]);
+  throw new Error('This JSON is not GeoJSON.'); }
+const LATK=['lat','latitude','y','lat_dd','ycoord','y_coord','latitud','lintang'], LONK=['lon','lng','long','longitude','x','lon_dd','xcoord','x_coord','longitud','bujur'];
+function pickColumns(keys){ return new Promise(res=>{ let done=false; const opts=keys.map(k=>`<option>${esc(k)}</option>`).join('');
+  const b=openModal('Choose coordinate columns',`<p class="muted">I couldn't find latitude/longitude columns automatically. Please choose them:</p>
+    <div class="grid2"><div class="field"><label>Latitude (Y)</label><select id="pkLat">${opts}</select></div><div class="field"><label>Longitude (X)</label><select id="pkLon">${opts}</select></div></div>
+    <div class="row end"><button class="btn" data-close>Cancel</button><button class="btn primary" id="pkOk">Add points</button></div>`,{onClose:()=>{ if(!done) res(null); }});
+  if(keys[1]) b.querySelector('#pkLon').value=keys[1];
+  b.querySelector('#pkOk').onclick=()=>{ done=true; const r={lat:b.querySelector('#pkLat').value,lon:b.querySelector('#pkLon').value}; closeModal(); res(r); }; }); }
+async function rowsToLayer(rows,name){ rows=(rows||[]).filter(r=>r&&Object.keys(r).length); if(!rows.length) throw new Error('No rows found.');
+  const keys=Object.keys(rows[0]); let lat=keys.find(k=>LATK.includes(k.toLowerCase().trim())), lon=keys.find(k=>LONK.includes(k.toLowerCase().trim()));
+  if(!lat||!lon){ const p=await pickColumns(keys); if(!p) return; lat=p.lat; lon=p.lon; }
+  let skip=0; const feats=[]; for(const r of rows){ const y=num(r[lat]), x=num(r[lon]); if(y==null||x==null){ skip++; continue; }
+    const props={...r}; feats.push({type:'Feature',geometry:{type:'Point',coordinates:[x,y]},properties:props}); }
+  if(skip) toast(`${skip} rows had no valid coordinates and were skipped.`,'warn',5000);
+  if(feats.length&&feats.every(f=>Math.abs(f.geometry.coordinates[1])>90&&Math.abs(f.geometry.coordinates[0])<=90)) toast('Latitude and longitude look swapped — check your columns.','warn',7000);
+  addAndFit(FC(feats),name); }
+function xml(t){ return new DOMParser().parseFromString(t,'text/xml'); }
+async function loadFile(file){ const name=file.name.replace(/\.[^.]+$/,''), ext=(file.name.split('.').pop()||'').toLowerCase();
+  if(file.size>50*1024*1024) toast('Large file (>50 MB) — this may be slow. Try <b>Analysis → Simplify geometry</b> after loading.','warn',6000);
+  showBusy(true,`Reading ${esc(file.name)}…`); await sleep(20);
+  try{
+    if(ext==='geojson'||ext==='json'){ const j=JSON.parse(await file.text()); if(j&&j.app===CONFIG.appName&&j.layers) return loadProject(j); addAndFit(toFC(j),name); }
+    else if(ext==='zip'){ need('shp'); const res=await shp(await file.arrayBuffer()); (Array.isArray(res)?res:[res]).forEach(fc=>addAndFit(fc,fc.fileName||name)); }
+    else if(ext==='kml'){ need('toGeoJSON'); addAndFit(toGeoJSON.kml(xml(await file.text())),name); }
+    else if(ext==='gpx'){ need('toGeoJSON'); addAndFit(toGeoJSON.gpx(xml(await file.text())),name); }
+    else if(['csv','tsv','txt'].includes(ext)){ need('Papa'); const p=Papa.parse(await file.text(),{header:true,dynamicTyping:true,skipEmptyLines:true}); await rowsToLayer(p.data,name); }
+    else if(ext==='xlsx'||ext==='xls'){ need('XLSX'); const wb=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array'}); await rowsToLayer(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null}),name); }
+    else if(['shp','dbf','shx','prj'].includes(ext)) throw new Error('Please put all Shapefile parts (.shp, .shx, .dbf, .prj) into one .zip file and upload the .zip.');
+    else throw new Error('Unsupported file type. Use GeoJSON, zipped Shapefile, KML, GPX, CSV or Excel.');
+  } finally { showBusy(false); } }
+async function handleFiles(files){ for(const f of [...files]){ try{ await loadFile(f); }catch(e){ console.error(e); toast(`Could not read <b>${esc(f.name)}</b>: ${esc(e.message||e)}`,'error',7000); } } }
+
+/* ===================== SAMPLE DATA (synthetic) ===================== */
+function samplePoints(){ const r=rng(7), types=['School','Clinic','Park','Bus stop','Market'], f=[];
+  for(let i=0;i<70;i++){ const t=types[Math.floor(r()*types.length)]; f.push({type:'Feature',geometry:{type:'Point',coordinates:[+(103.66+r()*0.17).toFixed(5),+(1.44+r()*0.12).toFixed(5)]},
+    properties:{id:i+1,name:`${t} ${i+1}`,type:t,visitors:Math.round(50+r()*950),rating:+(2.5+r()*2.5).toFixed(1)}}); } return FC(f); }
+function samplePolys(){ const r=rng(42), f=[], cols=5, rows=3, x0=103.66, y0=1.44, dx=0.034, dy=0.04;
+  for(let j=0;j<rows;j++) for(let i=0;i<cols;i++){ const a=x0+i*dx, b=y0+j*dy;
+    f.push({type:'Feature',geometry:{type:'Polygon',coordinates:[[[a,b],[a+dx,b],[a+dx,b+dy],[a,b+dy],[a,b]]]},
+      properties:{zone:`Zone ${String.fromCharCode(65+j)}${i+1}`,population:Math.round(2000+r()*23000),green_pct:+(5+r()*40).toFixed(1),landuse:['Residential','Commercial','Mixed','Industrial'][Math.floor(r()*4)]}}); }
+  return FC(f); }
+
+/* =====================================================================
+   SPATIAL ANALYSIS (Turf.js)
+   ===================================================================== */
+function bboxContains(b,c){ return c[0]>=b[0]&&c[0]<=b[2]&&c[1]>=b[1]&&c[1]<=b[3]; }
+function bboxOverlap(a,b){ return !(a[2]<b[0]||a[0]>b[2]||a[3]<b[1]||a[1]>b[3]); }
+function pointsOf(ly){ const out=[]; for(const f of ly.geojson.features){ const g=f.geometry; if(!g) continue;
+  if(g.type==='Point') out.push(f); else if(g.type==='MultiPoint') g.coordinates.forEach(c=>out.push({type:'Feature',properties:f.properties,geometry:{type:'Point',coordinates:c}}));
+  else { try{ const c=turf.centroid(f); c.properties=f.properties; out.push(c); }catch(e){} } } return out; }
+function polysOf(ly){ const p=ly.geojson.features.filter(f=>f.geometry&&/Polygon/.test(f.geometry.type)); if(!p.length) throw new Error(`"${ly.name}" has no polygons.`); return p; }
+const unitAbbr=u=>({meters:'m',kilometers:'km',miles:'mi'}[u]||u);
+const A = {
+  buffer(ly,distances,units='meters',dissolve=true){ need('turf');
+    const ds=String(distances).split(/[,;\s]+/).map(Number).filter(d=>d>0).sort((a,b)=>b-a); if(!ds.length) throw new Error('Enter at least one distance greater than 0.');
+    let out=[]; for(const d of ds){ let ring=[]; for(const f of ly.geojson.features){ try{ const b=turf.buffer(f,d,{units}); if(b){ b.properties={...f.properties,buffer_dist:d,buffer_units:units}; ring.push(b);} }catch(e){} }
+      if(dissolve&&ring.length>1){ try{ const flat=turf.flatten(FC(ring)).features; const u=turf.union(FC(flat)); if(u){ u.properties={buffer_dist:d,buffer_units:units}; ring=[u]; } }catch(e){ console.warn(e); } }
+      out=out.concat(ring); }
+    return {fc:FC(out),name:`${ly.name} buffer ${ds.slice().reverse().join('/')} ${unitAbbr(units)}`,style:ds.length>1?{mode:'categorized',field:'buffer_dist',catPalette:'Set2',fillOpacity:.3}:{fillOpacity:.3,weight:1.5}}; },
+  countPoints(polyLy,ptLy,field='point_count'){ const pts=pointsOf(ptLy);
+    const out=polysOf(polyLy).map(p=>{ const b=turf.bbox(p); let n=0; for(const pt of pts){ const c=pt.geometry.coordinates; if(bboxContains(b,c)&&turf.booleanPointInPolygon(c,p)) n++; }
+      return {type:'Feature',geometry:p.geometry,properties:{...p.properties,[field]:n}}; });
+    return {fc:FC(out),name:`${polyLy.name} – count of ${ptLy.name}`,style:{mode:'graduated',field,palette:'YlOrRd',method:'jenks',classes:5,fillOpacity:.75}}; },
+  nearest(fromLy,toLy){ const tgt=pointsOf(toLy); if(!tgt.length) throw new Error('Target layer is empty.'); const same=fromLy===toLy;
+    const labelK=Object.keys(toLy.fields).find(k=>toLy.fields[k]==='text');
+    const out=fromLy.geojson.features.map((f,idx)=>{ const c=f.geometry.type==='Point'?f:turf.centroid(f); let best=Infinity,bi=-1;
+      tgt.forEach((t,i)=>{ if(same&&i===idx) return; const d=turf.distance(c,t,{units:'meters'}); if(d<best){best=d;bi=i;} });
+      const props={...f.properties,near_dist_m:bi<0?null:Math.round(best*10)/10}; if(labelK&&bi>=0) props.near_name=tgt[bi].properties[labelK];
+      return {type:'Feature',geometry:f.geometry,properties:props}; });
+    return {fc:FC(out),name:`${fromLy.name} – distance to ${toLy.name}`,style:{mode:'graduated',field:'near_dist_m',palette:'RdYlGn',reverse:true,method:'jenks',classes:5}}; },
+  spatialJoin(ptLy,polyLy){ const polys=polysOf(polyLy).map(p=>({p,b:turf.bbox(p)})); let m=0;
+    const out=ptLy.geojson.features.map(f=>{ const c=f.geometry.type==='Point'?f.geometry.coordinates:turf.centroid(f).geometry.coordinates;
+      const hit=polys.find(o=>bboxContains(o.b,c)&&turf.booleanPointInPolygon(c,o.p)); const props={...f.properties};
+      if(hit){ m++; for(const [k,v] of Object.entries(hit.p.properties||{})) props['j_'+k]=v; } return {type:'Feature',geometry:f.geometry,properties:props}; });
+    return {fc:FC(out),name:`${ptLy.name} + ${polyLy.name}`,style:clone(ptLy.style),msg:`Spatial join done: ${m} of ${out.length} features fell inside a polygon (new fields start with “j_”).`}; },
+  clip(inLy,clipLy){ const clips=polysOf(clipLy).map(p=>({p,b:turf.bbox(p)})), out=[];
+    for(const f of inLy.geojson.features){ const t=f.geometry.type, fb=turf.bbox(f), cand=clips.filter(o=>bboxOverlap(fb,o.b)); if(!cand.length) continue;
+      if(/Point/.test(t)){ const pts=t==='Point'?[f.geometry.coordinates]:f.geometry.coordinates; if(pts.some(c=>cand.some(o=>turf.booleanPointInPolygon(c,o.p)))) out.push(f); }
+      else if(/Line/.test(t)){ if(cand.some(o=>turf.booleanIntersects(f,o.p))) out.push(f); }
+      else for(const o of cand){ try{ const x=turf.intersect(FC([f,o.p])); if(x){ x.properties={...f.properties}; out.push(x); } }catch(e){} } }
+    if(!out.length) throw new Error('Nothing overlaps the clip layer.');
+    const st=clone(inLy.style); return {fc:FC(out),name:`${inLy.name} clipped to ${clipLy.name}`,style:st}; },
+  dissolve(ly,field){ let polys=turf.flatten(FC(polysOf(ly))).features;
+    if(field){ polys=polys.map(p=>({type:'Feature',geometry:p.geometry,properties:{[field]:p.properties[field]}})); const d=turf.dissolve(FC(polys),{propertyName:field});
+      return {fc:d,name:`${ly.name} dissolved by ${field}`,style:{mode:'categorized',field,catPalette:'Set2'}}; }
+    const u=turf.union(FC(polys)); if(!u) throw new Error('Could not merge these polygons.'); u.properties={merged_from:ly.name,area_km2:+(turf.area(u)/1e6).toFixed(3)};
+    return {fc:FC([u]),name:`${ly.name} merged`}; },
+  centroids(ly){ return {fc:FC(ly.geojson.features.map(f=>{ const c=turf.centroid(f); c.properties={...f.properties}; return c; })),name:`${ly.name} centroids`}; },
+  convex(ly){ const h=turf.convex(FC(pointsOf(ly).concat(ly.geomType==='Point'?[]:ly.geojson.features.flatMap(f=>turf.coordAll(f).map(c=>turf.point(c)))))); if(!h) throw new Error('Need at least 3 distinct points.');
+    h.properties={source:ly.name,area_km2:+(turf.area(h)/1e6).toFixed(3)}; return {fc:FC([h]),name:`${ly.name} convex hull`,style:{fillOpacity:.2,weight:2}}; },
+  hexbin(ptLy,size=500,units='meters',keepEmpty=false){ const pts=pointsOf(ptLy).map(p=>p.geometry.coordinates); if(!pts.length) throw new Error('No points.');
+    const deg=turf.lengthToDegrees(size,units); let b=turf.bbox(FC(pointsOf(ptLy))); b=[b[0]-deg,b[1]-deg,b[2]+deg,b[3]+deg];
+    if(((b[2]-b[0])/deg)*((b[3]-b[1])/deg)>40000) throw new Error('Cell size is too small for this area — try a bigger size.');
+    const cells=turf.hexGrid(b,size,{units}).features.map(c=>({c,b:turf.bbox(c),n:0})); const idx=new Map(), key=(x,y)=>Math.floor((x-b[0])/deg)+':'+Math.floor((y-b[1])/deg);
+    cells.forEach(o=>{ for(let ix=Math.floor((o.b[0]-b[0])/deg);ix<=Math.floor((o.b[2]-b[0])/deg);ix++) for(let iy=Math.floor((o.b[1]-b[1])/deg);iy<=Math.floor((o.b[3]-b[1])/deg);iy++){ const k=ix+':'+iy; if(!idx.has(k)) idx.set(k,[]); idx.get(k).push(o); } });
+    for(const p of pts){ for(const o of (idx.get(key(p[0],p[1]))||[])){ if(bboxContains(o.b,p)&&turf.booleanPointInPolygon(p,o.c)){ o.n++; break; } } }
+    const out=cells.filter(o=>keepEmpty||o.n>0).map((o,i)=>({type:'Feature',geometry:o.c.geometry,properties:{cell_id:i+1,count:o.n}}));
+    return {fc:FC(out),name:`${ptLy.name} hex density ${size} ${unitAbbr(units)}`,style:{mode:'graduated',field:'count',palette:'Cyber',method:'jenks',classes:5,fillOpacity:.75,stroke:'#0b1020',weight:.6}}; },
+  areaLength(ly){ let k=0; for(const f of ly.geojson.features){ const t=f.geometry.type;
+      if(/Polygon/.test(t)){ const a=turf.area(f); f.properties.area_m2=Math.round(a*100)/100; f.properties.area_km2=+(a/1e6).toFixed(4); f.properties.area_ha=+(a/1e4).toFixed(3); k++; }
+      else if(/Line/.test(t)){ f.properties.length_m=Math.round(turf.length(f,{units:'kilometers'})*1e5)/100; k++; } }
+    if(!k) throw new Error('Area/length needs polygon or line features.'); ly.fields=analyzeFields(ly.geojson); refreshPanel();
+    return {msg:`Added area/length fields to ${k} features in “${esc(ly.name)}”. Open the attribute table to see them.`}; },
+  filter(ly,field,op,value){ const vn=num(value), q=String(value??'').toLowerCase();
+    const test=v=>{ const n=num(v), s=String(v??'').toLowerCase(); const both=n!=null&&vn!=null;
+      switch(op){ case '=':return both?n===vn:s===q; case '!=':return both?n!==vn:s!==q; case '>':return both&&n>vn; case '>=':return both&&n>=vn;
+        case '<':return both&&n<vn; case '<=':return both&&n<=vn; case 'contains':return s.includes(q); case 'starts with':return s.startsWith(q); default:return false; } };
+    const out=ly.geojson.features.filter(f=>test(f.properties[field])); if(!out.length) throw new Error('No features match this filter.');
+    return {fc:FC(clone(out)),name:`${ly.name} where ${field} ${op} ${value}`,style:clone(ly.style),msg:`Filter kept ${out.length} of ${ly.geojson.features.length} features.`}; },
+  simplify(ly,level='medium'){ const tol={low:0.00005,medium:0.0003,high:0.0015}[level]||0.0003; const fc=turf.simplify(clone(ly.geojson),{tolerance:tol,highQuality:false});
+    return {fc,name:`${ly.name} simplified`,style:clone(ly.style)}; },
+  stats(ly,field){ const all=ly.geojson.features.map(f=>num(f.properties[field])), v=all.filter(x=>x!=null); if(!v.length) throw new Error(`"${field}" has no numeric values.`);
+    return {count:v.length,missing:all.length-v.length,min:ss.min(v),max:ss.max(v),mean:ss.mean(v),median:ss.median(v),std_dev:v.length>1?ss.sampleStandardDeviation(v):0,sum:ss.sum(v),values:v}; }
+};
+function handleResult(r){ if(!r) return null; let ly=null; if(r.fc){ ly=addLayer(r.fc,r.name,r.style); if(ly) fitLayer(ly); }
+  if(r.msg) toast(r.msg,'ok',5000); else if(ly) toast(`Created layer <b>${esc(ly.name)}</b> (${ly.geojson.features.length} features)`,'ok'); return ly; }
+
+/* ===================== STATS & TABLE ===================== */
+let statChart=null;
+function showStats(ly,field){ const st=A.stats(ly,field);
+  const b=openModal(`Summary statistics — ${esc(field)}`,`<p class="muted small">Layer: ${esc(ly.name)}</p><div class="stats">${['count','missing','min','max','mean','median','std_dev','sum'].map(k=>`<div class="stat"><small>${k.replace('_',' ')}</small><b>${fmt(st[k])}</b></div>`).join('')}</div><div style="height:240px"><canvas id="histC"></canvas></div><p class="muted small">Histogram with 12 equal-width bins.</p>`,{wide:false});
+  if(!window.Chart) return; const n=12, mn=st.min, mx=st.max, w=(mx-mn)/n||1, counts=new Array(n).fill(0); st.values.forEach(v=>counts[Math.min(n-1,Math.floor((v-mn)/w))]++);
+  const css=getComputedStyle(document.body), mut=css.getPropertyValue('--muted').trim(), brd=css.getPropertyValue('--border').trim();
+  if(statChart) statChart.destroy();
+  statChart=new Chart(b.querySelector('#histC'),{type:'bar',data:{labels:counts.map((_,i)=>fmt(mn+i*w)),datasets:[{data:counts,backgroundColor:paletteColors('Cyber',n),borderRadius:5}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>`${fmt(mn+it[0].dataIndex*w)} – ${fmt(mn+(it[0].dataIndex+1)*w)}`}}},
+      scales:{x:{ticks:{color:mut,maxRotation:0,autoSkip:true},grid:{display:false}},y:{beginAtZero:true,ticks:{color:mut,precision:0},grid:{color:brd}}}}}); }
+let hl=null;
+function highlight(f){ if(hl) map.removeLayer(hl);
+  hl=L.geoJSON(f,{style:{color:'#FDE047',weight:4,fillOpacity:.15,fillColor:'#FDE047'},pointToLayer:(ft,ll)=>L.circleMarker(ll,{radius:12,color:'#FDE047',weight:3,fillOpacity:.2})}).addTo(map);
+  try{ const b=hl.getBounds(); if(f.geometry.type==='Point') map.setView(b.getCenter(),Math.max(map.getZoom(),15)); else map.fitBounds(b,{maxZoom:17,padding:[40,40]}); }catch(e){}
+  setTimeout(()=>{ if(hl){ map.removeLayer(hl); hl=null; } },4500); }
+function openTable(ly){ const fields=Object.keys(ly.fields); let sortK=null, asc=true, q='';
+  const b=openModal(`Attribute table — ${esc(ly.name)}`,`<div class="row gap"><input type="search" id="tblSearch" placeholder="Search all fields…" style="max-width:320px"><span class="muted small" id="tblCount"></span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th>${fields.map(f=>`<th data-k="${esc(f)}">${esc(f)} <span class="muted small">${ly.fields[f]==='number'?'123':'abc'}</span></th>`).join('')}</tr></thead><tbody></tbody></table></div>
+    <p class="muted small">Click a column name to sort · click a row to locate the feature · showing up to 1,000 rows.</p>`,{wide:true});
+  const draw=()=>{ let rows=ly.geojson.features.map((f,i)=>({f,i})); if(q) rows=rows.filter(r=>fields.some(k=>String(r.f.properties[k]??'').toLowerCase().includes(q)));
+    if(sortK) rows.sort((a,c)=>{ const va=a.f.properties[sortK], vb=c.f.properties[sortK], na=num(va), nb=num(vb); const d=(na!=null&&nb!=null)?na-nb:String(va??'').localeCompare(String(vb??'')); return asc?d:-d; });
+    b.querySelector('#tblCount').textContent=`${rows.length} rows`;
+    b.querySelector('tbody').innerHTML=rows.slice(0,1000).map(r=>`<tr data-i="${r.i}"><td class="muted">${r.i+1}</td>${fields.map(k=>`<td title="${esc(fmtCell(r.f.properties[k]))}">${esc(fmtCell(r.f.properties[k]))}</td>`).join('')}</tr>`).join(''); };
+  b.querySelector('#tblSearch').oninput=e=>{ q=e.target.value.toLowerCase(); draw(); };
+  b.querySelector('thead').onclick=e=>{ const th=e.target.closest('th[data-k]'); if(!th) return; const k=th.dataset.k; asc=sortK===k?!asc:true; sortK=k; draw(); };
+  b.querySelector('tbody').onclick=e=>{ const tr=e.target.closest('tr'); if(tr) highlight(ly.geojson.features[+tr.dataset.i]); };
+  draw(); }
+
+/* ===================== MEASURE TOOL ===================== */
+const M={on:false,pts:[],grp:null};
+function toggleMeasure(on){ M.on=on??!M.on; $('#measureBtn').classList.toggle('on',M.on); $('#measureBox').classList.toggle('show',M.on);
+  $('#map').style.cursor=M.on?'crosshair':''; if(M.on){ map.doubleClickZoom.disable(); if(!M.grp) M.grp=L.layerGroup().addTo(map); M.pts=[]; drawMeasure(); map.closePopup(); }
+  else { map.doubleClickZoom.enable(); if(M.grp){ map.removeLayer(M.grp); M.grp=null; } M.pts=[]; } }
+const fmtLen=m=>m<1000?`${m.toFixed(1)} m`:`${(m/1000).toFixed(3)} km`;
+const fmtArea=a=>a<1e6?`${Math.round(a).toLocaleString()} m² (${(a/1e4).toFixed(2)} ha)`:`${(a/1e6).toFixed(3)} km²`;
+function drawMeasure(){ if(!M.grp) return; M.grp.clearLayers(); const ll=M.pts;
+  if(ll.length>=3) L.polygon(ll,{color:'#22D3EE',weight:0,fillColor:'#8B5CF6',fillOpacity:.15,interactive:false}).addTo(M.grp);
+  if(ll.length>=2) L.polyline(ll,{color:'#22D3EE',weight:3,dashArray:'6 6',interactive:false}).addTo(M.grp);
+  ll.forEach(p=>L.circleMarker(p,{radius:5,color:'#fff',weight:2,fillColor:'#22D3EE',fillOpacity:1,interactive:false}).addTo(M.grp));
+  let txt='Click on the map to add points'; if(ll.length>=2){ const line=turf.lineString(ll.map(p=>[p.lng,p.lat])); txt=`Distance: <b>${fmtLen(turf.length(line,{units:'kilometers'})*1000)}</b>`;
+    if(ll.length>=3){ const ring=ll.map(p=>[p.lng,p.lat]); ring.push(ring[0]); try{ txt+=` · Area: <b>${fmtArea(turf.area(turf.polygon([ring])))}</b>`; }catch(e){} } }
+  $('#measureTxt').innerHTML=txt; }
+map.on('click',e=>{ if(M.on){ M.pts.push(e.latlng); drawMeasure(); } });
+
+/* ===================== EXPORT & PROJECT ===================== */
+async function captureMap(scale=2){ need('html2canvas'); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); map.closePopup();
+  document.body.classList.add('exporting'); await sleep(200);
+  try{ const bg=getComputedStyle(document.body).getPropertyValue('--bg2').trim()||'#0f1630';
+    return await html2canvas($('#mapwrap'),{useCORS:true,backgroundColor:bg,scale,logging:false,
+      ignoreElements:el=>el.classList&&(el.classList.contains('leaflet-control-zoom')||el.classList.contains('grip'))}); }
+  finally{ document.body.classList.remove('exporting'); } }
+async function exportPNG(scale=2){ showBusy(true,'Rendering image…'); try{ const c=await captureMap(scale);
+  c.toBlob(b=>{ download(b,slug(S.layout.title)+'.png','image/png'); toast('PNG exported','ok'); },'image/png'); }
+  catch(e){ toast('Export failed: '+esc(e.message||e),'error',6000); } finally{ showBusy(false); } }
+async function exportPDF(orient){ showBusy(true,'Building PDF…'); try{ need('jspdf'); const c=await captureMap(2); orient=orient||(c.width>=c.height?'landscape':'portrait');
+  const pdf=new jspdf.jsPDF({orientation:orient,unit:'mm',format:'a4'}); const pw=pdf.internal.pageSize.getWidth(), ph=pdf.internal.pageSize.getHeight(), m=8, r=c.width/c.height;
+  let w=pw-2*m, h=w/r; if(h>ph-2*m){ h=ph-2*m; w=h*r; } pdf.addImage(c.toDataURL('image/jpeg',0.93),'JPEG',(pw-w)/2,(ph-h)/2,w,h); pdf.save(slug(S.layout.title)+'.pdf'); toast('PDF exported','ok'); }
+  catch(e){ toast('PDF export failed: '+esc(e.message||e),'error',6000); } finally{ showBusy(false); } }
+function saveProject(){ const p={app:CONFIG.appName,version:1,saved:new Date().toISOString(),basemap:S.basemap,view:{center:map.getCenter(),zoom:map.getZoom()},layout:S.layout,
+  layers:S.layers.map(l=>({name:l.name,legendName:l.legendName,geojson:l.geojson,style:l.style,visible:l.visible,opacity:l.opacity}))};
+  download(JSON.stringify(p),slug(S.layout.title)+'.geolens.json','application/json'); toast('Project saved — open it later with “Open project”.','ok'); }
+function loadProject(p){ S.layers.forEach(l=>l.lf&&map.removeLayer(l.lf)); S.layers=[]; Object.assign(S.layout,p.layout||{});
+  for(const l of p.layers||[]){ const ly=addLayer(l.geojson,l.name,l.style,{silent:true}); if(ly){ ly.visible=l.visible!==false; ly.opacity=l.opacity??1; ly.legendName=l.legendName||null; } }
+  if(p.basemap) setBasemap(p.basemap); if(p.view) map.setView(p.view.center,p.view.zoom); renderAll(); applyLayout(); refreshPanel(); toast('Project opened','ok'); }
+function downloadLayer(ly){ download(JSON.stringify(ly.geojson),slug(ly.name)+'.geojson','application/geo+json'); }
+
+/* =====================================================================
+   SIDE PANELS
+   ===================================================================== */
+const PANEL_TITLES={layers:'Layers & data',style:'Style / symbology',analysis:'Spatial analysis',layout:'Map layout',export:'Export & save'};
+function openPanel(name,force){ const p=$('#panel'); if(S.panel===name&&p.classList.contains('open')&&!force){ closePanel(); return; }
+  S.panel=name; p.classList.add('open'); $$('.rail-btn').forEach(b=>b.classList.toggle('active',b.dataset.panel===name)); $('#panelTitle').textContent=PANEL_TITLES[name]; refreshPanel(); setTimeout(()=>map.invalidateSize(),280); }
+function closePanel(){ $('#panel').classList.remove('open'); $$('.rail-btn').forEach(b=>b.classList.remove('active')); S.panel=null; setTimeout(()=>map.invalidateSize(),280); }
+function refreshPanel(){ if(!S.panel||!$('#panel').classList.contains('open')) return; const body=$('#panelBody'), st=body.scrollTop;
+  body.innerHTML=({layers:panelLayers,style:panelStyle,analysis:panelAnalysis,layout:panelLayout,export:panelExport}[S.panel])(); body.scrollTop=st; icons(); }
+const sec=(t,h)=>`<div class="sec"><div class="sec-t">${t}</div>${h}</div>`;
+const ctl={ color:(k,label,v,attr='s')=>`<label class="ctl"><span>${label}</span><input type="color" data-${attr}="${k}" value="${toHex(v,'#ffffff')}"></label>`,
+  range:(k,label,v,min,max,step,attr='s')=>`<label class="ctl range"><span>${label}<b>${v}</b></span><input type="range" data-${attr}="${k}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`,
+  select:(k,label,opts,v,attr='s')=>`<div class="field"><label>${label}</label><select data-${attr}="${k}">${opts.map(o=>{ const [val,t]=Array.isArray(o)?o:[o,o]; return `<option value="${esc(val)}" ${String(val)===String(v??'')?'selected':''}>${esc(t)}</option>`; }).join('')}</select></div>`,
+  check:(k,label,v,attr='s')=>`<label class="chk"><input type="checkbox" data-${attr}="${k}" ${v?'checked':''}><span>${label}</span></label>`,
+  text:(k,label,v,attr='s',ph='')=>`<div class="field"><label>${label}</label><input type="text" data-${attr}="${k}" value="${esc(v)}" placeholder="${esc(ph)}"></div>` };
+
+/* ---- Layers panel ---- */
+function layerDot(ly){ const s=ly.style; let bg=s.color;
+  if(s.mode==='categorized'&&s.cats) { const cs=s.cats.slice(0,6).map(c=>c.color); if(cs.length<2) cs.push(cs[0]||s.color,s.color); bg=`conic-gradient(${cs.join(',')})`; }
+  if(s.mode==='graduated'&&s.colors) bg=`linear-gradient(135deg,${s.colors.join(',')})`; if(s.mode==='heatmap') bg='linear-gradient(135deg,#3b82f6,#facc15,#ef4444)';
+  return `<span class="ldot" style="background:${bg}"></span>`; }
+function panelLayers(){ const list=[...S.layers].reverse();
+  return `<div class="dropzone" data-act="upload"><i data-lucide="upload-cloud"></i><b>Drop files here or click to upload</b><small>GeoJSON · Shapefile (.zip) · KML · GPX · CSV · Excel</small></div>
+  <div class="row gap"><button class="btn sm" data-act="sample-points"><i data-lucide="map-pin"></i>Sample points</button><button class="btn sm" data-act="sample-polys"><i data-lucide="shapes"></i>Sample zones</button></div>
+  <div class="section-title">Layers (${S.layers.length}) <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· top of list draws on top</span></div>
+  ${list.length?list.map(ly=>`<div class="lcard ${ly.id===S.activeLayerId?'active':''}" data-lid="${ly.id}">
+    <div class="lrow"><button class="icon-btn" data-la="vis" title="Show / hide"><i data-lucide="${ly.visible?'eye':'eye-off'}"></i></button>${layerDot(ly)}<div class="lname" title="Double-click to rename">${esc(ly.name)}</div></div>
+    <div class="lmeta">${ly.geomType} · ${ly.geojson.features.length.toLocaleString()} features · ${ly.style.mode}</div>
+    <div class="lacts"><button class="icon-btn" data-la="zoom" title="Zoom to layer"><i data-lucide="scan-search"></i></button>
+      <button class="icon-btn" data-la="table" title="Attribute table"><i data-lucide="table"></i></button>
+      <button class="icon-btn" data-la="style" title="Style"><i data-lucide="palette"></i></button>
+      <button class="icon-btn" data-la="up" title="Move up"><i data-lucide="arrow-up"></i></button>
+      <button class="icon-btn" data-la="down" title="Move down"><i data-lucide="arrow-down"></i></button>
+      <button class="icon-btn" data-la="rename" title="Rename"><i data-lucide="pencil"></i></button>
+      <button class="icon-btn" data-la="download" title="Download GeoJSON"><i data-lucide="download"></i></button>
+      <button class="icon-btn" data-la="delete" title="Delete"><i data-lucide="trash-2"></i></button></div></div>`).join('')
+  :`<div class="empty small"><i data-lucide="layers"></i><p>No layers yet — upload your data or try a sample.</p></div>`}`; }
+function startRename(ly){ const card=$(`.lcard[data-lid="${ly.id}"] .lname`); if(!card) return; card.innerHTML=`<input type="text" value="${esc(ly.name)}">`; const inp=card.querySelector('input'); inp.focus(); inp.select();
+  const done=()=>{ const v=inp.value.trim(); if(v&&v!==ly.name){ ly.name=uniqueName(v); if(ly.legendName==null) renderLegend(); } refreshPanel(); renderLegend(); };
+  inp.addEventListener('blur',done,{once:true}); inp.addEventListener('keydown',e=>{ if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){ inp.value=ly.name; inp.blur(); } }); inp.addEventListener('click',e=>e.stopPropagation()); }
+async function layerAction(ly,a){ if(!ly) return; const i=S.layers.indexOf(ly);
+  switch(a){ case 'vis': ly.visible=!ly.visible; renderAll(); renderLegend(); refreshPanel(); break;
+    case 'zoom': fitLayer(ly); break; case 'table': openTable(ly); break;
+    case 'style': S.activeLayerId=ly.id; openPanel('style',true); break;
+    case 'up': if(i<S.layers.length-1){ [S.layers[i],S.layers[i+1]]=[S.layers[i+1],S.layers[i]]; renderAll(); renderLegend(); refreshPanel(); } break;
+    case 'down': if(i>0){ [S.layers[i],S.layers[i-1]]=[S.layers[i-1],S.layers[i]]; renderAll(); renderLegend(); refreshPanel(); } break;
+    case 'rename': startRename(ly); break; case 'download': downloadLayer(ly); break;
+    case 'delete': if(await confirmBox(`Delete layer <b>${esc(ly.name)}</b>? This cannot be undone.`)) removeLayer(ly); break; } }
+
+/* ---- Style panel ---- */
+function paletteGrid(groups,cur,rev){ return groups.map(g=>`<div class="small muted" style="margin-top:6px">${g}</div><div class="pal-grid">${PAL[g].map(p=>`<button class="pal ${p===cur?'on':''}" data-pal="${p}" title="${p}" style="background:linear-gradient(90deg,${paletteColors(p,6,g==='qualitative'?false:rev).join(',')})"></button>`).join('')}</div>`).join(''); }
+function panelStyle(){ const ly=activeLayer();
+  if(!ly) return `<div class="empty"><i data-lucide="palette"></i><p>Add a layer first, then style it here.</p><button class="btn primary" data-go="layers"><i data-lucide="upload"></i>Go to Layers</button></div>`;
+  const s=ly.style, isPt=ly.geomType==='Point', isLine=ly.geomType==='Line', fAll=Object.keys(ly.fields), fNum=numFields(ly);
+  let h=`<div class="field"><label>Layer</label><select data-act="pick-layer">${[...S.layers].reverse().map(l=>`<option value="${l.id}" ${l.id===ly.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
+  <div class="seg">${[['single','Single'],['categorized','Categories'],['graduated','Graduated'],['heatmap','Heatmap']].map(([m,t])=>`<button data-mode="${m}" class="${s.mode===m?'on':''}">${t}</button>`).join('')}</div>`;
+  if(s.mode==='single') h+=sec('Symbol',ctl.color('color',isLine?'Line colour':'Fill colour',s.color));
+  if(s.mode==='categorized'){ h+=sec('Categories',ctl.select('field','Category field',fAll,s.field)+`<div class="small muted">Palette</div>${paletteGrid(['qualitative'],s.catPalette,false)}
+    <div class="small muted" style="margin-top:8px">Edit colours & legend labels</div>${(s.cats||[]).map((c,i)=>`<div class="cat-row"><input type="color" data-catc="${i}" value="${toHex(c.color)}"><input type="text" data-catl="${i}" value="${esc(c.label)}"></div>`).join('')}`); }
+  if(s.mode==='graduated'){ const n=s.breaks?s.breaks.length-1:0;
+    h+=sec('Classification',ctl.select('field','Numeric field',fNum,s.field)+ctl.select('method','Method',[['jenks','Natural Breaks (Jenks)'],['quantile','Quantile'],['equal','Equal interval'],['stddev','Standard deviation'],['manual','Manual (edit breaks below)']],s.method)
+      +ctl.range('classes','Number of classes',s.classes,2,9,1)+ctl.check('reverse','Reverse colours',s.reverse)+(isPt?ctl.check('proportional','Proportional symbol size',s.proportional):''));
+    h+=sec('Colour ramp',paletteGrid(['sequential','diverging'],s.palette,s.reverse));
+    if(n) h+=sec('Classes',`<div class="cls-head"><span>Colour</span><span>Legend label</span><span>Upper break</span></div>${s.breaks.slice(0,-1).map((b,i)=>`<div class="cls-row"><input type="color" data-cls="${i}" value="${toHex(s.colors[i])}"><input type="text" data-clsl="${i}" value="${esc(s.classLabels[i])}"><input type="number" step="any" data-brk="${i+1}" value="${+s.breaks[i+1].toPrecision(6)}"></div>`).join('')}<div class="small muted">Minimum value: ${fmt(s.breaks[0])}</div>`); }
+  if(s.mode==='heatmap') h+=sec('Heatmap',ctl.select('heatField','Weight field (optional)',[['','— none (count points) —'],...fNum],s.heatField||'')+ctl.range('heatRadius','Radius',s.heatRadius,5,60,1)+ctl.range('heatBlur','Blur',s.heatBlur,1,40,1));
+  h+=sec('Appearance',ctl.range('__opacity','Layer opacity',ly.opacity,0,1,0.05)+(s.mode!=='heatmap'?
+     (!isLine?ctl.color('stroke','Outline colour',s.stroke)+ctl.range('fillOpacity','Fill opacity',s.fillOpacity,0,1,0.05):'')
+     +ctl.range('weight',isLine?'Line width':'Outline width',s.weight,0,8,0.2)+(isPt?ctl.range('radius','Point size',s.radius,2,24,1):''):''));
+  if(s.mode!=='heatmap') h+=sec('Labels',ctl.select('labelField','Label field',[['','— no labels —'],...fAll],s.labelField)+(s.labelField?ctl.range('labelSize','Label size',s.labelSize,8,24,1)+ctl.color('labelColor','Label colour',s.labelColor)+ctl.check('labelHalo','Halo (outline) for readability',s.labelHalo):''));
+  return h; }
+const STRUCT=['field','method','classes','palette','reverse','catPalette','heatField','heatRadius','heatBlur','labelField','labelSize','labelHalo'];
+function onStyleInput(e){ const t=e.target, ly=activeLayer(); if(!ly) return; const s=ly.style, d=t.dataset;
+  if(d.s){ const k=d.s; let v=t.type==='checkbox'?t.checked:(t.type==='range'||t.type==='number')?parseFloat(t.value):t.value;
+    if(t.type==='range'){ const b=t.parentElement.querySelector('b'); if(b) b.textContent=t.value; }
+    if(STRUCT.includes(k)){ if(e.type!=='change') return; if(k==='heatField') v=v||null; s[k]=v;
+      if(k==='reverse'||k==='palette'||k==='catPalette') recolor(ly); else if(k==='classes'||k==='method'||k==='field') computeClasses(ly,true);
+      renderAll(); renderLegend(); refreshPanel(); return; }
+    if(k==='__opacity'){ ly.opacity=v; if(s.mode==='heatmap'&&ly.lf&&ly.lf._canvas){ ly.lf._canvas.style.opacity=v; return; } } else s[k]=v;
+    if(k==='labelColor'){ if(e.type==='change') renderAll(); return; }
+    scheduleRender(ly); return; }
+  if(d.cls!=null){ s.colors[+d.cls]=t.value; scheduleRender(ly); return; }
+  if(d.clsl!=null){ s.classLabels[+d.clsl]=t.value; renderLegend(); return; }
+  if(d.catc!=null){ s.cats[+d.catc].color=t.value; scheduleRender(ly); return; }
+  if(d.catl!=null){ s.cats[+d.catl].label=t.value; renderLegend(); return; }
+  if(d.brk!=null&&e.type==='change'){ const v=parseFloat(t.value); if(!isFinite(v)) return; s.breaks[+d.brk]=v; s.breaks=s.breaks.map((x,i)=>i===0?x:x); s.method='manual'; s.classLabels=makeLabels(s.breaks); scheduleRender(ly); refreshPanel(); } }
+
+/* ---- Analysis panel ---- */
+const TOOLS=[
+  {g:'Proximity',id:'buffer',name:'Buffer zones',icon:'circle-dashed',desc:'Create zones around features — e.g., 400 m and 800 m walking catchments.',
+   params:[{k:'layer',type:'layer',label:'Input layer'},{k:'dist',type:'text',label:'Distance(s) — separate with commas',def:'400, 800'},{k:'units',type:'select',label:'Units',options:['meters','kilometers','miles'],def:'meters'},{k:'dissolve',type:'check',label:'Merge overlapping zones',def:true}],
+   run:p=>A.buffer(L_(p.layer),p.dist,p.units,p.dissolve)},
+  {g:'Proximity',id:'nearest',name:'Distance to nearest',icon:'move-horizontal',desc:'Adds the distance (m) from each feature to the nearest feature of another layer.',
+   params:[{k:'from',type:'layer',label:'From layer'},{k:'to',type:'layer',label:'To nearest feature in',pick:1}],run:p=>A.nearest(L_(p.from),L_(p.to))},
+  {g:'Proximity',id:'measure',name:'Measure distance & area',icon:'pencil-ruler',direct:true,run:()=>toggleMeasure(true)},
+  {g:'Overlay',id:'count',name:'Count points in polygons',icon:'hash',desc:'Counts how many points fall inside each polygon (e.g., facilities per zone) and maps the result.',
+   params:[{k:'poly',type:'layer',label:'Polygon layer',geom:'Polygon'},{k:'pts',type:'layer',label:'Point layer',geom:'Point'}],run:p=>A.countPoints(L_(p.poly),L_(p.pts))},
+  {g:'Overlay',id:'join',name:'Spatial join',icon:'git-merge',desc:'Copies the attributes of the polygon each point falls in onto the point.',
+   params:[{k:'pts',type:'layer',label:'Point layer',geom:'Point'},{k:'poly',type:'layer',label:'Polygon layer',geom:'Polygon'}],run:p=>A.spatialJoin(L_(p.pts),L_(p.poly))},
+  {g:'Overlay',id:'clip',name:'Clip / Intersect',icon:'scissors',desc:'Keeps only the parts of a layer that fall inside polygons of another layer.',
+   params:[{k:'inp',type:'layer',label:'Layer to clip'},{k:'clip',type:'layer',label:'Clip with (polygons)',geom:'Polygon',pick:1}],run:p=>A.clip(L_(p.inp),L_(p.clip))},
+  {g:'Overlay',id:'dissolve',name:'Dissolve / Union',icon:'combine',desc:'Merges polygons — all together, or grouped by a field value.',
+   params:[{k:'layer',type:'layer',label:'Polygon layer',geom:'Polygon'},{k:'field',type:'field',of:'layer',label:'Group by field (optional)',optional:true}],run:p=>A.dissolve(L_(p.layer),p.field)},
+  {g:'Geometry',id:'centroids',name:'Centroids',icon:'locate-fixed',desc:'Creates a centre point for every feature.',params:[{k:'layer',type:'layer',label:'Layer'}],run:p=>A.centroids(L_(p.layer))},
+  {g:'Geometry',id:'convex',name:'Convex hull',icon:'hexagon',desc:'Smallest shape that encloses all features (study-area outline).',params:[{k:'layer',type:'layer',label:'Layer'}],run:p=>A.convex(L_(p.layer))},
+  {g:'Geometry',id:'area',name:'Area & length',icon:'ruler',desc:'Adds area (m², ha, km²) to polygons and length (m) to lines as new fields.',params:[{k:'layer',type:'layer',label:'Layer'}],run:p=>A.areaLength(L_(p.layer))},
+  {g:'Geometry',id:'simplify',name:'Simplify geometry',icon:'spline',desc:'Makes heavy shapes lighter so the map runs faster.',
+   params:[{k:'layer',type:'layer',label:'Layer'},{k:'level',type:'select',label:'Simplification',options:['low','medium','high'],def:'medium'}],run:p=>A.simplify(L_(p.layer),p.level)},
+  {g:'Density',id:'hexbin',name:'Hexagon grid density',icon:'grid-3x3',desc:'Counts points in a hexagon grid — a clean way to show hotspots.',
+   params:[{k:'layer',type:'layer',label:'Point layer',geom:'Point'},{k:'size',type:'number',label:'Cell size',def:500},{k:'units',type:'select',label:'Units',options:['meters','kilometers'],def:'meters'},{k:'empty',type:'check',label:'Keep empty cells',def:false}],
+   run:p=>A.hexbin(L_(p.layer),p.size,p.units,p.empty)},
+  {g:'Density',id:'heat',name:'Heatmap',icon:'flame',desc:'Shows point density as a smooth heat surface (changes the layer’s style).',
+   params:[{k:'layer',type:'layer',label:'Layer',geom:'Point'},{k:'field',type:'field',of:'layer',ftype:'number',label:'Weight field (optional)',optional:true}],
+   run:p=>{ const ly=L_(p.layer); ly.style.heatField=p.field||null; S.activeLayerId=ly.id; setMode(ly,'heatmap'); return {msg:`Heatmap applied to “${esc(ly.name)}”.`}; }},
+  {g:'Data',id:'filter',name:'Filter / Query',icon:'filter',desc:'Keeps only features that match a rule, e.g., population > 5000.',
+   params:[{k:'layer',type:'layer',label:'Layer'},{k:'field',type:'field',of:'layer',label:'Field'},{k:'op',type:'select',label:'Condition',options:['=','!=','>','>=','<','<=','contains','starts with'],def:'>'},{k:'value',type:'text',label:'Value',def:''}],
+   run:p=>A.filter(L_(p.layer),p.field,p.op,p.value)},
+  {g:'Data',id:'stats',name:'Summary statistics',icon:'sigma',desc:'Count, min, max, mean, median, standard deviation and a histogram.',
+   params:[{k:'layer',type:'layer',label:'Layer'},{k:'field',type:'field',of:'layer',ftype:'number',label:'Numeric field'}],run:p=>{ showStats(L_(p.layer),p.field); return null; },keepOpen:true}
+];
+function panelAnalysis(){ const groups=[...new Set(TOOLS.map(t=>t.g))];
+  return (S.layers.length?'':`<div class="sec small muted">Tip: add a layer first (try the sample points & zones in the Layers panel).</div>`)+
+    groups.map(g=>`<div class="section-title">${g}</div><div class="tools">${TOOLS.filter(t=>t.g===g).map(t=>`<button class="tool" data-tool="${t.id}"><span class="ti"><i data-lucide="${t.icon}"></i></span><b>${t.name}</b></button>`).join('')}</div>`).join(''); }
+function paramHTML(p){ const lab=`<label>${p.label}</label>`;
+  if(p.type==='layer'){ const ls=[...S.layers].reverse(), match=ls.filter(l=>!p.geom||l.geomType===p.geom); const def=match[p.pick||0]||match[0]||ls[p.pick||0]||ls[0];
+    return `<div class="field">${lab}<select name="${p.k}" data-type="layer">${ls.map(l=>`<option value="${l.id}" ${def&&l.id===def.id?'selected':''}>${esc(l.name)} (${l.geomType})</option>`).join('')}</select></div>`; }
+  if(p.type==='field') return `<div class="field">${lab}<select name="${p.k}" data-type="field" data-of="${p.of}" data-ftype="${p.ftype||''}" data-optional="${p.optional?1:''}"></select></div>`;
+  if(p.type==='select') return `<div class="field">${lab}<select name="${p.k}">${p.options.map(o=>`<option ${o===p.def?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+  if(p.type==='check') return `<label class="chk"><input type="checkbox" name="${p.k}" ${p.def?'checked':''}><span>${p.label}</span></label>`;
+  return `<div class="field">${lab}<input name="${p.k}" type="${p.type==='number'?'number':'text'}" step="any" value="${esc(p.def??'')}"></div>`; }
+function toolForm(t){ if(!S.layers.length){ toast('Add a layer first (Layers panel → upload or sample data).','warn'); openPanel('layers',true); return; }
+  const b=openModal(`<i data-lucide="${t.icon}"></i> ${t.name}`,`<p class="muted">${t.desc}</p><form id="toolForm">${t.params.map(paramHTML).join('')}
+    <div class="row end"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit"><i data-lucide="play"></i>Run</button></div></form>`);
+  const form=b.querySelector('#toolForm');
+  const upd=()=>$$('select[data-type=field]',form).forEach(sel=>{ const ly=L_(form.elements[sel.dataset.of].value); if(!ly) return; const fs=Object.keys(ly.fields).filter(k=>!sel.dataset.ftype||ly.fields[k]===sel.dataset.ftype);
+    sel.innerHTML=(sel.dataset.optional?'<option value="">— none —</option>':'')+fs.map(k=>`<option>${esc(k)}</option>`).join(''); });
+  $$('select[data-type=layer]',form).forEach(s=>s.addEventListener('change',upd)); upd();
+  form.onsubmit=async e=>{ e.preventDefault(); const p={}; for(const pr of t.params){ const el=form.elements[pr.k]; p[pr.k]=pr.type==='check'?el.checked:pr.type==='layer'?+el.value:pr.type==='number'?parseFloat(el.value):el.value; }
+    if(t.params.some(pr=>pr.type==='field'&&!pr.optional&&!p[pr.k])){ toast('This layer has no suitable field.','warn'); return; }
+    showBusy(true,`Running ${t.name}…`); await sleep(40);
+    try{ const r=t.run(p); if(!t.keepOpen) closeModal(); handleResult(r); }catch(err){ console.error(err); toast(esc(err.message||err),'error',6000); } finally{ showBusy(false); } }; }
+
+/* ---- Layout panel ---- */
+function panelLayout(){ const l=S.layout;
+  return sec('Title',ctl.check('showTitle','Show title box',l.showTitle,'l')+ctl.text('title','Title',l.title,'l')+ctl.text('subtitle','Subtitle',l.subtitle,'l','(optional)')
+      +ctl.select('font','Font',FONTS,l.font,'l')+ctl.range('titleSize','Title size',l.titleSize,14,56,1,'l')+ctl.color('titleColor','Title colour',l.titleColor||getComputedStyle(document.body).getPropertyValue('--text').trim(),'l')
+      +`<div class="seg">${['left','center','right'].map(a=>`<button data-align="${a}" class="${l.align===a?'on':''}">${a[0].toUpperCase()+a.slice(1)}</button>`).join('')}</div>`
+      +ctl.select('titleBg','Background',[['glass','Glass (frosted)'],['solid','Solid'],['none','None']],l.titleBg,'l'))
+    +sec('Legend',ctl.check('showLegend','Show legend',l.showLegend,'l')+ctl.text('legendTitle','Legend title',l.legendTitle,'l')+ctl.range('legendSize','Text size',l.legendSize,10,20,1,'l')
+      +ctl.select('legendBg','Background',[['glass','Glass (frosted)'],['solid','Solid'],['none','None']],l.legendBg,'l')+`<p class="small muted">Tip: click any legend label on the map to rename it.</p>`)
+    +sec('Scale bar',ctl.check('showScale','Show scale bar',l.showScale,'l')+ctl.select('scaleUnits','Units',[['metric','Metric (m / km)'],['imperial','Imperial (ft / mi)'],['both','Both']],l.scaleUnits,'l')
+      +ctl.select('scalePos','Position',[['bottomleft','Bottom left'],['bottomright','Bottom right'],['topleft','Top left'],['topright','Top right']],l.scalePos,'l'))
+    +sec('North arrow',ctl.check('showNorth','Show north arrow',l.showNorth,'l')+`<div class="seg">${[1,2,3].map(n=>`<button data-north="${n}" class="${l.northStyle===n?'on':''}">Style ${n}</button>`).join('')}</div>`+ctl.range('northSize','Size',l.northSize,28,110,1,'l'))
+    +sec('Credits & logo',ctl.check('showCredits','Show credits',l.showCredits,'l')+`<div class="field"><label>Credits / source text</label><textarea data-l="credits" rows="2">${esc(l.credits)}</textarea></div>`
+      +`<div class="row gap"><button class="btn sm" data-act="logo-upload"><i data-lucide="image-plus"></i>${l.logo?'Change':'Add'} logo</button>${l.logo?'<button class="btn sm" data-act="logo-remove"><i data-lucide="trash-2"></i>Remove</button>':''}</div>`
+      +(l.logo?ctl.range('logoSize','Logo size',l.logoSize,30,260,1,'l'):''))
+    +sec('Print layout',ctl.select('frame','Frame',[['free','Full screen'],['a4l','A4 landscape'],['a4p','A4 portrait'],['169','16:9 slide'],['square','Square']],l.frame,'l')
+      +`<div class="grid2"><button class="btn sm" data-act="layout-mode"><i data-lucide="frame"></i>Layout mode</button><button class="btn sm" data-act="reset-pos"><i data-lucide="rotate-ccw"></i>Reset positions</button></div>
+      <p class="small muted">Drag map elements by the small handle that appears on hover.</p>`); }
+function onLayoutInput(e){ const t=e.target, k=t.dataset.l; if(!k) return; let v=t.type==='checkbox'?t.checked:t.type==='range'?parseFloat(t.value):t.value;
+  if(t.type==='range'){ const b=t.parentElement.querySelector('b'); if(b) b.textContent=t.value; }
+  S.layout[k]=v; applyLayout(); if(k==='frame') fitFrame(); if(t.type==='checkbox'&&e.type==='change') refreshPanel(); }
+
+/* ---- Export panel ---- */
+function panelExport(){ return sec('Image (PNG)',`<p class="small muted">Includes title, legend, scale bar, north arrow and credits.</p><div class="grid2">
+      <button class="btn sm" data-act="export-png" data-scale="1">Standard</button><button class="btn sm primary" data-act="export-png" data-scale="2">High (2×)</button>
+      <button class="btn sm" data-act="export-png" data-scale="3">Print (3×)</button></div>`)
+   +sec('PDF (A4)',`<div class="grid2"><button class="btn sm" data-act="export-pdf" data-orient="landscape"><i data-lucide="file-text"></i>Landscape</button><button class="btn sm" data-act="export-pdf" data-orient="portrait"><i data-lucide="file-text"></i>Portrait</button></div>
+      <p class="small muted">For the best result, open <b>Layout mode</b> with an A4 frame first.</p><button class="btn sm block" data-act="layout-mode"><i data-lucide="frame"></i>Open layout mode</button>`)
+   +sec('Project',`<p class="small muted">Save everything (layers, styles, title, legend) into one file and continue later.</p><div class="grid2"><button class="btn sm" data-act="save-project"><i data-lucide="save"></i>Save project</button><button class="btn sm" data-act="open-project"><i data-lucide="folder-open"></i>Open project</button></div>`)
+   +sec('Data',S.layers.length?`<div class="field"><label>Layer</label><select id="dlSel">${[...S.layers].reverse().map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></div><button class="btn sm block" data-act="download-layer"><i data-lucide="download"></i>Download as GeoJSON</button>`:'<p class="small muted">No layers yet.</p>'); }
+
+/* ---- Panel events ---- */
+async function doAct(a,el){ switch(a){
+  case 'upload': $('#fileIn').click(); break; case 'open-project': $('#fileIn').click(); break;
+  case 'sample-points': addAndFit(samplePoints(),'Sample facilities (synthetic)',{mode:'categorized',field:'type',catPalette:'Set2',radius:7}); break;
+  case 'sample-polys': addAndFit(samplePolys(),'Sample zones (synthetic)',{mode:'graduated',field:'population',palette:'Cyber',fillOpacity:.6}); break;
+  case 'export-png': exportPNG(+el.dataset.scale||2); break; case 'export-pdf': exportPDF(el.dataset.orient); break;
+  case 'save-project': saveProject(); break; case 'download-layer': { const ly=L_($('#dlSel').value); if(ly) downloadLayer(ly); break; }
+  case 'layout-mode': toggleLayoutMode(true); break;
+  case 'reset-pos': S.layout.positions={}; applyPositions(); toast('Positions reset','ok'); break;
+  case 'logo-upload': $('#logoIn').click(); break; case 'logo-remove': S.layout.logo=null; applyLayout(); refreshPanel(); break; } }
+function initPanelEvents(){ const pb=$('#panelBody');
+  pb.addEventListener('click',e=>{ const t=e.target;
+    const go=t.closest('[data-go]'); if(go) return openPanel(go.dataset.go,true);
+    const act=t.closest('[data-act]'); if(act&&act.tagName!=='SELECT') return doAct(act.dataset.act,act);
+    const md=t.closest('[data-mode]'); if(md) return setMode(activeLayer(),md.dataset.mode);
+    const pal=t.closest('[data-pal]'); if(pal){ const ly=activeLayer(), s=ly.style; if(s.mode==='categorized') s.catPalette=pal.dataset.pal; else s.palette=pal.dataset.pal; recolor(ly); renderAll(); renderLegend(); refreshPanel(); return; }
+    const al=t.closest('[data-align]'); if(al){ S.layout.align=al.dataset.align; applyLayout(); refreshPanel(); return; }
+    const no=t.closest('[data-north]'); if(no){ S.layout.northStyle=+no.dataset.north; applyLayout(); refreshPanel(); return; }
+    const tl=t.closest('[data-tool]'); if(tl){ const tool=TOOLS.find(x=>x.id===tl.dataset.tool); return tool.direct?tool.run():toolForm(tool); }
+    const la=t.closest('[data-la]'); if(la) return layerAction(L_(la.closest('[data-lid]').dataset.lid),la.dataset.la);
+    const card=t.closest('.lcard'); if(card&&!t.closest('input')){ S.activeLayerId=+card.dataset.lid; refreshPanel(); } });
+  pb.addEventListener('dblclick',e=>{ const n=e.target.closest('.lname'); if(n) startRename(L_(n.closest('[data-lid]').dataset.lid)); });
+  const onIn=e=>{ const t=e.target; if(t.dataset.act==='pick-layer'){ if(e.type==='change'){ S.activeLayerId=+t.value; refreshPanel(); } return; }
+    if(S.panel==='style') onStyleInput(e); else if(S.panel==='layout') onLayoutInput(e); };
+  pb.addEventListener('input',onIn); pb.addEventListener('change',onIn); }
+
+/* =====================================================================
+   AI AGENT (Geo Agent)
+   ===================================================================== */
+const PROVIDERS={
+  gemini:{label:'Google Gemini (free tier)',model:'gemini-2.5-flash',keyUrl:'https://aistudio.google.com/apikey'},
+  groq:{label:'Groq (free tier)',model:'llama-3.3-70b-versatile',base:'https://api.groq.com/openai/v1',keyUrl:'https://console.groq.com/keys'},
+  openrouter:{label:'OpenRouter (free models)',model:'meta-llama/llama-3.3-70b-instruct:free',base:'https://openrouter.ai/api/v1',keyUrl:'https://openrouter.ai/keys'},
+  custom:{label:'Custom (OpenAI-compatible)',model:'',base:''}
+};
+const AI={history:[],busy:false,cfg:Object.assign({provider:'gemini',keys:{},models:{},baseUrl:''},store.get('geolens.ai',{}))};
+const LP={type:'string',description:'Layer name as listed in the map state'};
+const AGENT_TOOLS=[
+  {name:'set_map_text',description:'Set the map title, subtitle, legend title or credits text.',parameters:{type:'object',properties:{element:{type:'string',enum:['title','subtitle','legend_title','credits']},text:{type:'string'}},required:['element','text']}},
+  {name:'set_layout',description:'Change layout: show/hide legend, scale bar, north arrow, credits; scale units; title size, colour, font and background.',
+   parameters:{type:'object',properties:{show_legend:{type:'boolean'},show_scale:{type:'boolean'},show_north_arrow:{type:'boolean'},show_credits:{type:'boolean'},scale_units:{type:'string',enum:['metric','imperial','both']},
+     title_size:{type:'number'},title_color:{type:'string',description:'hex colour'},title_font:{type:'string',enum:FONTS},title_background:{type:'string',enum:['glass','solid','none']}}}},
+  {name:'style_layer',description:'Change the symbology of a layer. single = one colour; categorized = colour per category of a field; graduated = choropleth classes of a numeric field; heatmap = point density.',
+   parameters:{type:'object',properties:{layer:LP,mode:{type:'string',enum:['single','categorized','graduated','heatmap']},field:{type:'string'},method:{type:'string',enum:['jenks','quantile','equal','stddev']},
+     classes:{type:'integer',description:'2-9'},palette:{type:'string',description:'One of: '+ALL_PALETTES.join(', ')},reverse:{type:'boolean'},color:{type:'string',description:'hex fill colour (single mode)'},
+     stroke_color:{type:'string'},opacity:{type:'number',description:'0-1'},point_size:{type:'number'},label_field:{type:'string',description:'field to label features with; empty string removes labels'}},required:['layer']}},
+  {name:'buffer',description:'Create buffer zones around features of a layer.',parameters:{type:'object',properties:{layer:LP,distance:{type:'string',description:'one or more distances, comma separated, e.g. "400, 800"'},units:{type:'string',enum:['meters','kilometers','miles']},merge:{type:'boolean',description:'merge overlapping zones (default true)'}},required:['layer','distance']}},
+  {name:'count_points_in_polygons',description:'Count points inside each polygon and create a choropleth layer.',parameters:{type:'object',properties:{points_layer:LP,polygons_layer:LP},required:['points_layer','polygons_layer']}},
+  {name:'distance_to_nearest',description:'For each feature, distance in metres to the nearest feature of another layer.',parameters:{type:'object',properties:{from_layer:LP,to_layer:LP},required:['from_layer','to_layer']}},
+  {name:'spatial_join',description:'Attach attributes of the containing polygon to each point.',parameters:{type:'object',properties:{points_layer:LP,polygons_layer:LP},required:['points_layer','polygons_layer']}},
+  {name:'clip',description:'Clip a layer to polygons of another layer.',parameters:{type:'object',properties:{input_layer:LP,clip_layer:LP},required:['input_layer','clip_layer']}},
+  {name:'dissolve',description:'Merge polygons, optionally grouped by a field.',parameters:{type:'object',properties:{layer:LP,field:{type:'string'}},required:['layer']}},
+  {name:'centroids',description:'Create centroid points of a layer.',parameters:{type:'object',properties:{layer:LP},required:['layer']}},
+  {name:'convex_hull',description:'Create the convex hull of a layer.',parameters:{type:'object',properties:{layer:LP},required:['layer']}},
+  {name:'hexbin',description:'Hexagon grid point density.',parameters:{type:'object',properties:{points_layer:LP,cell_size:{type:'number'},units:{type:'string',enum:['meters','kilometers']}},required:['points_layer','cell_size']}},
+  {name:'add_area_length',description:'Add area (m2, ha, km2) / length (m) fields to a layer.',parameters:{type:'object',properties:{layer:LP},required:['layer']}},
+  {name:'filter_layer',description:'Create a new layer with features matching a condition.',parameters:{type:'object',properties:{layer:LP,field:{type:'string'},operator:{type:'string',enum:['=','!=','>','>=','<','<=','contains','starts with']},value:{type:'string'}},required:['layer','field','operator','value']}},
+  {name:'field_stats',description:'Summary statistics of a numeric field (count, min, max, mean, median, std dev, sum).',parameters:{type:'object',properties:{layer:LP,field:{type:'string'}},required:['layer','field']}},
+  {name:'layer_action',description:'zoom to, show, hide, rename, bring to front or remove a layer. Only use remove after the user has confirmed.',parameters:{type:'object',properties:{layer:LP,action:{type:'string',enum:['zoom','show','hide','rename','bring_to_front','remove']},new_name:{type:'string'}},required:['layer','action']}},
+  {name:'change_basemap',description:'Change the basemap.',parameters:{type:'object',properties:{name:{type:'string',enum:Object.keys(BASEMAPS)}},required:['name']}},
+  {name:'set_theme',description:'Switch the app theme.',parameters:{type:'object',properties:{theme:{type:'string',enum:['dark','light']}},required:['theme']}},
+  {name:'export_map',description:'Export the current map as PNG or PDF.',parameters:{type:'object',properties:{format:{type:'string',enum:['png','pdf']}},required:['format']}}
+];
+function created(ly){ return ly?`Created layer "${ly.name}" with ${ly.geojson.features.length} features. Fields: ${Object.keys(ly.fields).join(', ')}`:'No layer created'; }
+const AGENT_FN={
+  set_map_text({element,text}){ const k={title:'title',subtitle:'subtitle',legend_title:'legendTitle',credits:'credits'}[element]; if(!k) throw new Error('Unknown element'); S.layout[k]=text; applyLayout(); refreshPanel(); return `${element} set to "${text}"`; },
+  set_layout(a){ const l=S.layout; if(a.show_legend!=null) l.showLegend=!!a.show_legend; if(a.show_scale!=null) l.showScale=!!a.show_scale; if(a.show_north_arrow!=null) l.showNorth=!!a.show_north_arrow;
+    if(a.show_credits!=null) l.showCredits=!!a.show_credits; if(a.scale_units) l.scaleUnits=a.scale_units; if(a.title_size) l.titleSize=clamp(+a.title_size,12,64);
+    if(a.title_color) l.titleColor=toHex(a.title_color); if(a.title_font&&FONTS.includes(a.title_font)) l.font=a.title_font; if(a.title_background) l.titleBg=a.title_background; applyLayout(); refreshPanel(); return 'Layout updated'; },
+  style_layer(a){ const ly=needLayer(a.layer), s=ly.style; const mode=a.mode||s.mode;
+    if(a.field){ const f=matchField(ly,a.field); if(!f) throw new Error(`Field "${a.field}" not found. Fields: ${Object.keys(ly.fields).join(', ')}`); if(mode==='heatmap') s.heatField=f; else s.field=f; }
+    if(a.method) s.method=a.method; if(a.classes) s.classes=clamp(Math.round(a.classes),2,9); if(a.reverse!=null) s.reverse=!!a.reverse;
+    if(a.palette){ const p=matchPalette(a.palette); if(mode==='categorized') s.catPalette=p; else s.palette=p; }
+    if(a.color) s.color=toHex(a.color,s.color); if(a.stroke_color) s.stroke=toHex(a.stroke_color,s.stroke); if(a.opacity!=null) ly.opacity=clamp(+a.opacity,0,1); if(a.point_size) s.radius=clamp(+a.point_size,2,30);
+    if(a.label_field!==undefined) s.labelField=a.label_field?(matchField(ly,a.label_field)||''):'';
+    if(mode==='graduated'&&(!s.field||ly.fields[s.field]!=='number')){ const nf=numFields(ly); if(!nf.length) throw new Error('Layer has no numeric fields'); s.field=nf[0]; }
+    if(mode==='categorized'&&(!s.field||!ly.fields[s.field])) s.field=Object.keys(ly.fields).find(k=>ly.fields[k]==='text')||Object.keys(ly.fields)[0];
+    s.mode=mode; computeClasses(ly,true); renderAll(); renderLegend(); refreshPanel();
+    return `Styled "${ly.name}" as ${mode}${s.field&&mode!=='single'?` on "${s.field}"`:''}${s.breaks&&mode==='graduated'?`; class breaks: ${s.breaks.map(fmt).join(', ')}`:''}`; },
+  buffer:a=>created(handleResult(A.buffer(needLayer(a.layer),a.distance,a.units||'meters',a.merge!==false))),
+  count_points_in_polygons:a=>created(handleResult(A.countPoints(needLayer(a.polygons_layer),needLayer(a.points_layer)))),
+  distance_to_nearest:a=>created(handleResult(A.nearest(needLayer(a.from_layer),needLayer(a.to_layer)))),
+  spatial_join:a=>created(handleResult(A.spatialJoin(needLayer(a.points_layer),needLayer(a.polygons_layer)))),
+  clip:a=>created(handleResult(A.clip(needLayer(a.input_layer),needLayer(a.clip_layer)))),
+  dissolve:a=>{ const ly=needLayer(a.layer); return created(handleResult(A.dissolve(ly,a.field?matchField(ly,a.field):null))); },
+  centroids:a=>created(handleResult(A.centroids(needLayer(a.layer)))),
+  convex_hull:a=>created(handleResult(A.convex(needLayer(a.layer)))),
+  hexbin:a=>created(handleResult(A.hexbin(needLayer(a.points_layer),+a.cell_size||500,a.units||'meters'))),
+  add_area_length:a=>{ const r=A.areaLength(needLayer(a.layer)); toast(r.msg,'ok'); return r.msg.replace(/<[^>]+>/g,''); },
+  filter_layer:a=>{ const ly=needLayer(a.layer), f=matchField(ly,a.field); if(!f) throw new Error(`Field "${a.field}" not found`); return created(handleResult(A.filter(ly,f,a.operator,a.value))); },
+  field_stats:a=>{ const ly=needLayer(a.layer), f=matchField(ly,a.field); if(!f) throw new Error(`Field "${a.field}" not found`); const st=A.stats(ly,f); delete st.values; return JSON.stringify(st); },
+  layer_action:a=>{ const ly=needLayer(a.layer);
+    switch(a.action){ case 'zoom': fitLayer(ly); break; case 'show': ly.visible=true; renderAll(); break; case 'hide': ly.visible=false; renderAll(); break;
+      case 'rename': if(!a.new_name) throw new Error('new_name required'); ly.name=uniqueName(a.new_name); break;
+      case 'bring_to_front': S.layers=S.layers.filter(l=>l!==ly).concat(ly); renderAll(); break; case 'remove': removeLayer(ly); return `Removed "${a.layer}"`; }
+    renderLegend(); refreshPanel(); return `Done: ${a.action} "${ly.name}"`; },
+  change_basemap:a=>{ setBasemap(a.name); return `Basemap: ${BASEMAPS[S.basemap].name}`; },
+  set_theme:a=>{ setTheme(a.theme==='light'?'light':'dark'); return `Theme: ${S.theme}`; },
+  export_map:a=>{ a.format==='pdf'?exportPDF():exportPNG(2); return `Exporting ${a.format.toUpperCase()}…`; }
+};
+function mapState(){ return {basemap:S.basemap,title:S.layout.title,subtitle:S.layout.subtitle,legend_title:S.layout.legendTitle,
+  layers:S.layers.map(l=>{ const f0=l.geojson.features[0]?.properties||{}; return {name:l.name,geometry:l.geomType,features:l.geojson.features.length,visible:l.visible,
+    style:{mode:l.style.mode,field:l.style.field,palette:l.style.mode==='categorized'?l.style.catPalette:l.style.palette},
+    fields:Object.fromEntries(Object.entries(l.fields).slice(0,40)),
+    sample_row:Object.fromEntries(Object.entries(f0).slice(0,15).map(([k,v])=>[k,typeof v==='string'?v.slice(0,40):v]))}; })}; }
+function systemPrompt(){ return `You are "Geo Agent", the friendly AI assistant inside ${CONFIG.appName}, a browser web-mapping and spatial analysis app.
+Users are researchers, students and planners who are usually NOT programmers. Speak in plain, warm language; keep replies short (2-6 sentences or a few bullets). Reply in the user's language.
+When the user asks for an action on the map, CALL THE TOOLS — don't just describe steps. You may chain several tools (e.g., analysis, then style_layer, then set_map_text).
+Cartography guidance: sequential palettes (YlOrRd, Blues, Viridis, Cyber) for counts/densities/rates; diverging (RdYlBu, RdYlGn) for values above/below a midpoint; qualitative (Set2, Dark2) for categories. Prefer 4-6 classes and Natural Breaks (jenks).
+Never remove a layer unless the user clearly confirmed. If data needed is missing, ask the user to upload it (Layers panel). Use exact layer and field names from the map state.
+Current map state (JSON): ${JSON.stringify(mapState())}`; }
+async function callTool(name,args){ const card=addCard(`⚙️ ${name.replace(/_/g,' ')}…`);
+  try{ const fn=AGENT_FN[name]; if(!fn) throw new Error('Unknown tool'); showBusy(true,'Geo Agent is working…'); await sleep(30);
+    const out=String(await fn(args||{})); card.className='tcard ok'; card.textContent=`✓ ${out.length>140?out.slice(0,140)+'…':out}`; return out; }
+  catch(e){ card.className='tcard err'; card.textContent=`✗ ${name}: ${e.message||e}`; return 'Error: '+(e.message||e); } finally{ showBusy(false); } }
+async function geminiLoop(text,key){ const model=AI.cfg.models.gemini||PROVIDERS.gemini.model;
+  const contents=AI.history.slice(-12).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]})); contents.push({role:'user',parts:[{text}]});
+  for(let step=0;step<8;step++){
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt()}]},contents,tools:[{functionDeclarations:AGENT_TOOLS}],generationConfig:{temperature:0.4}})});
+    const j=await res.json().catch(()=>({})); if(!res.ok) throw new Error(j.error?.message||`HTTP ${res.status}`);
+    const cand=j.candidates?.[0], parts=cand?.content?.parts||[], calls=parts.filter(p=>p.functionCall);
+    if(!calls.length) return parts.filter(p=>!p.thought).map(p=>p.text||'').join('').trim()||'(no reply)';
+    contents.push(cand.content); const resp=[];
+    for(const p of calls){ const out=await callTool(p.functionCall.name,p.functionCall.args); resp.push({functionResponse:{name:p.functionCall.name,response:{result:out}}}); }
+    contents.push({role:'user',parts:resp}); }
+  return 'I completed several steps — have a look at the map.'; }
+async function openaiLoop(text,key){ const prov=AI.cfg.provider, P=PROVIDERS[prov]; const base=(prov==='custom'?AI.cfg.baseUrl:P.base||'').replace(/\/+$/,''); const model=AI.cfg.models[prov]||P.model;
+  if(!base) throw new Error('Please set the API base URL in AI settings.'); if(!model) throw new Error('Please set a model name in AI settings.');
+  const messages=[{role:'system',content:systemPrompt()},...AI.history.slice(-12).map(m=>({role:m.role==='user'?'user':'assistant',content:m.text})),{role:'user',content:text}];
+  for(let step=0;step<8;step++){
+    const headers={'Content-Type':'application/json','Authorization':'Bearer '+key}; if(prov==='openrouter') headers['X-Title']=CONFIG.appName;
+    const res=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,tools:AGENT_TOOLS.map(f=>({type:'function',function:f})),tool_choice:'auto',temperature:0.4})});
+    const j=await res.json().catch(()=>({})); if(!res.ok) throw new Error(j.error?.message||`HTTP ${res.status}`);
+    const msg=j.choices?.[0]?.message; if(!msg) throw new Error('Empty response'); if(!msg.tool_calls||!msg.tool_calls.length) return (msg.content||'').trim()||'(no reply)';
+    messages.push({role:'assistant',content:msg.content||'',tool_calls:msg.tool_calls});
+    for(const tc of msg.tool_calls){ let args={}; try{ args=JSON.parse(tc.function.arguments||'{}'); }catch(e){} const out=await callTool(tc.function.name,args); messages.push({role:'tool',tool_call_id:tc.id,content:out}); } }
+  return 'I completed several steps — have a look at the map.'; }
+const HELP=[
+  [/upload|import|file|csv|excel|shapefile|shp|kml|geojson|data/i,'To add data, open **Layers** (top icon on the left) and drop a file on the upload box. Supported: GeoJSON, zipped Shapefile (.zip with .shp/.dbf/.shx/.prj), KML, GPX, CSV and Excel (needs latitude & longitude columns).'],
+  [/choropleth|graduat|colou?r|palette|symbol|style|class/i,'Open **Style** (palette icon). Choose your layer, then:\n- **Categories** — one colour per type\n- **Graduated** — choropleth by a number field (pick method, classes and ramp)\n- **Heatmap** — point density\nClick any colour swatch to change it.'],
+  [/legend/i,'The legend updates automatically. **Click any legend text on the map to rename it**, and use **Map layout → Legend** to change its title, size or background. Drag it by the handle that appears at its corner.'],
+  [/title|subtitle|heading/i,'Click the title on the map and type — it’s editable directly. You can also change font, size, colour and alignment in **Map layout → Title**. Tip: type “title: My new title” here.'],
+  [/scale|north|arrow/i,'Go to **Map layout** to show/hide the scale bar (metric, imperial or both) and choose one of three north-arrow styles.'],
+  [/buffer|walk|catchment|distance|nearest/i,'Open **Analysis → Buffer zones**. Enter distances like `400, 800` (metres) to create walking catchments. For distance to the nearest facility use **Distance to nearest**.'],
+  [/count|per zone|join|clip|intersect|dissolve|overlay/i,'In **Analysis**, the Overlay tools handle this: **Count points in polygons**, **Spatial join**, **Clip / Intersect** and **Dissolve / Union**.'],
+  [/export|png|pdf|print|save|download/i,'Use **Export** (download icon): PNG (up to 3× resolution), A4 PDF, or **Save project** to continue later. For a clean print, first open **Layout mode** (frame icon at the top).'],
+  [/key|gemini|api|groq|openrouter|ai/i,'To unlock full AI: click ⚙️ above, choose **Google Gemini**, and paste a free key from [Google AI Studio](https://aistudio.google.com/apikey). The key is stored only in this browser.'],
+  [/measure|ruler|area/i,'Click the ruler icon in the top bar, then click on the map to measure distance; add 3+ points to see area too.']
+];
+function helpMode(t){ let m;
+  if((m=t.match(/^\s*(?:set\s+)?(?:the\s+)?(?:map\s+)?title\s*(?:to|:|=)\s*["“]?(.+?)["”]?\s*$/i))){ S.layout.title=m[1]; applyLayout(); refreshPanel(); return `Done — the title is now **${esc(m[1])}**.`; }
+  if((m=t.match(/^\s*(?:set\s+)?(?:the\s+)?subtitle\s*(?:to|:|=)\s*["“]?(.+?)["”]?\s*$/i))){ S.layout.subtitle=m[1]; applyLayout(); refreshPanel(); return `Done — subtitle set.`; }
+  if((m=t.match(/\b(dark|light|voyager|osm|openstreetmap|satellite|topo)\b.*\bbasemap\b|\bbasemap\b.*\b(dark|light|voyager|osm|openstreetmap|satellite|topo)\b/i))){ let k=(m[1]||m[2]).toLowerCase(); if(k==='openstreetmap') k='osm'; setBasemap(k); return `Basemap changed to **${BASEMAPS[k].name}**.`; }
+  for(const [re,a] of HELP) if(re.test(t)) return a+'\n\n_Tip: add a free API key (⚙️ above) and I can do these steps for you automatically._';
+  return 'I’m in **Help mode** (no AI key yet). I can explain how to upload data, style maps, edit the title/legend, run analysis and export. Try asking “how do I make a choropleth?”\n\nTo let me act on the map for you, click ⚙️ and add a free Google Gemini key.'; }
+function md(s){ let h=esc(s); h=h.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])_(.+?)_(?=[\s).,!?]|$)/g,'$1<i>$2</i>').replace(/`([^`]+)`/g,'<code>$1</code>')
+  .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  h=h.split('\n').map(l=>/^\s*([-*•]|\d+\.)\s+/.test(l)?'<li>'+l.replace(/^\s*([-*•]|\d+\.)\s+/,'')+'</li>':l).join('\n');
+  h=h.replace(/(?:<li>.*?<\/li>\n?)+/g,m=>'<ul>'+m.replace(/\n/g,'')+'</ul>'); return h.replace(/\n/g,'<br>'); }
+function addMsg(role,text,isHTML){ const d=document.createElement('div'); d.className='msg '+(role==='user'?'user':'bot'); d.innerHTML=isHTML?text:(role==='user'?esc(text).replace(/\n/g,'<br>'):md(text));
+  $('#chatMsgs').appendChild(d); $('#chatMsgs').scrollTop=1e9; return d; }
+function addCard(t){ const d=document.createElement('div'); d.className='tcard'; d.textContent=t; $('#chatMsgs').appendChild(d); $('#chatMsgs').scrollTop=1e9; return d; }
+async function sendChat(text){ text=(text||'').trim(); if(!text||AI.busy) return; AI.busy=true; addMsg('user',text); $('#chatInput').value=''; autoGrow();
+  const typing=document.createElement('div'); typing.className='typing'; typing.innerHTML='<i></i><i></i><i></i>'; $('#chatMsgs').appendChild(typing); $('#chatMsgs').scrollTop=1e9;
+  let reply; const key=AI.cfg.keys[AI.cfg.provider];
+  try{ reply=!key?helpMode(text):AI.cfg.provider==='gemini'?await geminiLoop(text,key):await openaiLoop(text,key); }
+  catch(e){ console.error(e); reply=`⚠️ The AI service returned an error: **${String(e.message||e).slice(0,300)}**\n\nCheck your API key/model in ⚙️ settings, or your internet connection.`; }
+  typing.remove(); addMsg('bot',reply); AI.history.push({role:'user',text},{role:'model',text:reply}); AI.history=AI.history.slice(-24); AI.busy=false; }
+const CHIPS=[['🎨 Make a choropleth','Make a graduated (choropleth) map of the most suitable polygon layer and numeric field, choose a beautiful palette, and update the title and legend title.'],
+  ['🔍 Explain my data','Explain what data is on the map — layers, fields — and suggest useful analyses.'],['⭕ Buffer 400/800 m','Create 400 m and 800 m buffers around the point layer.'],
+  ['#️⃣ Count per zone','Count the points inside each polygon and map the result.'],['🌈 Suggest colours','Suggest and apply a beautiful, readable colour scheme for my layers.'],['✍️ Map caption','Write a short professional caption and a better title for this map.']];
+function updateAgentStatus(){ const p=AI.cfg.provider, key=AI.cfg.keys[p]; $('#agentStatus').textContent=key?`${PROVIDERS[p].label.replace(/ \(.*\)/,'')} · ${AI.cfg.models[p]||PROVIDERS[p].model}`:'Help mode · add a free API key for full AI'; }
+function aiSettings(){ const c=AI.cfg;
+  const b=openModal('<i data-lucide="settings"></i> AI settings',`<div class="field"><label>AI provider</label><select id="aiProv">${Object.entries(PROVIDERS).map(([k,v])=>`<option value="${k}" ${k===c.provider?'selected':''}>${v.label}</option>`).join('')}</select></div>
+    <div class="field"><label>API key <a id="aiKeyLink" target="_blank" rel="noopener" style="float:right">Get a free key ↗</a></label><div class="row gap"><input type="password" id="aiKey" autocomplete="off" placeholder="Paste your API key"><button type="button" class="icon-btn" id="aiShow" title="Show/hide"><i data-lucide="eye"></i></button></div></div>
+    <div class="field"><label>Model</label><input type="text" id="aiModel"></div>
+    <div class="field" id="aiBaseWrap"><label>API base URL (OpenAI-compatible)</label><input type="text" id="aiBase" placeholder="https://your-server/v1"></div>
+    <div class="sec small"><b>🔒 Privacy:</b> your key is stored only in this browser (localStorage) and sent only to the provider you choose. The agent sends layer names, field names and one sample row — not your whole dataset. Don’t save keys on shared computers.</div>
+    <div class="row end"><button class="btn" id="aiClearKey">Remove key</button><button class="btn primary" id="aiSave">Save</button></div>`);
+  const fill=()=>{ const p=b.querySelector('#aiProv').value; b.querySelector('#aiKey').value=c.keys[p]||''; b.querySelector('#aiModel').value=c.models[p]||PROVIDERS[p].model;
+    b.querySelector('#aiBaseWrap').style.display=p==='custom'?'':'none'; b.querySelector('#aiBase').value=c.baseUrl||''; const ln=b.querySelector('#aiKeyLink'); ln.style.display=PROVIDERS[p].keyUrl?'':'none'; ln.href=PROVIDERS[p].keyUrl||'#'; };
+  b.querySelector('#aiProv').onchange=fill; fill();
+  b.querySelector('#aiShow').onclick=()=>{ const i=b.querySelector('#aiKey'); i.type=i.type==='password'?'text':'password'; };
+  b.querySelector('#aiClearKey').onclick=()=>{ const p=b.querySelector('#aiProv').value; delete c.keys[p]; store.set('geolens.ai',c); fill(); updateAgentStatus(); toast('Key removed','ok'); };
+  b.querySelector('#aiSave').onclick=()=>{ const p=b.querySelector('#aiProv').value; c.provider=p; const k=b.querySelector('#aiKey').value.trim(); if(k) c.keys[p]=k; else delete c.keys[p];
+    c.models[p]=b.querySelector('#aiModel').value.trim()||PROVIDERS[p].model; if(p==='custom') c.baseUrl=b.querySelector('#aiBase').value.trim(); store.set('geolens.ai',c); updateAgentStatus(); closeModal();
+    toast(k?'AI connected — try “make a choropleth”.':'Saved (Help mode — no key).','ok'); }; }
+function autoGrow(){ const t=$('#chatInput'); t.style.height='auto'; t.style.height=Math.min(110,t.scrollHeight)+'px'; }
+function welcomeChat(){ $('#chatMsgs').innerHTML=''; addMsg('bot',`Hi! I’m **Geo Agent** 👋 I can style your map, edit the title and legend, and run analyses like buffers, point counts and hotspots.\n\n${AI.cfg.keys[AI.cfg.provider]?'Tell me what you’d like to do.':'I’m in **Help mode** right now. Click ⚙️ to add a free Google Gemini key and I’ll be able to act on the map for you.'}`); }
+
+/* =====================================================================
+   THEME, TOUR, INIT
+   ===================================================================== */
+function setTheme(t){ S.theme=t; document.body.dataset.theme=t; store.set('geolens.theme',t); $('#themeBtn').innerHTML=`<i data-lucide="${t==='dark'?'sun':'moon'}"></i>`; icons();
+  if(t==='light'&&S.basemap==='dark') setBasemap('light'); if(t==='dark'&&S.basemap==='light') setBasemap('dark'); renderLegend(); refreshPanel(); }
+const TOUR=[['upload-cloud','1 · Add your data','Open <b>Layers</b> and drop a GeoJSON, zipped Shapefile, KML, GPX, CSV or Excel file — or try the sample data.'],
+  ['palette','2 · Style it beautifully','In <b>Style</b>, choose single colour, categories, graduated (choropleth) or heatmap. Every colour, class break and label is editable.'],
+  ['flask-conical','3 · Analyse','<b>Analysis</b> has buffers, point counts, nearest distance, spatial join, clip, dissolve, hexagon density, statistics and more.'],
+  ['frame','4 · Compose & export','Click the map title or legend to edit text. Use <b>Layout mode</b> for A4 framing, then export PNG/PDF. Ask <b>Geo Agent</b> ✨ (bottom-right) anytime.']];
+function showTour(i=0){ const [ic,t,d]=TOUR[i];
+  const b=openModal(i===0?`Welcome to <span class="grad-text">${CONFIG.appName}</span>`:'Quick tour',`<div class="tour-step"><div class="tour-ico"><i data-lucide="${ic}"></i></div><div><h3 style="margin:2px 0 6px;font-family:var(--head)">${t}</h3><p class="muted" style="margin:0">${d}</p></div></div>
+    <div class="row" style="margin-top:20px;gap:10px"><div class="dots">${TOUR.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div><span class="sp"></span>
+    <button class="btn" id="tSkip">${i===TOUR.length-1?'Close':'Skip'}</button>${i>0?'<button class="btn" id="tBack">Back</button>':''}${i<TOUR.length-1?'<button class="btn primary" id="tNext">Next</button>':'<button class="btn primary" id="tGo">Start mapping</button>'}</div>`,{onClose:()=>store.set('geolens.tour',1)});
+  b.querySelector('#tSkip').onclick=closeModal; const n=b.querySelector('#tNext'), bk=b.querySelector('#tBack'), go=b.querySelector('#tGo');
+  if(n) n.onclick=()=>{ modalOnClose=null; showTour(i+1); }; if(bk) bk.onclick=()=>{ modalOnClose=null; showTour(i-1); }; if(go) go.onclick=()=>{ closeModal(); openPanel('layers',true); }; }
+
+function init(){
+  const missing=Object.keys(LIBS).filter(k=>!window[k]); if(missing.length) toast(`Some libraries didn’t load (${missing.map(k=>LIBS[k]).join(', ')}). Check your internet and reload.`,'warn',8000);
+  $('#basemapSel').innerHTML=Object.entries(BASEMAPS).map(([k,b])=>`<option value="${k}">${b.name}</option>`).join('');
+  $('#basemapSel').onchange=e=>setBasemap(e.target.value);
+  const th=store.get('geolens.theme','dark'); S.theme=th; document.body.dataset.theme=th; setBasemap(th==='light'?'light':CONFIG.defaultBasemap); $('#themeBtn').innerHTML=`<i data-lucide="${th==='dark'?'sun':'moon'}"></i>`;
+  $('#themeBtn').onclick=()=>setTheme(S.theme==='dark'?'light':'dark');
+  $$('.rail-btn').forEach(b=>b.onclick=()=>openPanel(b.dataset.panel)); $('#panelClose').onclick=closePanel; initPanelEvents();
+  $('#measureBtn').onclick=()=>toggleMeasure(); $('#mDone').onclick=()=>toggleMeasure(false); $('#mClear').onclick=()=>{ M.pts=[]; drawMeasure(); }; $('#mUndo').onclick=()=>{ M.pts.pop(); drawMeasure(); };
+  $('#layoutBtn').onclick=()=>toggleLayoutMode(); $('#exitLayout').onclick=()=>toggleLayoutMode(false); $('#frameSel').onchange=e=>{ S.layout.frame=e.target.value; fitFrame(); };
+  $('#layoutBar').addEventListener('click',e=>{ const a=e.target.closest('[data-act]'); if(a) doAct(a.dataset.act,a); });
+  $('#helpBtn').onclick=()=>showTour(0);
+  // map elements
+  ['titleBox','legendBox','northBox','creditsBox','logoBox'].forEach(id=>makeDraggable($('#'+id)));
+  const syncPanel=(k,v)=>{ const i=$(`#panelBody [data-l="${k}"]`); if(i&&document.activeElement!==i) i.value=v; };
+  $('#mapTitle').addEventListener('input',e=>{ S.layout.title=e.target.textContent; syncPanel('title',S.layout.title); });
+  $('#mapSubtitle').addEventListener('input',e=>{ S.layout.subtitle=e.target.textContent; syncPanel('subtitle',S.layout.subtitle); });
+  $('#mapSubtitle').addEventListener('blur',()=>applyLayout()); $('#mapTitle').addEventListener('blur',()=>applyLayout());
+  $('#creditsTxt').addEventListener('input',e=>{ S.layout.credits=e.target.textContent; syncPanel('credits',S.layout.credits); });
+  $('#legendBox').addEventListener('input',e=>{ const t=e.target, d=t.dataset, v=t.textContent;
+    if(t.id==='legendTitle'){ S.layout.legendTitle=v; syncPanel('legendTitle',v); return; }
+    if(d.lgname){ const ly=L_(d.lgname); if(ly) ly.legendName=v; return; }
+    if(d.lgcat){ const [id,i]=d.lgcat.split(':'); const ly=L_(id); if(ly) ly.style.cats[+i].label=v; return; }
+    if(d.lgcls){ const [id,i]=d.lgcls.split(':'); const ly=L_(id); if(ly) ly.style.classLabels[+i]=v; } });
+  $('#mapwrap').addEventListener('keydown',e=>{ if(e.target.isContentEditable&&e.key==='Enter'&&e.target.id!=='creditsTxt'){ e.preventDefault(); e.target.blur(); } });
+  $('#mapwrap').addEventListener('paste',e=>{ if(!e.target.isContentEditable) return; e.preventDefault(); document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text')); });
+  // files
+  $('#fileIn').onchange=e=>{ handleFiles(e.target.files); e.target.value=''; };
+  $('#logoIn').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ S.layout.logo=r.result; applyLayout(); refreshPanel(); }; r.readAsDataURL(f); e.target.value=''; };
+  let dragN=0; window.addEventListener('dragenter',e=>{ if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){ dragN++; $('#dropOverlay').classList.add('show'); } });
+  window.addEventListener('dragleave',()=>{ dragN=Math.max(0,dragN-1); if(!dragN) $('#dropOverlay').classList.remove('show'); });
+  window.addEventListener('dragover',e=>e.preventDefault());
+  window.addEventListener('drop',e=>{ e.preventDefault(); dragN=0; $('#dropOverlay').classList.remove('show'); if(e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
+  // modal & keys
+  $('#modalBack').addEventListener('click',e=>{ if(e.target.id==='modalBack'||e.target.closest('[data-close]')) closeModal(); });
+  window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($('#modalBack').classList.contains('show')) closeModal(); else if(M.on) toggleMeasure(false); else if(document.body.classList.contains('layout-mode')) toggleLayoutMode(false); } });
+  window.addEventListener('resize',()=>{ fitFrame(); });
+  $('#panel').addEventListener('transitionend',()=>map.invalidateSize());
+  // chat
+  $('#chatFab').onclick=()=>{ $('#chatPanel').classList.toggle('show'); if($('#chatPanel').classList.contains('show')) setTimeout(()=>$('#chatInput').focus(),50); };
+  $('#chatClose').onclick=()=>$('#chatPanel').classList.remove('show'); $('#aiSettingsBtn').onclick=aiSettings;
+  $('#chatClear').onclick=()=>{ AI.history=[]; welcomeChat(); };
+  $('#chips').innerHTML=CHIPS.map(([l],i)=>`<button class="chip" data-chip="${i}">${l}</button>`).join('');
+  $('#chips').onclick=e=>{ const c=e.target.closest('[data-chip]'); if(c) sendChat(CHIPS[+c.dataset.chip][1]); };
+  $('#chatForm').onsubmit=e=>{ e.preventDefault(); sendChat($('#chatInput').value); };
+  $('#chatInput').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sendChat($('#chatInput').value); } });
+  $('#chatInput').addEventListener('input',autoGrow);
+  updateAgentStatus(); welcomeChat();
+  applyLayout(); icons();
+  if(!store.get('geolens.tour',0)) setTimeout(()=>showTour(0),400);
+}
+init();
+</script>
+</body>
+</html>
