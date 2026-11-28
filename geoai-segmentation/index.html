@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoAi Segmentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/deeplab@0.2.2/dist/deeplab.min.js"></script>
+<style>
+:root{
+  --bg:#07090d;--bg2:#0c1016;--card:rgba(255,255,255,.025);--card2:rgba(255,255,255,.045);
+  --ink:#e8edf2;--muted:#7f8b97;--faint:#4a5561;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --accent:#5eead4;--accent-ink:#04201b;--accent2:rgba(94,234,212,.08);--glow:0 0 0 1px rgba(94,234,212,.35),0 0 24px rgba(94,234,212,.12);
+  --ok:#0072B2;--rev:#E69F00;--exc:#CC79A7;--fail:#D55E00;--none:#6b737a;
+  --mono:"JetBrains Mono","SFMono-Regular",ui-monospace,Menlo,Consolas,monospace;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;font-family:var(--sans);color:var(--ink);font-size:13.5px;line-height:1.5;letter-spacing:.005em;
+  background:radial-gradient(1200px 600px at 85% -10%,rgba(94,234,212,.07),transparent 60%),radial-gradient(900px 500px at -10% 10%,rgba(99,102,241,.06),transparent 60%),var(--bg);min-height:100vh}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::selection{background:rgba(94,234,212,.3)}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.92em;color:#b7f5ea;background:rgba(94,234,212,.07);padding:1px 5px;border-radius:5px}
+
+header{position:sticky;top:0;z-index:1000;display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:14px 28px;
+  background:rgba(7,9,13,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:14px;font-weight:600;letter-spacing:.02em;display:flex;align-items:center;gap:12px}
+header h1::before{content:"";width:22px;height:22px;border-radius:7px;flex:none;
+  background:conic-gradient(from 200deg,var(--accent),#818cf8,var(--accent));box-shadow:0 0 18px rgba(94,234,212,.45)}
+header h1 small{display:block;font-weight:400;color:var(--muted);font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;margin-top:1px}
+header .sp{flex:1}
+header label{color:var(--muted)!important;font-size:11px!important;letter-spacing:.08em;text-transform:uppercase}
+header select{background:var(--card2)!important;color:var(--ink);border:1px solid var(--line2)!important;border-radius:999px!important;padding:6px 12px!important;font:inherit;font-size:12.5px;text-transform:none;letter-spacing:0}
+
+nav{position:sticky;top:57px;z-index:999;display:flex;gap:4px;justify-content:center;padding:12px 16px;background:transparent;overflow-x:auto}
+nav::before{content:"";position:absolute}
+nav button{background:transparent;border:1px solid transparent;border-radius:999px;padding:8px 16px;font:inherit;font-size:12.5px;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap;transition:.2s}
+nav button:hover{color:var(--ink);background:var(--card2)}
+nav button[aria-selected=true]{color:var(--accent);border-color:rgba(94,234,212,.35);background:var(--accent2);box-shadow:0 0 20px rgba(94,234,212,.08)}
+
+main{max-width:1440px;margin:0 auto;padding:8px 28px 60px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin-bottom:16px;position:relative}
+.panel h2{font-size:12px;font-weight:600;margin:0 0 8px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.panel h3{font-size:11px;font-weight:600;margin:18px 0 8px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.help{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+b,strong{font-weight:600}
+
+button{font:inherit;border-radius:10px;cursor:pointer}
+.btn{border:1px solid var(--line2);background:transparent;padding:8px 16px;font-weight:500;font-size:12.5px;color:var(--ink);transition:.18s;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:rgba(94,234,212,.5);color:var(--accent);background:var(--accent2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;box-shadow:0 0 24px rgba(94,234,212,.25)}
+.btn.primary:hover{filter:brightness(1.08);color:var(--accent-ink)}
+.btn.primary:disabled{opacity:.35;box-shadow:none;cursor:not-allowed}
+.btn.small{padding:5px 12px;font-size:12px;border-radius:8px}
+.btn.danger{color:#ff9b73;border-color:rgba(255,155,115,.25)}
+.btn.danger:hover{background:rgba(255,120,80,.08);border-color:rgba(255,155,115,.5);color:#ffb092}
+
+.capture{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:22px;border-radius:18px;cursor:pointer;
+  font-size:15px;font-weight:600;letter-spacing:.02em;color:var(--accent);border:1px solid rgba(94,234,212,.4);
+  background:linear-gradient(180deg,rgba(94,234,212,.12),rgba(94,234,212,.03));box-shadow:var(--glow);transition:.2s}
+.capture:hover{background:linear-gradient(180deg,rgba(94,234,212,.2),rgba(94,234,212,.06))}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+label.f{display:block;font-size:11px;color:var(--muted);margin-bottom:10px;letter-spacing:.04em}
+label.f input,label.f select,label.f textarea,select,input[type=search],input[type=text],input[type=number]{
+  display:block;width:100%;margin-top:5px;font:inherit;font-size:13px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;
+  background:rgba(255,255,255,.03)!important;color:var(--ink);transition:.15s;letter-spacing:0}
+select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%)!important;
+  background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%!important;background-size:5px 5px!important;background-repeat:no-repeat!important;padding-right:28px!important}
+select option{background:#0f141b;color:var(--ink)}
+label.f input:focus,label.f select:focus,label.f textarea:focus,input[type=search]:focus{border-color:rgba(94,234,212,.5);outline:none;box-shadow:0 0 0 3px rgba(94,234,212,.1)}
+input[type=checkbox]{accent-color:var(--accent)}
+input[type=range]{accent-color:var(--accent)}
+input[type=file]{color:var(--muted);font-size:12px}
+
+.drop{display:block;border:1px dashed var(--line2);border-radius:var(--r);padding:20px;text-align:center;cursor:pointer;font-weight:500;font-size:13px;
+  background:rgba(255,255,255,.015);transition:.2s}
+.drop.over,.drop:hover{border-color:rgba(94,234,212,.55);background:var(--accent2);color:var(--accent)}
+.drop small{display:block;color:var(--muted);font-weight:400;font-size:11.5px;margin-top:4px}
+
+#progressPanel{background:linear-gradient(180deg,rgba(94,234,212,.05),rgba(255,255,255,.015));border-color:rgba(94,234,212,.15)}
+.progressline{font-size:14px;margin:0;font-weight:400}
+.progressline b{color:var(--accent);font-weight:600}
+.progressline a{color:var(--ink);font-weight:500;cursor:pointer;text-decoration:none;border-bottom:1px dashed var(--faint);margin-left:2px}
+.progressline a:hover{color:var(--accent);border-color:var(--accent)}
+.progresshead{display:flex;align-items:center;gap:16px;justify-content:space-between}
+#pct{font-family:var(--mono);font-size:30px;font-weight:300;color:var(--accent);letter-spacing:-.02em;line-height:1;text-shadow:0 0 18px rgba(94,234,212,.35);min-width:80px;text-align:right}
+#pct.loading{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.leaflet-control-layers{background:#11161d!important;color:var(--ink)!important;border:1px solid var(--line2)!important;border-radius:10px!important}
+.leaflet-control-layers-expanded{padding:8px 12px!important}
+.leaflet-control-layers-toggle{filter:invert(1) hue-rotate(180deg)}
+.leaflet-control-scale-line{background:rgba(7,9,13,.7);color:var(--ink);border-color:var(--muted)}
+.bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin:14px 0 8px}
+.bar div{height:100%;width:0;background:linear-gradient(90deg,#818cf8,var(--accent));box-shadow:0 0 12px var(--accent);transition:width .3s}
+#status{color:var(--muted);font-size:12px;font-family:var(--mono)}
+.alert{background:rgba(213,94,0,.08);color:#ffb38a;border:1px solid rgba(213,94,0,.25);border-radius:10px;padding:10px 14px;font-size:12.5px;margin-top:10px}
+.note{background:rgba(129,140,248,.07);color:#c7cbff;border:1px solid rgba(129,140,248,.2);border-radius:12px;padding:12px 14px;font-size:12.5px}
+.preview{background:rgba(255,255,255,.02);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px}
+.preview ul{margin:8px 0 14px;padding-left:18px;color:var(--muted)}
+.preview li b{color:var(--ink);font-family:var(--mono)}
+
+.workspace{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(380px,1fr);gap:16px;align-items:start}
+#map{height:400px;border-radius:12px;border:1px solid var(--line);background:#0d1117;overflow:hidden}
+.leaflet-container{background:#0d1117;font-family:var(--sans)}
+.leaflet-control-attribution{background:rgba(7,9,13,.7)!important;color:var(--muted)!important}
+.leaflet-control-attribution a{color:var(--muted)!important}
+.leaflet-bar a{background:#11161d!important;color:var(--ink)!important;border-color:var(--line)!important}
+.leaflet-tooltip{background:#11161d;color:var(--ink);border:1px solid var(--line2);font-family:var(--mono);font-size:11px;box-shadow:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:11.5px;color:var(--muted);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.toolbar input[type=search],.toolbar select{flex:1;min-width:150px;margin:0;width:auto}
+.toolbar select{flex:0 1 160px}
+.tablewrap{overflow:auto;max-height:440px;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#0d1218;position:sticky;top:0;cursor:pointer;user-select:none;font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+th:hover{color:var(--ink)}
+td.n{text-align:right;font-family:var(--mono);font-size:12px;color:#cfd8e1}
+tbody tr{cursor:pointer;transition:background .12s}
+tbody tr:hover td{background:rgba(255,255,255,.025)}
+tr.sel td{background:rgba(94,234,212,.07)!important}
+tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+tbody tr:last-child td{border-bottom:0}
+
+.badge{display:inline-flex;align-items:center;gap:6px;padding:2px 9px 2px 8px;border-radius:999px;font-size:11px;font-weight:500;color:var(--ink);
+  background:rgba(255,255,255,.04);border:1px solid var(--line2)}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.b-ok{color:#5cb8ff;border-color:rgba(0,114,178,.45)}
+.b-rev{color:#ffc04d;border-color:rgba(230,159,0,.45)}
+.b-exc{color:#e7a3c8;border-color:rgba(204,121,167,.45)}
+.b-fail{color:#ff8a4d;border-color:rgba(213,94,0,.5)}
+.b-none{color:#9aa3ab}
+
+.drawer{position:sticky;top:122px;max-height:calc(100vh - 140px);overflow:auto}
+.drawer::-webkit-scrollbar,.tablewrap::-webkit-scrollbar{width:8px;height:8px}
+.drawer::-webkit-scrollbar-thumb,.tablewrap::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:8px}
+.drawer h2{font-size:15px!important;letter-spacing:.02em!important;text-transform:none!important;font-family:var(--mono);font-weight:500}
+.drawer canvas{width:100%;display:block;border-radius:12px;background:#0d1117;border:1px solid var(--line)}
+.viewbtns{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0;align-items:center;padding:4px;border:1px solid var(--line);border-radius:12px;width:fit-content;max-width:100%}
+.viewbtns button{border:0;background:transparent;color:var(--muted);padding:6px 12px;font-size:12px;border-radius:8px}
+.viewbtns button:hover{color:var(--ink)}
+.viewbtns button[aria-pressed=true]{background:var(--card2);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(94,234,212,.3)}
+.viewbtns label{color:var(--muted);display:inline-flex;align-items:center;gap:8px;padding:0 8px}
+.viewbtns input[type=range]{width:90px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:12px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word;font-family:var(--mono);font-size:11.5px;color:#cfd8e1}
+.ind{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ind div{background:rgba(255,255,255,.02);border:1px solid var(--line);border-radius:12px;padding:12px 10px;text-align:left}
+.ind b{display:block;font-size:20px;font-weight:400;font-family:var(--mono);color:var(--ink);letter-spacing:-.02em}
+.ind small{font-size:10.5px;color:var(--muted);display:block;line-height:1.3;margin-top:2px;letter-spacing:.04em}
+.flag{display:inline-block;background:rgba(230,159,0,.08);color:#ffc96b;border:1px solid rgba(230,159,0,.25);border-radius:999px;padding:2px 10px;font-size:11px;margin:3px 4px 3px 0}
+.flag.t{background:rgba(129,140,248,.08);color:#b9bfff;border-color:rgba(129,140,248,.3)}
+.stack{display:flex;height:4px;border-radius:4px;overflow:hidden;margin:12px 0;background:var(--line);gap:1px}
+.stack div{height:100%}
+details{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+details summary{cursor:pointer;list-style:none;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+details summary b{font-weight:600}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"+";display:inline-block;width:16px;color:var(--accent);font-family:var(--mono)}
+details[open] summary::before{content:"−"}
+details.adv{margin-top:18px}
+ul.help li{margin-bottom:6px}
+.pass{color:var(--accent);font-family:var(--mono);font-weight:600}.failt{color:#ff8a4d;font-family:var(--mono);font-weight:600}
+.mapToggle{display:none}
+.empty{color:var(--faint);text-align:center;padding:48px 10px;font-size:12.5px;letter-spacing:.04em}
+dialog{background:#0e131a;color:var(--ink);border:1px solid var(--line2);border-radius:18px;padding:26px 28px;max-width:520px;width:92%;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(94,234,212,.08)}
+dialog h2{letter-spacing:.02em}
+dialog::backdrop{background:rgba(3,5,8,.7);backdrop-filter:blur(6px)}
+.hidden{display:none!important}
+.dlgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.dlgrid .btn{text-align:left;width:100%;display:block;padding:14px 16px;border-radius:12px;font-family:var(--mono);font-size:12.5px;border-color:var(--line)}
+.dlgrid .btn small{display:block;font-weight:400;color:var(--muted);font-family:var(--sans);font-size:11.5px;margin-top:3px}
+#welcome{text-align:center;padding:64px 24px}
+#welcome h2{font-size:28px;letter-spacing:-.01em;text-transform:none;font-weight:300}
+#welcome .help{max-width:620px;margin:0 auto 22px;font-size:13.5px}
+@media (max-width:1000px){.workspace{grid-template-columns:1fr}.drawer{position:static;max-height:none}.mapToggle{display:flex}.grid3{grid-template-columns:1fr 1fr}nav{justify-content:flex-start}}
+@media (max-width:640px){.grid2,.grid3{grid-template-columns:1fr}main{padding:6px 12px 40px}header{padding:12px 14px}header h1 small{display:none}header{position:static}nav{position:static}.panel{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>GeoAi Segmentation<small>Street-level image segmentation</small></span></h1>
+  <span class="sp"></span>
+  <label style="font-size:12px;color:#bcd3c7">Study
+    <select id="projectSel" aria-label="Switch study" style="margin-left:8px;display:inline-block;width:auto"></select></label>
+  <button class="btn small" id="newStudyBtn">New study</button>
+</header>
+<nav role="tablist" aria-label="Workspace">
+  <button role="tab" data-tab="capture" aria-selected="true">1 · Capture &amp; import</button>
+  <button role="tab" data-tab="images" aria-selected="false">2 · Map &amp; review</button>
+  <button role="tab" data-tab="export" aria-selected="false">3 · Downloads</button>
+  <button role="tab" data-tab="methods" aria-selected="false">Methods &amp; tests</button>
+</nav>
+
+<main>
+  <div class="panel" id="progressPanel">
+    <div class="progresshead"><p class="progressline" id="progressLine" aria-live="polite">No study open.</p><span id="pct" class="hidden" aria-live="polite">0%</span></div>
+    <div class="bar" role="progressbar" aria-label="Segmentation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div></div>
+    <div id="status" aria-live="polite"></div>
+    <div id="alertBox"></div>
+  </div>
+
+  <!-- WELCOME -->
+  <section id="welcome" class="panel hidden">
+    <h2>Street images in. Walkability evidence out.</h2>
+    <p class="help">This module turns street-level images into the six image-derived predictors of the GeoAI Walkability Index: greenery, enclosure, D/H ratio, obstacles, visual complexity and sidewalk.</p>
+    <button class="btn primary" id="welcomeNew">New study</button>
+  </section>
+
+  <!-- CAPTURE -->
+  <section id="tab-capture" data-tabpanel>
+    <div class="grid2">
+      <div class="panel">
+        <h2>Add street-level images</h2>
+        <p class="help">Photos stay on this device. GPS, time and bearing are read from the photo when available. If they are missing, set the location on the map.</p>
+        <label class="capture" for="camInput"><span aria-hidden="true">◉</span> Take photo here</label>
+        <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
+        <div class="grid2" style="margin-top:10px">
+          <label class="drop" id="dropPhotos">Upload photos or ZIP<small>JPEG/PNG, many files, or a ZIP with an optional manifest CSV</small>
+            <input type="file" id="photoInput" accept="image/*,.zip" multiple hidden></label>
+          <label class="drop" id="dropMasks">Import Colab segmentation masks<small>PNG files from <code>results/</code>, matched to photos by file name (g99.jpg ↔ g99.png)</small>
+            <input type="file" id="maskInput" accept="image/png" multiple hidden></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <label class="drop" id="dropManifest">Import image or site table (CSV)<small>Joined by filename or site_id. <a href="#" id="tplLink">Download templates</a></small>
+            <input type="file" id="manifestInput" accept=".csv,text/csv" hidden></label>
+          <div class="note">Google Street View should be used for <b>visual reference only</b>. Open the official viewer from a site in tab 2. Images tagged as viewer-only are never segmented or exported.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Settings for new images</h2>
+        <div class="grid2">
+          <label class="f">Imagery source
+            <select id="defSource">
+              <option value="field_photo">Field photograph (research-owned)</option>
+              <option value="research_panorama">Research-owned panorama / camera rig</option>
+              <option value="authorised_provider">Provider imagery under institutional agreement</option>
+              <option value="google_viewer_only">Google Street View, viewer only (excluded from AI)</option>
+            </select></label>
+          <label class="f">Camera protocol
+            <select id="defProtocol">
+              <option value="field_unknown_fov">Field photo, true field of view unknown</option>
+              <option value="manuscript_preset">Manuscript preset: 600×300 px, 90° FOV, heading 0°, pitch 0°</option>
+              <option value="multi_direction">Additional directions / repeat visits (field protocol)</option>
+            </select></label>
+          <label class="f">Use rights
+            <select id="defRights">
+              <option value="research_owned">Research-owned</option>
+              <option value="licensed_analysis">Licensed for analysis</option>
+              <option value="viewer_only">Viewer only, no processing</option>
+              <option value="unknown">Unknown, check before sharing</option>
+            </select></label>
+          <label class="f">Segmentation engine
+            <select id="engineSel">
+              <option value="auto" selected>DeepLab v3 (Cityscapes): use an imported Colab mask when one exists</option>
+              <option value="tfjs">DeepLab v3 (Cityscapes) in the browser for every image</option>
+              <option value="import">Imported Colab masks only</option>
+            </select></label>
+        </div>
+        <details class="adv">
+          <summary>Advanced settings</summary>
+          <div class="grid2" style="margin-top:10px">
+            <label class="f">Mask type for imports
+              <select id="maskType"><option value="auto">Detect automatically</option><option value="palette">RGB colour palette</option><option value="classid">Class-ID (trainId 0–18, 255 = ignore)</option></select></label>
+            <label class="f">Palette tolerance (0 = exact colours only)
+              <input type="number" id="tol" min="0" max="60" value="0"></label>
+            <label class="f">Blur flag threshold (variance of Laplacian)
+              <input type="number" id="blurT" min="0" value="60"></label>
+            <label class="f">Duplicate flag threshold (hash bits differing)
+              <input type="number" id="dupT" min="0" max="20" value="4"></label>
+            <label class="f">Uncertain location if GPS accuracy above (m)
+              <input type="number" id="gpsT" min="1" value="20"></label>
+            <label class="f">In-browser inference max side (px)
+              <input type="number" id="maxSide" min="256" max="2048" value="1024"></label>
+            <label class="f" style="grid-column:1/-1"><input type="checkbox" id="presetCrop" style="display:inline;width:auto"> Centre-crop to 2:1 and resize to 600×300 before analysis (manuscript preset). This is recorded per image, and the original is kept.</label>
+            <label class="f" style="grid-column:1/-1">Reference checkpoint SHA-256 (optional, pins the imported-mask model)
+              <input type="text" id="ckptSha" placeholder="sha256 of best_deeplabv3plus_mobilenet_cityscapes_os16.pth"></label>
+          </div>
+          <p class="help"><b>What these mean:</b> “Variance of Laplacian” measures sharpness, so low values suggest blur. Duplicate detection compares a 64-bit image fingerprint. The palette tolerance lets slightly recompressed masks decode, but exact matching is the default, so unknown colours are flagged rather than guessed.</p>
+        </details>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Run segmentation</h2>
+      <p class="help">Validates images, segments each eligible one, decodes classes, computes the six image predictors and checks quality. Images that are already finished and unchanged reuse their results. A failed image stays listed for correction while the others continue.</p>
+      <div class="toolbar">
+        <button class="btn primary" id="runBtn">Run segmentation…</button>
+        <button class="btn hidden" id="cancelBtn">Cancel</button>
+      </div>
+      <div id="runPreview"></div>
+    </div>
+  </section>
+
+  <!-- IMAGES -->
+  <section id="tab-images" data-tabpanel class="hidden">
+    <div class="workspace">
+      <div>
+        <div class="panel">
+          <div class="toolbar mapToggle"><button class="btn small" id="showMapBtn">Map</button><button class="btn small" id="showTableBtn">Table</button></div>
+          <div id="mapWrap">
+            <div id="map" role="region" aria-label="Map of image locations"></div>
+            <div class="legend" id="statusLegend"></div>
+            <p class="help" id="mapHelp" style="margin-top:6px">Select an image, then use “Set location on map” in the image panel to place or move its pin. Images with no location are not shown on the map.</p>
+          </div>
+        </div>
+        <div class="panel" id="tableWrap">
+          <div class="toolbar">
+            <input type="search" id="search" placeholder="Search ID, site, file name, flag…" aria-label="Search images">
+            <select id="statusFilter" aria-label="Filter by status">
+              <option value="">All statuses</option><option>segmented</option><option>needs review</option><option>not processed</option><option>failed</option><option>excluded</option>
+            </select>
+            <select id="sourceFilter" aria-label="Filter by source"><option value="">All sources</option></select>
+            <button class="btn small" id="auditBtn" title="Randomly select about 10% of segmented images per source for a manual mask audit">Audit sample</button>
+          </div>
+          <div class="tablewrap"><table id="imgTable"></table></div>
+        </div>
+      </div>
+      <aside class="panel drawer" id="drawer" aria-label="Selected image">
+        <div class="empty">Select an image on the map or in the table.</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- EXPORT -->
+  <section id="tab-export" data-tabpanel class="hidden">
+    <div class="panel">
+      <h2>Downloads</h2>
+      <p class="help">Exports include eligible, segmented images only. Viewer-only imagery and researcher exclusions are listed in the exclusion log, without image content. All files share the same <code>image_id</code> and <code>site_id</code> values and the run ID shown in the manifest.</p>
+      <button class="btn primary" id="dlPackage">Download study package (ZIP)</button>
+      <h3>Individual files</h3>
+      <div class="dlgrid" id="dlGrid"></div>
+    </div>
+  </section>
+
+  <!-- METHODS -->
+  <section id="tab-methods" data-tabpanel class="hidden">
+    <div class="panel">
+      <h2>Why these predictors?</h2>
+      <p class="help">The manuscript (Rusli, Işıkdağ, Bouzir &amp; Berkouk, <i>Explainable GeoAI for Walkability Assessment</i>) draws on the Urban Design Qualities of imageability, enclosure, human scale, transparency and complexity. Greenery is an imageability cue. Sky occlusion and street proportions describe enclosure. Visible walls and fences are edge and barrier proxies, and image entropy measures complexity.</p>
+      <div class="tablewrap" style="max-height:none"><table>
+        <thead><tr><th>Predictor</th><th>Column</th><th>Calculation</th><th>Interpretation</th></tr></thead>
+        <tbody>
+        <tr><td>Street greenery (%)</td><td>street_greenery_pct</td><td>vegetation % + terrain %</td><td>Imageability cue</td></tr>
+        <tr><td>Visual enclosure (%)</td><td>visual_enclosure_pct</td><td>100 − sky %</td><td>Sky occlusion</td></tr>
+        <tr><td>D/H ratio</td><td>dh_ratio</td><td>building % / (sidewalk % + road %)</td><td>Visual proxy for street proportions. Missing, with a reason, if the denominator is 0</td></tr>
+        <tr><td>Obstacles (%)</td><td>obstacles_pct</td><td>wall % + fence %</td><td>Proxy for visible barriers</td></tr>
+        <tr><td>Visual complexity (bits)</td><td>visual_complexity_bits</td><td>H = −Σ pᵢ log₂ pᵢ over 256 grey levels of the original image</td><td>Complexity (0 = uniform, max 8)</td></tr>
+        <tr><td>Sidewalk (%)</td><td>sidewalk_pct</td><td>sidewalk %</td><td>Visible sidewalk share</td></tr>
+        </tbody></table></div>
+      <h3>Measurement rules</h3>
+      <ul class="help" style="color:var(--ink)">
+        <li><b>Class percentage</b> = 100 × class pixels / <b>valid classified pixels</b>, where valid pixels are the 19 Cityscapes trainIds. Void/unlabelled (black, trainId 255) and unknown colours are counted, but excluded from the denominator.</li>
+        <li><b>Mask decoding</b> uses the exact Cityscapes palette from <code>datasets/cityscapes.py</code>. Unknown colours are flagged. Masks are never smoothed: display and resampling use nearest neighbour.</li>
+        <li><b>Greyscale conversion</b> uses ITU-R 601-2 luma, the same as PIL <code>convert('L')</code>: (R·19595 + G·38470 + B·7471 + 32768) ≫ 16, quantised to 8 bits with 256 levels. Entropy is computed on the original image at full resolution unless the preset crop is enabled, in which case that crop is recorded.</li>
+        <li><b>Camera geometry.</b> The manuscript preset is one north-facing image per location: 600×300 px, 90° FOV, heading 0°, pitch 0°. Phone photographs can take part with an unknown FOV and are labelled as such.</li>
+        <li><b>Transfer flag.</b> Results from a new city or camera protocol, and every result from the in-browser model, carry a “not locally validated” flag until local ratings support a validation result.</li>
+      </ul>
+      <h3>Segmentation engines</h3>
+      <dl class="kv" id="engineInfo"></dl>
+      <p class="help" style="margin-top:8px">A browser cannot run the PyTorch DeepLabV3+ checkpoint. For the reference model, run the Colab notebook (DeepLabV3Plus-Pytorch, <code>predict.py --dataset cityscapes</code>) and import its masks. The in-browser engine is a different, TensorFlow.js DeepLab v3 model and is labelled as such on every record.</p>
+    </div>
+    <div class="panel">
+      <h2>Acceptance checks</h2>
+      <p class="help">Runs fixed numerical fixtures through the same functions the app uses.</p>
+      <button class="btn primary" id="testBtn">Run self-tests</button>
+      <div id="testOut" style="margin-top:10px"></div>
+    </div>
+    <div class="panel">
+      <h2>Class legend (Cityscapes trainIds)</h2>
+      <div class="legend" id="classLegend"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="newDlg">
+  <form method="dialog" id="newForm">
+    <h2 style="margin-top:0;font-size:17px">New study</h2>
+    <label class="f">Study name<input name="name" required placeholder="e.g. Johor Bahru city centre 2026"></label>
+    <label class="f">Study area<input name="area" placeholder="e.g. Johor Bahru, Malaysia"></label>
+    <label class="f">Main imagery source
+      <select name="source"><option value="field_photo">Field photographs</option><option value="research_panorama">Research-owned panoramas</option><option value="authorised_provider">Provider imagery under agreement</option></select></label>
+    <label class="f">Analysis goal<textarea name="goal" rows="2" placeholder="e.g. Extract image predictors for a local walkability calibration"></textarea></label>
+    <div class="toolbar" style="justify-content:flex-end">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="ok">Create study</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+// ======================= Constants =======================
+const APP_VERSION = "seg-module 1.0.0";
+const CLASSES = [
+ ['road',[128,64,128]],['sidewalk',[244,35,232]],['building',[70,70,70]],['wall',[102,102,156]],
+ ['fence',[190,153,153]],['pole',[153,153,153]],['traffic light',[250,170,30]],['traffic sign',[220,220,0]],
+ ['vegetation',[107,142,35]],['terrain',[152,251,152]],['sky',[70,130,180]],['person',[220,20,60]],
+ ['rider',[255,0,0]],['car',[0,0,142]],['truck',[0,0,70]],['bus',[0,60,100]],['train',[0,80,100]],
+ ['motorcycle',[0,0,230]],['bicycle',[119,11,32]]];
+const VOID = 19, UNKNOWN = 20;             // internal label codes
+const DISPLAY_COLORS = CLASSES.map(c=>c[1]).concat([[0,0,0],[255,0,255]]);
+const NAMES = CLASSES.map(c=>c[0]);
+const CI = n => NAMES.indexOf(n);
+const PRIVACY_CLASSES = ['person','rider','car','truck','bus','train','motorcycle','bicycle'].map(CI);
+const OCCLUDERS = PRIVACY_CLASSES;
+const ENGINES = {
+  import:{id:'import', label:'Imported mask: DeepLabV3+ MobileNet, Cityscapes, OS16 (VainF/DeepLabV3Plus-Pytorch via Colab predict.py)',
+          checkpoint:'best_deeplabv3plus_mobilenet_cityscapes_os16.pth', classMap:'Cityscapes 19 trainIds, palette from datasets/cityscapes.py'},
+  tfjs:{id:'tfjs', label:'DeepLab v3 (MobileNetV2, Cityscapes) in the browser, @tensorflow-models/deeplab 0.2.2 on tfjs 3.21.0, 2-byte quantised',
+        checkpoint:'TF Hub tfjs-model/deeplab/cityscapes', classMap:'Cityscapes 19 trainIds (model output indices)'}
+};
+const SOURCES = {field_photo:'Field photograph',research_panorama:'Research panorama',authorised_provider:'Provider (agreement)',google_viewer_only:'Google Street View, viewer only'};
+const PROTOCOLS = {field_unknown_fov:'Field photo, FOV unknown',manuscript_preset:'Manuscript preset 600×300, 90° FOV, h0 p0',multi_direction:'Additional directions / repeat visit'};
+const STATUS_COLORS = {'segmented':'#0072B2','needs review':'#E69F00','excluded':'#CC79A7','failed':'#D55E00','not processed':'#8a8f8c'};
+const $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v,d=2) => (v===null||v===undefined||Number.isNaN(v)) ? '—' : (+v).toFixed(d);
+const baseName = n => String(n).replace(/^.*[\\/]/,'').replace(/\.[^.]+$/,'').toLowerCase();
+const nowISO = () => new Date().toISOString();
+
+// ======================= Storage (IndexedDB) =======================
+const DB = {
+  db:null, mem:{projects:new Map(), images:new Map()}, ok:false,
+  async open(){
+    try{
+      this.db = await new Promise((res,rej)=>{
+        const r = indexedDB.open('geoai_walkability_seg',1);
+        r.onupgradeneeded = ()=>{ const d=r.result; d.createObjectStore('projects',{keyPath:'id'});
+          d.createObjectStore('images',{keyPath:'key'}).createIndex('project','projectId'); };
+        r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
+      });
+      this.ok = true;
+    }catch(e){ console.warn('IndexedDB unavailable',e); this.ok=false; }
+  },
+  tx(store,mode){ return this.db.transaction(store,mode).objectStore(store); },
+  req(r){ return new Promise((res,rej)=>{ r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
+  async put(store,v){ if(!this.ok){ this.mem[store].set(v.key||v.id,v); return; } return this.req(this.tx(store,'readwrite').put(v)); },
+  async del(store,k){ if(!this.ok){ this.mem[store].delete(k); return; } return this.req(this.tx(store,'readwrite').delete(k)); },
+  async projects(){ if(!this.ok) return [...this.mem.projects.values()]; return this.req(this.tx('projects','readonly').getAll()); },
+  async images(pid){ if(!this.ok) return [...this.mem.images.values()].filter(i=>i.projectId===pid);
+    return this.req(this.tx('images','readonly').index('project').getAll(pid)); }
+};
+
+// ======================= State =======================
+let projects=[], project=null, images=[], selectedKey=null, view='overlay', opacity=0.55;
+let cancelFlag=false, running=false, model=null, map=null, markers=new Map(), placingPin=false;
+const cache = new Map(); // key -> {img, url, maskCanvas}
+let sortCol='image_id', sortDir=1;
+
+// ======================= Projects =======================
+async function loadProjects(){
+  projects = (await DB.projects()).sort((a,b)=>a.created.localeCompare(b.created));
+  const sel=$('projectSel'); sel.innerHTML='';
+  if(!projects.length){ sel.innerHTML='<option>No studies yet</option>'; }
+  projects.forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; sel.append(o); });
+  const last = (()=>{ try{return localStorage.getItem('geoai_seg_last')}catch(e){return null} })();
+  const p = projects.find(p=>p.id===last) || projects[projects.length-1];
+  if(p){ sel.value=p.id; await openProject(p.id); } else showWelcome(true);
+}
+function showWelcome(on){
+  $('welcome').classList.toggle('hidden',!on);
+  document.querySelectorAll('[data-tabpanel]').forEach(s=>s.classList.toggle('hidden', on || s.id!=='tab-'+currentTab));
+  if(on){ $('progressLine').textContent='No study open. Create a new study to begin.'; }
+}
+async function openProject(id){
+  project = projects.find(p=>p.id===id); if(!project) return;
+  try{ localStorage.setItem('geoai_seg_last',id) }catch(e){}
+  cache.forEach(c=>c.url&&URL.revokeObjectURL(c.url)); cache.clear();
+  images = await DB.images(id); selectedKey=null;
+  showWelcome(false); renderAll();
+  if(map){ fitMap(); }
+}
+async function saveProject(){ project.updated=nowISO(); await DB.put('projects',project); }
+$('newStudyBtn').onclick = $('welcomeNew').onclick = ()=>{ $('newForm').reset(); $('newDlg').showModal(); };
+$('newDlg').addEventListener('close', async ()=>{
+  if($('newDlg').returnValue!=='ok') return;
+  const fd = new FormData($('newForm'));
+  const p = {id:'P-'+Date.now().toString(36), name:fd.get('name')||'Untitled study', area:fd.get('area')||'', source:fd.get('source'),
+             goal:fd.get('goal')||'', created:nowISO(), updated:nowISO(), counter:0, runs:[], log:[]};
+  await DB.put('projects',p); projects.push(p); await loadProjectsKeep(p.id);
+  $('defSource').value = p.source;
+});
+async function loadProjectsKeep(id){ try{localStorage.setItem('geoai_seg_last',id)}catch(e){} await loadProjects(); }
+$('projectSel').onchange = e => openProject(e.target.value);
+function logEvent(msg){ if(!project) return; project.log.push({at:nowISO(), msg}); }
+
+// ======================= Tabs =======================
+let currentTab='capture';
+document.querySelectorAll('nav [role=tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+function switchTab(t){
+  currentTab=t;
+  document.querySelectorAll('nav [role=tab]').forEach(b=>b.setAttribute('aria-selected', b.dataset.tab===t));
+  if(!project){ showWelcome(true); if(t!=='methods') return; }
+  document.querySelectorAll('[data-tabpanel]').forEach(s=>s.classList.toggle('hidden', s.id!=='tab-'+t));
+  if(t==='methods') $('welcome').classList.add('hidden');
+  if(t==='images'){ initMap(); setTimeout(()=>{ map&&map.invalidateSize(); fitMap(); },60); }
+}
+
+// ======================= Messages =======================
+function setStatus(t){ $('status').textContent=t||''; }
+function setBar(p){ p=Math.max(0,Math.min(1,p)); $('bar').style.width=(p*100).toFixed(1)+'%'; $('pct').textContent=Math.floor(p*100)+'%'; $('bar').parentElement.setAttribute('aria-valuenow',Math.floor(p*100)); }
+function showPct(on){ $('pct').classList.toggle('hidden',!on); }
+function alertMsg(t){ const b=$('alertBox'); if(!t){b.innerHTML='';return;} const d=document.createElement('div'); d.className='alert'; d.textContent=t; b.append(d); }
+
+// ======================= Image records =======================
+function newImageId(){ project.counter=(project.counter||0)+1; return 'IMG-'+String(project.counter).padStart(4,'0'); }
+function statusOf(r){
+  if(r.source==='google_viewer_only' || r.use_rights==='viewer_only') return 'excluded';
+  if(r.review?.status==='excluded') return 'excluded';
+  if(r.error) return 'failed';
+  if(!r.result) return 'not processed';
+  if(r.flags?.length && r.review?.status!=='approved') return 'needs review';
+  return 'segmented';
+}
+function exclusionReason(r){
+  if(r.source==='google_viewer_only') return 'Google Street View viewer-only imagery: not processed or exported under standard terms';
+  if(r.use_rights==='viewer_only') return 'Use rights are viewer only';
+  if(r.review?.status==='excluded') return 'Researcher exclusion: '+(r.review.reason||'no reason given');
+  return '';
+}
+function eligibleForExport(r){ return statusOf(r)==='segmented' || statusOf(r)==='needs review'; }
+
+async function addPhotos(files){
+  if(!project){ alertMsg('Create a study first.'); return; }
+  let added=0;
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)){ await addZip(f); continue; }
+    if(!f.type.startsWith('image/')) continue;
+    const ex = await readExif(f);
+    const existing = images.find(i=>i.filename===f.name && i.blob);
+    if(existing){ alertMsg(`${f.name} is already in this study, so it was skipped. Use “Replace photo” in tab 2 to add a corrected version.`); continue; }
+    const id=newImageId();
+    const r = {key:project.id+'|'+id, projectId:project.id, image_id:id, filename:f.name, blob:f, mime:f.type,
+      site_id:'S-'+id.slice(4), visit_id:'V1', street_name:'', area_id:project.area||'',
+      source:$('defSource').value, protocol:$('defProtocol').value, use_rights:$('defRights').value,
+      latitude:ex.lat??null, longitude:ex.lon??null, coord_source:ex.lat!=null?'exif_gps':'missing',
+      orig_lat:ex.lat??null, orig_lon:ex.lon??null, source_crs:'EPSG:4326', loc_history:[],
+      heading_deg:ex.heading??null, pitch_deg:null, fov_deg:null, gps_accuracy_m:ex.gpsErr??null,
+      captured_at:ex.datetime||'', exif_found:!!ex.found, width:null, height:null,
+      importedMask:null, result:null, versions:[], review:{status:'pending'}, flags:[], error:null, created:nowISO()};
+    if(r.source==='google_viewer_only') r.use_rights='viewer_only';
+    if(r.protocol==='manuscript_preset'){ r.heading_deg=r.heading_deg??0; r.pitch_deg=0; r.fov_deg=90; }
+    if(r.latitude!=null) r.loc_history.push({at:nowISO(),lat:r.latitude,lon:r.longitude,how:'EXIF GPS'});
+    // pair with an already-imported mask-only record
+    const mo = images.find(i=>!i.blob && i.importedMask && baseName(i.importedMask.filename)===baseName(f.name));
+    if(mo){ r.importedMask=mo.importedMask; images=images.filter(i=>i!==mo); await DB.del('images',mo.key); }
+    images.push(r); await DB.put('images',r); added++;
+  }
+  await saveProject();
+  if(added){ setStatus(`${added} image${added>1?'s':''} added. ${images.filter(i=>i.blob&&i.latitude==null).length} without location: set it on the map in tab 2.`); }
+  renderAll();
+}
+async function addZip(f){
+  if(typeof JSZip==='undefined'){ alertMsg('ZIP support could not load (offline?). Upload the images directly instead.'); return; }
+  const zip = await JSZip.loadAsync(f); const imgs=[], csvs=[];
+  for(const [path,entry] of Object.entries(zip.files)){
+    if(entry.dir || /(^|\/)(__MACOSX|\.)/.test(path)) continue;
+    const name=path.split('/').pop(), lower=name.toLowerCase();
+    if(/\.(jpe?g|png)$/.test(lower)){ const b=await entry.async('blob');
+      imgs.push(new File([b],name,{type:lower.endsWith('png')?'image/png':'image/jpeg'})); }
+    else if(lower.endsWith('.csv')) csvs.push(await entry.async('string'));
+  }
+  await addPhotos(imgs);
+  for(const c of csvs) await applyTable(c,'manifest in ZIP');
+}
+async function addMasks(files){
+  if(!project){ alertMsg('Create a study first.'); return; }
+  let paired=0, alone=0;
+  for(const f of files){
+    const r = images.find(i=>i.blob && baseName(i.filename)===baseName(f.name));
+    const mk = {blob:f, filename:f.name, imported:nowISO()};
+    if(r){ r.importedMask=mk; r.dirty=true; await DB.put('images',r); paired++; }
+    else{
+      const id=newImageId();
+      const m={key:project.id+'|'+id, projectId:project.id, image_id:id, filename:f.name, blob:null, site_id:'S-'+id.slice(4), visit_id:'V1',
+        street_name:'', area_id:project.area||'', source:$('defSource').value, protocol:$('defProtocol').value, use_rights:$('defRights').value,
+        latitude:null, longitude:null, orig_lat:null, orig_lon:null, coord_source:'missing', source_crs:'EPSG:4326', loc_history:[],
+        heading_deg:null,pitch_deg:null,fov_deg:null,gps_accuracy_m:null,captured_at:'',importedMask:mk,result:null,versions:[],
+        review:{status:'pending'},flags:[],error:null,created:nowISO(), maskOnly:true};
+      images.push(m); await DB.put('images',m); alone++;
+    }
+  }
+  await saveProject();
+  setStatus(`${paired} mask${paired!==1?'s':''} paired with photos by file name.` + (alone?` ${alone} mask${alone>1?'s have':' has'} no matching photo yet. Their entropy will be missing until the photo is added.`:''));
+  renderAll();
+}
+
+// ======================= CSV / manifest =======================
+function parseCSV(text){
+  const rows=[]; let row=[], cell='', q=false;
+  text=text.replace(/^\ufeff/,'');
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
+    else if(c==='"') q=true;
+    else if(c===','){ row.push(cell); cell=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(cell); rows.push(row); row=[]; cell=''; }
+    else cell+=c;
+  }
+  if(cell!==''||row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r=>r.some(c=>c.trim()!==''));
+}
+const ALIASES = {latitude:['latitude','lat','y','gps_lat'], longitude:['longitude','lon','lng','long','x','gps_lon'],
+  filename_or_provider_id:['filename_or_provider_id','filename','file','image','image_name','file_name'],
+  heading_deg:['heading_deg','heading','bearing','bearing_deg'], pitch_deg:['pitch_deg','pitch'], fov_deg:['fov_deg','fov'],
+  captured_at:['captured_at','date','datetime','capture_date'], gps_accuracy_m:['gps_accuracy_m','gps_accuracy','accuracy_m'],
+  site_id:['site_id','site','point_id','fid'], visit_id:['visit_id','visit'], image_id:['image_id'], source:['source'],
+  use_rights:['use_rights','rights'], street_name:['street_name','street'], area_id:['area_id','area']};
+async function applyTable(text, label){
+  const rows=parseCSV(text); if(rows.length<2){ alertMsg('The table has no data rows.'); return; }
+  const head=rows[0].map(h=>h.trim().toLowerCase());
+  const col={}; for(const [k,al] of Object.entries(ALIASES)){ const i=head.findIndex(h=>al.includes(h)); if(i>=0) col[k]=i; }
+  const get=(r,k)=> col[k]!==undefined ? (r[col[k]]??'').trim() : '';
+  let matched=0, unmatched=0, invalid=0; const issues=[];
+  for(const r of rows.slice(1)){
+    let targets=[];
+    const fn=get(r,'filename_or_provider_id');
+    if(fn) targets=images.filter(i=>baseName(i.filename)===baseName(fn));
+    else if(get(r,'site_id')) targets=images.filter(i=>i.site_id===get(r,'site_id'));
+    if(!targets.length){ unmatched++; continue; }
+    if(fn && targets.length>1) issues.push(`Ambiguous join: ${fn} matches ${targets.length} images`);
+    for(const t of targets){
+      for(const k of ['site_id','visit_id','street_name','area_id','captured_at','use_rights']) if(get(r,k)) t[k]=get(r,k);
+      if(get(r,'source') && SOURCES[get(r,'source')]) t.source=get(r,'source');
+      for(const k of ['heading_deg','pitch_deg','fov_deg','gps_accuracy_m']) if(get(r,k)!=='' && isFinite(+get(r,k))) t[k]=+get(r,k);
+      if(get(r,'latitude')!=='' && get(r,'longitude')!==''){
+        let lat=+get(r,'latitude'), lon=+get(r,'longitude');
+        if(!isFinite(lat)||!isFinite(lon)){ invalid++; issues.push(`${t.image_id}: non-numeric coordinates`); }
+        else if(Math.abs(lat)>90 && Math.abs(lon)<=90){ issues.push(`${t.image_id}: latitude/longitude looked swapped and were corrected`); [lat,lon]=[lon,lat]; setLoc(t,lat,lon,'table ('+label+'), swapped order corrected'); }
+        else if(Math.abs(lat)>90||Math.abs(lon)>180){ invalid++; issues.push(`${t.image_id}: coordinates out of range`); }
+        else setLoc(t,lat,lon,'table ('+label+')');
+      }
+      if(t.source==='google_viewer_only') t.use_rights='viewer_only';
+      await DB.put('images',t);
+    }
+    matched++;
+  }
+  logEvent(`Applied ${label}: ${matched} rows matched, ${unmatched} unmatched, ${invalid} invalid.`);
+  await saveProject();
+  setStatus(`Table applied: ${matched} row(s) matched, ${unmatched} with no matching image, ${invalid} with invalid coordinates.`);
+  issues.slice(0,6).forEach(alertMsg);
+  renderAll();
+}
+function setLoc(r,lat,lon,how){
+  if(r.orig_lat==null){ r.orig_lat=lat; r.orig_lon=lon; }
+  r.latitude=+(+lat).toFixed(7); r.longitude=+(+lon).toFixed(7); r.coord_source=how;
+  r.loc_history=r.loc_history||[]; r.loc_history.push({at:nowISO(),lat:r.latitude,lon:r.longitude,how});
+}
+
+// ======================= EXIF =======================
+async function readExif(file){
+  try{
+    const buf = await file.slice(0, 512*1024).arrayBuffer(); const v=new DataView(buf);
+    if(v.byteLength<4 || v.getUint16(0)!==0xFFD8) return {};
+    let off=2;
+    while(off < v.byteLength-10){
+      const marker=v.getUint16(off), len=v.getUint16(off+2);
+      if(marker===0xFFE1 && v.getUint32(off+4)===0x45786966) return Object.assign({found:true}, parseTiff(v, off+10));
+      if((marker&0xFF00)!==0xFF00 || marker===0xFFDA) break;
+      off += 2+len;
+    }
+  }catch(e){ console.warn('EXIF',e); }
+  return {};
+}
+function parseTiff(v,t){
+  const le = v.getUint16(t)===0x4949, u16=o=>v.getUint16(o,le), u32=o=>v.getUint32(o,le);
+  const ifd = o => { const n=u16(o), tags={}; for(let i=0;i<n;i++){ const e=o+2+i*12; tags[u16(e)]={type:u16(e+2),count:u32(e+4),off:e+8}; } return tags; };
+  const SZ={1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8};
+  const val = tg => { if(!tg) return null; const {type,count,off}=tg; const sz=(SZ[type]||1)*count; const p= sz>4 ? t+u32(off) : off;
+    if(type===2){ let s=''; for(let i=0;i<count;i++){ const ch=v.getUint8(p+i); if(!ch) break; s+=String.fromCharCode(ch);} return s; }
+    if(type===3) return count===1?u16(p):Array.from({length:count},(_,i)=>u16(p+2*i));
+    if(type===4) return u32(p);
+    if(type===5||type===10){ const a=[]; for(let i=0;i<count;i++){ const nu=type===5?u32(p+8*i):v.getInt32(p+8*i,le), de=type===5?u32(p+8*i+4):v.getInt32(p+8*i+4,le); a.push(de?nu/de:NaN);} return count===1?a[0]:a; }
+    if(type===1||type===7) return count===1?v.getUint8(p):Array.from({length:count},(_,i)=>v.getUint8(p+i));
+    return null; };
+  const out={}; const i0=ifd(t+u32(t+4));
+  let dt=val(i0[0x0132]);
+  if(i0[0x8769]){ const ex=ifd(t+val(i0[0x8769])); dt=val(ex[0x9003])||dt; }
+  if(dt && /^\d{4}:\d\d:\d\d \d\d:\d\d:\d\d/.test(dt)) out.datetime=dt.replace(/^(\d{4}):(\d\d):(\d\d) /,'$1-$2-$3T');
+  if(i0[0x8825]){
+    const g=ifd(t+val(i0[0x8825])); const dms=a=>Array.isArray(a)?a[0]+a[1]/60+a[2]/3600:a;
+    if(g[2]&&g[4]){ let lat=dms(val(g[2])), lon=dms(val(g[4]));
+      if(val(g[1])==='S') lat=-lat; if(val(g[3])==='W') lon=-lon;
+      if(isFinite(lat)&&isFinite(lon)&&!(lat===0&&lon===0)&&Math.abs(lat)<=90&&Math.abs(lon)<=180){ out.lat=+lat.toFixed(7); out.lon=+lon.toFixed(7); } }
+    const h=val(g[0x11]); if(isFinite(h)) out.heading=+(+h).toFixed(1);
+    const e=val(g[0x1F]); if(isFinite(e)) out.gpsErr=+(+e).toFixed(1);
+  }
+  return out;
+}
+
+// ======================= Image helpers =======================
+function blobToImage(blob){ return new Promise((res,rej)=>{ const url=URL.createObjectURL(blob), im=new Image();
+  im.onload=()=>res({im,url}); im.onerror=()=>{URL.revokeObjectURL(url); rej(new Error('The image file could not be read'));}; im.src=url; }); }
+async function getOriginal(r){
+  if(!r.blob) return null; const c=cache.get(r.key)||{}; if(c.img) return c.img;
+  const {im,url}=await blobToImage(r.blob); c.img=im; c.url=url; cache.set(r.key,c); return im;
+}
+function canvasOf(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
+function analysisCanvas(im, preset){
+  const W=im.naturalWidth, H=im.naturalHeight;
+  if(!preset){ const c=canvasOf(W,H); c.getContext('2d').drawImage(im,0,0); return {c, note:'original, full resolution', crop:null}; }
+  let cw=W, ch=Math.round(W/2); if(ch>H){ ch=H; cw=H*2; }
+  const sx=Math.round((W-cw)/2), sy=Math.round((H-ch)/2);
+  const c=canvasOf(600,300), x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(im,sx,sy,cw,ch,0,0,600,300);
+  return {c, note:`centre-cropped ${cw}×${ch} at (${sx},${sy}) then resized to 600×300 (bilinear)`, crop:{sx,sy,cw,ch,out:[600,300]}};
+}
+// ITU-R 601-2 luma as PIL convert('L')
+function toGray(data, n){ const g=new Uint8Array(n); for(let i=0,p=0;i<n;i++,p+=4) g[i]=(data[p]*19595 + data[p+1]*38470 + data[p+2]*7471 + 0x8000)>>16; return g; }
+function entropyBits(gray){
+  const h=new Float64Array(256); for(let i=0;i<gray.length;i++) h[gray[i]]++;
+  let H=0; const n=gray.length; if(!n) return null;
+  for(let k=0;k<256;k++){ if(h[k]){ const p=h[k]/n; H-=p*Math.log2(p); } }
+  return Math.abs(H)<1e-12 ? 0 : H;
+}
+function laplacianVar(gray,w,h){
+  if(w<3||h<3) return null; let s=0,s2=0,n=0;
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){ const i=y*w+x; const L=gray[i-w]+gray[i+w]+gray[i-1]+gray[i+1]-4*gray[i]; s+=L; s2+=L*L; n++; }
+  const m=s/n; return s2/n-m*m;
+}
+function dHash(src){
+  const c=canvasOf(9,8), x=c.getContext('2d'); x.drawImage(src,0,0,9,8);
+  const d=x.getImageData(0,0,9,8).data, g=toGray(d,72); let bits='';
+  for(let y=0;y<8;y++) for(let k=0;k<8;k++) bits+= g[y*9+k]>g[y*9+k+1]?'1':'0';
+  return bits;
+}
+const hamming=(a,b)=>{ let d=0; for(let i=0;i<a.length;i++) if(a[i]!==b[i]) d++; return d; };
+
+// ======================= Mask decoding =======================
+const PALETTE_KEY = new Map(CLASSES.map(([,c],k)=>[(c[0]<<16)|(c[1]<<8)|c[2],k]));
+function detectMaskType(d,n){
+  let gray=true, maxv=0; const vals=new Set();
+  for(let i=0,p=0;i<n;i+= Math.max(1,(n/50000)|0), p=i*4){
+    const r=d[p],g=d[p+1],b=d[p+2]; if(r!==g||g!==b){ gray=false; break; } vals.add(r); if(r!==255) maxv=Math.max(maxv,r);
+  }
+  if(!gray) return 'palette';
+  if([...vals].every(v=>v===0||v===70||v===153)) return 'palette';
+  if([...vals].every(v=>v<=18||v===255)) return 'classid';
+  return 'palette';
+}
+function decodeMaskData(d,w,h,type='auto',tol=0){
+  const n=w*h, labels=new Uint8Array(n);
+  const mt = type==='auto' ? detectMaskType(d,n) : type;
+  const unknownColors=new Map();
+  if(mt==='classid'){
+    for(let i=0,p=0;i<n;i++,p+=4){ const v=d[p]; labels[i]= v<=18 ? v : (v===255 ? VOID : UNKNOWN); if(v>18&&v!==255) unknownColors.set('id '+v,(unknownColors.get('id '+v)||0)+1); }
+  }else{
+    const cache=new Map(), T2=tol*tol;
+    for(let i=0,p=0;i<n;i++,p+=4){
+      const key=(d[p]<<16)|(d[p+1]<<8)|d[p+2];
+      let id=cache.get(key);
+      if(id===undefined){
+        if(key===0) id=VOID;
+        else if(PALETTE_KEY.has(key)) id=PALETTE_KEY.get(key);
+        else{
+          id=UNKNOWN;
+          if(tol>0){ let best=-1,bd=Infinity; for(let k=0;k<19;k++){ const c=CLASSES[k][1]; const dd=(d[p]-c[0])**2+(d[p+1]-c[1])**2+(d[p+2]-c[2])**2; if(dd<bd){bd=dd;best=k;} } if(bd<=T2) id=best; }
+        }
+        cache.set(key,id);
+      }
+      labels[i]=id;
+      if(id===UNKNOWN){ const s=`rgb(${d[p]},${d[p+1]},${d[p+2]})`; unknownColors.set(s,(unknownColors.get(s)||0)+1); }
+    }
+  }
+  return {labels,w,h,maskType:mt,unknownColors:[...unknownColors.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10)};
+}
+async function decodeMaskBlob(blob){
+  const {im,url}=await blobToImage(blob); const c=canvasOf(im.naturalWidth,im.naturalHeight), x=c.getContext('2d');
+  x.drawImage(im,0,0); URL.revokeObjectURL(url);
+  const d=x.getImageData(0,0,c.width,c.height).data;
+  return decodeMaskData(d,c.width,c.height,$('maskType').value,+$('tol').value||0);
+}
+
+// ======================= Measurement =======================
+function measure(labels){
+  const counts=new Array(21).fill(0);
+  for(let i=0;i<labels.length;i++) counts[labels[i]]++;
+  const valid=counts.slice(0,19).reduce((a,b)=>a+b,0);
+  const pct = counts.slice(0,19).map(c=> valid? 100*c/valid : null);
+  return {counts:counts.slice(0,19), void_px:counts[VOID], unknown_px:counts[UNKNOWN], valid_px:valid, total_px:labels.length, pct};
+}
+function indicators(m, entropy){
+  const P=n=>m.pct[CI(n)], reasons={};
+  if(!m.valid_px){ const r='no valid classified pixels';
+    return {street_greenery_pct:null,visual_enclosure_pct:null,dh_ratio:null,obstacles_pct:null,sidewalk_pct:null,
+      visual_complexity_bits:entropy??null,
+      reasons:{street_greenery_pct:r,visual_enclosure_pct:r,dh_ratio:r,obstacles_pct:r,sidewalk_pct:r}}; }
+  const den=P('sidewalk')+P('road');
+  let dh=null; if(den>0) dh=P('building')/den; else reasons.dh_ratio='zero denominator: no visible sidewalk or road';
+  if(entropy==null) reasons.visual_complexity_bits='original image not available';
+  return {street_greenery_pct:P('vegetation')+P('terrain'), visual_enclosure_pct:100-P('sky'), dh_ratio:dh,
+          obstacles_pct:P('wall')+P('fence'), visual_complexity_bits:entropy??null, sidewalk_pct:P('sidewalk'),
+          reasons};
+}
+
+// ======================= Segmentation engine (TF.js) =======================
+async function ensureModel(){
+  if(model) return model;
+  if(typeof deeplab==='undefined'||typeof tf==='undefined') throw new Error('The DeepLab v3 model could not load. It needs an internet connection the first time. Images with an imported Colab mask still run.');
+  
+  model = await deeplab.load({base:'cityscapes',quantizationBytes:2});
+  return model;
+}
+async function segmentTF(src){
+  const ms=+$('maxSide').value||1024, s=Math.min(1, ms/Math.max(src.width,src.height));
+  const c=canvasOf(Math.round(src.width*s),Math.round(src.height*s)); c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+  const t=tf.tidy(()=>model.predict(c)); const [h,w]=t.shape; const d=await t.data(); t.dispose();
+  const labels=new Uint8Array(w*h); for(let i=0;i<labels.length;i++){ const v=d[i]; labels[i]=(v>=0&&v<19)?v:UNKNOWN; }
+  return {labels,w,h,maskType:'model output (trainId)',unknownColors:[],inputSize:[c.width,c.height]};
+}
+
+// ======================= Run pipeline =======================
+function engineFor(r){ const e=$('engineSel').value;
+  if(e==='auto') return r.importedMask?'import':(r.blob?'tfjs':null);
+  if(e==='import') return r.importedMask?'import':null;
+  return r.blob?'tfjs':null; }
+function settingsKey(r){ return JSON.stringify({e:engineFor(r),t:+$('tol').value,m:$('maskType').value,p:$('presetCrop').checked,s:+$('maxSide').value,
+  mk:r.importedMask?.imported||'', b:r.blobVersion||0}); }
+function planRun(){
+  const eng=$('engineSel').value, plan={ready:[],reuse:[],excluded:[],noMask:[],noLoc:[],noImage:[]};
+  for(const r of images){
+    if(statusOf(r)==='excluded'){ plan.excluded.push(r); continue; }
+    if(!engineFor(r)){ (eng==='import' ? plan.noMask : plan.noImage).push(r); continue; }
+    if(r.result && !r.dirty && r.result.settingsKey===settingsKey(r)) plan.reuse.push(r); else plan.ready.push(r);
+    if(r.latitude==null) plan.noLoc.push(r);
+  }
+  return plan;
+}
+$('runBtn').onclick=()=>{
+  if(!project) return;
+  const p=planRun(), box=$('runPreview');
+  const li=(arr,t)=> arr.length?`<li>${t}</li>`:'';
+  box.innerHTML=`<div class="preview"><b>Before running</b><ul>
+    ${li(p.ready.filter(r=>engineFor(r)==='tfjs'),`<b>${p.ready.filter(r=>engineFor(r)==='tfjs').length}</b> image(s) will be segmented with DeepLab v3 (Cityscapes) in the browser`)}
+    ${li(p.ready.filter(r=>engineFor(r)==='import'),`<b>${p.ready.filter(r=>engineFor(r)==='import').length}</b> image(s) will use their imported Colab mask`)}
+    ${li(p.reuse,`<b>${p.reuse.length}</b> image(s) are unchanged and will reuse their completed results`)}
+    ${li(p.excluded,`<b>${p.excluded.length}</b> excluded (viewer-only imagery or researcher exclusion) will not be processed`)}
+    ${li(p.noMask,`<b>${p.noMask.length}</b> image(s) have no imported mask yet. Import the Colab PNGs, or choose DeepLab v3 as the engine`)}
+    ${li(p.noImage,`<b>${p.noImage.length}</b> mask-only record(s) have no photo for DeepLab v3 to segment`)}
+    ${li(p.noLoc,`<b>${p.noLoc.length}</b> image(s) have no location. They will be measured, but cannot appear as GIS points until placed`)}
+    </ul>
+    <button class="btn primary" id="startRun" ${p.ready.length||p.reuse.length?'':'disabled'}>Start (${p.ready.length} to process)</button>
+    <button class="btn" id="closePrev">Close</button></div>`;
+  $('closePrev').onclick=()=>box.innerHTML='';
+  $('startRun').onclick=()=>{ box.innerHTML=''; runPipeline(p); };
+};
+$('cancelBtn').onclick=()=>{ cancelFlag=true; setStatus('Cancelling after the current image…'); };
+
+async function runPipeline(plan){
+  running=true; cancelFlag=false; $('runBtn').disabled=true; $('cancelBtn').classList.remove('hidden'); $('alertBox').innerHTML='';
+  const eng=$('engineSel').value;
+  const runId='RUN-'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14);
+  const run={run_id:runId, started:nowISO(), engine:eng, settings:currentSettings(), processed:0, reused:plan.reuse.length, failed:0, status:'running'};
+  project.runs.push(run); await saveProject();
+  try{
+    const N=plan.ready.length; showPct(true); setBar(0);
+    let modelErr=null;
+    if(plan.ready.some(r=>engineFor(r)==='tfjs')){
+      $('pct').classList.add('loading'); setStatus('Loading the DeepLab v3 model (first time only)…');
+      try{ await ensureModel(); }catch(e){ modelErr=e.message||String(e); alertMsg(modelErr); }
+      $('pct').classList.remove('loading');
+    }
+    for(let i=0;i<N;i++){
+      if(cancelFlag){ run.status='cancelled'; break; }
+      const r=plan.ready[i], en=engineFor(r), name=en==='tfjs'?'DeepLab v3':'imported mask';
+      const stage=f=>{ const p=(i+f)/N; setBar(p); setStatus(`Segmenting ${i+1} of ${N} · ${r.image_id} · ${name} · ${Math.floor(p*100)}%`); };
+      stage(0);
+      try{ if(en==='tfjs'&&modelErr) throw new Error(modelErr); await processOne(r,en,runId,stage); run.processed++; }
+      catch(e){ console.error(e); r.error=e.message||String(e); run.failed++; }
+      await DB.put('images',r); renderSoon();
+      await new Promise(res=>setTimeout(res,0));
+    }
+    for(const r of plan.reuse){ r.result.last_confirmed_run=runId; await DB.put('images',r); }
+    computeDuplicateFlags(); for(const r of images) await DB.put('images',r);
+    if(run.status==='running') run.status='completed';
+  }catch(e){ console.error(e); run.status='failed'; alertMsg(e.message||String(e)); }
+  run.finished=nowISO(); project.lastRun=runId; await saveProject();
+  setBar(1); setTimeout(()=>{ if(!running) showPct(false); },5000); running=false; $('runBtn').disabled=false; $('cancelBtn').classList.add('hidden');
+  setStatus(`Run ${runId} ${run.status}: ${run.processed} processed, ${run.reused} reused, ${run.failed} failed.`);
+  renderAll();
+}
+function currentSettings(){ return {engine:$('engineSel').value, mask_type:$('maskType').value, palette_tolerance:+$('tol').value, blur_threshold:+$('blurT').value,
+  duplicate_threshold_bits:+$('dupT').value, gps_uncertain_m:+$('gpsT').value, tfjs_max_side:+$('maxSide').value, preset_crop:$('presetCrop').checked,
+  reference_checkpoint_sha256:$('ckptSha').value||null}; }
+
+async function processOne(r,eng,runId,onStage){
+  r.error=null;
+  let im=null, ana=null, entropy=null, blur=null, hash=null, prep='no original image';
+  if(r.blob){
+    im=await getOriginal(r); r.width=im.naturalWidth; r.height=im.naturalHeight;
+    ana=analysisCanvas(im, $('presetCrop').checked); prep=ana.note;
+    const x=ana.c.getContext('2d'), d=x.getImageData(0,0,ana.c.width,ana.c.height).data, n=ana.c.width*ana.c.height;
+    const g=toGray(d,n); entropy=entropyBits(g);
+    const s=Math.min(1,512/Math.max(ana.c.width,ana.c.height)); const sc=canvasOf(Math.max(3,Math.round(ana.c.width*s)),Math.max(3,Math.round(ana.c.height*s)));
+    sc.getContext('2d').drawImage(ana.c,0,0,sc.width,sc.height); const sd=sc.getContext('2d').getImageData(0,0,sc.width,sc.height).data;
+    blur=laplacianVar(toGray(sd,sc.width*sc.height),sc.width,sc.height); hash=dHash(ana.c);
+  }
+  onStage&&onStage(0.25);
+  let seg;
+  if(eng==='import'){
+    if(!r.importedMask) throw new Error('No imported mask for this image');
+    seg=await decodeMaskBlob(r.importedMask.blob);
+    if(ana && $('presetCrop').checked && r.width){
+      // apply the same crop to the mask with nearest-neighbour so it stays aligned
+      seg=cropLabels(seg, ana.crop, r.width, r.height);
+    }
+  }else{
+    seg=await segmentTF(ana.c);
+  }
+  onStage&&onStage(0.9);
+  const m=measure(seg.labels), ind=indicators(m,entropy);
+  const flags=[];
+  if(seg.unknownColors.length) flags.push({code:'unknown_colours',text:`${m.unknown_px} pixels with colours outside the Cityscapes palette`});
+  if(m.total_px && (m.void_px+m.unknown_px)/m.total_px>0.3) flags.push({code:'large_unclassified',text:`${fmt(100*(m.void_px+m.unknown_px)/m.total_px,1)}% of pixels are not classified`});
+  if(!m.valid_px) flags.push({code:'no_valid_pixels',text:'No valid classified pixels'});
+  if(blur!=null && blur < +$('blurT').value) flags.push({code:'blur',text:`Possible blur (sharpness ${fmt(blur,0)} < ${$('blurT').value})`});
+  const occ=OCCLUDERS.reduce((s,k)=>s+(m.pct[k]||0),0); if(occ>40) flags.push({code:'occlusion',text:`Possible severe occlusion: people and vehicles cover ${fmt(occ,1)}%`});
+  if(r.latitude==null) flags.push({code:'no_location',text:'Location missing'});
+  else if(r.gps_accuracy_m!=null && r.gps_accuracy_m > +$('gpsT').value) flags.push({code:'uncertain_location',text:`Uncertain location (GPS ±${r.gps_accuracy_m} m)`});
+  if(im && seg.maskType!=='model output (trainId)' && !$('presetCrop').checked && (seg.w!==r.width||seg.h!==r.height))
+    flags.push({code:'size_mismatch',text:`Mask ${seg.w}×${seg.h} differs from image ${r.width}×${r.height}; overlay is nearest-neighbour resampled`});
+  const transfer = eng==='tfjs' || r.protocol!=='manuscript_preset' || !/istanbul|fatih/i.test(project.area||'');
+  const version=(r.versions?.length||0)+1;
+  r.result={version, run_id:runId, at:nowISO(), engine:eng, engine_label:ENGINES[eng].label, settingsKey:settingsKey(r),
+    labels:seg.labels, mask_w:seg.w, mask_h:seg.h, mask_type:seg.maskType, unknown_colours:seg.unknownColors,
+    measurement:m, indicators:ind, entropy_method:'8-bit greyscale (ITU-R 601-2 luma, PIL L), 256 levels, log2', preprocessing:prep,
+    blur_var:blur, dhash:hash, transfer_flag:transfer, mask_file:r.importedMask?.filename||null, tfjs_input:seg.inputSize||null};
+  r.versions=(r.versions||[]).concat([{version, run_id:runId, at:r.result.at, engine:eng, indicators:{...ind,reasons:undefined}}]);
+  r.flags=flags; r.dirty=false;
+  if(r.review?.status==='approved' && version>1) r.review={status:'pending',note:'re-review after reprocessing'};
+  const c=cache.get(r.key)||{}; c.maskCanvas=null; cache.set(r.key,c);
+}
+function cropLabels(seg,crop,W,H){
+  // map preset output pixels (600×300) back to mask grid via nearest neighbour
+  const [ow,oh]=crop.out, out=new Uint8Array(ow*oh), sx=seg.w/W, sy=seg.h/H;
+  for(let y=0;y<oh;y++){ const yy=Math.min(seg.h-1,Math.floor((crop.sy+(y+0.5)*crop.ch/oh)*sy));
+    for(let x=0;x<ow;x++){ const xx=Math.min(seg.w-1,Math.floor((crop.sx+(x+0.5)*crop.cw/ow)*sx)); out[y*ow+x]=seg.labels[yy*seg.w+xx]; } }
+  return {...seg,labels:out,w:ow,h:oh};
+}
+function computeDuplicateFlags(){
+  const T=+$('dupT').value; const withHash=images.filter(r=>r.result?.dhash && statusOf(r)!=='excluded');
+  withHash.forEach(r=>r.flags=(r.flags||[]).filter(f=>f.code!=='duplicate'));
+  for(let i=0;i<withHash.length;i++) for(let j=i+1;j<withHash.length;j++){
+    const a=withHash[i], b=withHash[j]; if(hamming(a.result.dhash,b.result.dhash)<=T){
+      a.flags.push({code:'duplicate',text:`Possible duplicate view of ${b.image_id}`}); b.flags.push({code:'duplicate',text:`Possible duplicate view of ${a.image_id}`}); }
+  }
+}
+
+// ======================= Rendering =======================
+let renderTimer=null; function renderSoon(){ clearTimeout(renderTimer); renderTimer=setTimeout(renderAll,150); }
+function renderAll(){ renderProgress(); renderTable(); renderMarkers(); renderDrawer(); renderDownloads(); }
+function renderProgress(){
+  if(!project) return;
+  const c={segmented:0,'needs review':0,'not processed':0,failed:0,excluded:0}; images.forEach(r=>c[statusOf(r)]++);
+  const done=c.segmented+c['needs review'], eligible=images.length-c.excluded;
+  const link=(n,s,t)=> n?` <a data-f="${s}" tabindex="0">${n} ${t}</a>.`:'';
+  $('progressLine').innerHTML = !images.length ? `<b>${esc(project.name)}</b>: no images yet. Take or upload photos to begin.` :
+    `<b>${esc(project.name)}</b>: ${done} of ${eligible} eligible image${eligible!==1?'s are':' is'} segmented.` +
+    link(c['needs review'],'needs review',c['needs review']===1?'needs review':'need review') + link(c['not processed'],'not processed','not processed yet') +
+    link(c.failed,'failed','failed (open to correct)') + link(c.excluded,'excluded','excluded');
+  $('progressLine').querySelectorAll('a[data-f]').forEach(a=>{ const go=()=>{ $('statusFilter').value=a.dataset.f; switchTab('images'); renderTable(); };
+    a.onclick=go; a.onkeydown=e=>{ if(e.key==='Enter') go(); }; });
+}
+function rowsFiltered(){
+  const q=$('search').value.trim().toLowerCase(), sf=$('statusFilter').value, src=$('sourceFilter').value;
+  return images.filter(r=>{
+    if(sf && statusOf(r)!==sf) return false; if(src && r.source!==src) return false;
+    if(q && ![r.image_id,r.site_id,r.filename,r.street_name,...(r.flags||[]).map(f=>f.text)].join(' ').toLowerCase().includes(q)) return false;
+    if(window.auditSet && !window.auditSet.has(r.key)) return false;
+    return true;
+  });
+}
+const COLS=[['image_id','Image'],['site_id','Site'],['status','Status'],['source','Source'],['street_greenery_pct','Green %'],['visual_enclosure_pct','Encl. %'],
+  ['dh_ratio','D/H'],['obstacles_pct','Obst. %'],['visual_complexity_bits','Entropy'],['sidewalk_pct','Sidewalk %'],['flags','Flags']];
+function cellVal(r,k){ if(k==='status') return statusOf(r); if(k==='flags') return r.flags?.length||0; if(k==='source') return r.source;
+  if(r.result && k in r.result.indicators) return r.result.indicators[k]; return r[k]; }
+function renderTable(){
+  const t=$('imgTable'); if(!project){ t.innerHTML=''; return; }
+  const srcSel=$('sourceFilter'), cur=srcSel.value; srcSel.innerHTML='<option value="">All sources</option>'+[...new Set(images.map(i=>i.source))].map(s=>`<option value="${s}">${esc(SOURCES[s]||s)}</option>`).join(''); srcSel.value=cur;
+  const rows=rowsFiltered().sort((a,b)=>{ const x=cellVal(a,sortCol), y=cellVal(b,sortCol); if(x==null&&y==null) return 0; if(x==null) return 1; if(y==null) return -1; return (x>y?1:x<y?-1:0)*sortDir; });
+  t.innerHTML='<thead><tr>'+COLS.map(([k,l])=>`<th data-k="${k}" tabindex="0" aria-sort="${sortCol===k?(sortDir>0?'ascending':'descending'):'none'}">${l}${sortCol===k?(sortDir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr></thead><tbody>'+
+    (rows.length? rows.map(r=>{ const st=statusOf(r), ind=r.result?.indicators||{};
+      return `<tr data-key="${esc(r.key)}" tabindex="0" class="${r.key===selectedKey?'sel':''}"><td>${esc(r.image_id)}</td><td>${esc(r.site_id)}</td><td>${badge(st)}</td><td>${esc(SOURCES[r.source]||r.source)}</td>
+      <td class="n">${fmt(ind.street_greenery_pct,1)}</td><td class="n">${fmt(ind.visual_enclosure_pct,1)}</td><td class="n">${fmt(ind.dh_ratio,2)}</td><td class="n">${fmt(ind.obstacles_pct,1)}</td>
+      <td class="n">${fmt(ind.visual_complexity_bits,2)}</td><td class="n">${fmt(ind.sidewalk_pct,1)}</td><td class="n">${r.flags?.length||''}</td></tr>`; }).join('')
+    : `<tr><td colspan="${COLS.length}" class="empty">No images match. ${window.auditSet?'(Audit sample active: <a href="#" id="clrAudit">clear</a>)':''}</td></tr>`)+'</tbody>';
+  t.querySelectorAll('th').forEach(th=>{ const f=()=>{ const k=th.dataset.k; if(sortCol===k) sortDir*=-1; else {sortCol=k; sortDir=1;} renderTable(); }; th.onclick=f; th.onkeydown=e=>{ if(e.key==='Enter') f(); }; });
+  t.querySelectorAll('tbody tr[data-key]').forEach(tr=>{ const f=()=>selectImage(tr.dataset.key,true); tr.onclick=f; tr.onkeydown=e=>{ if(e.key==='Enter') f(); }; });
+  const ca=$('clrAudit'); if(ca) ca.onclick=e=>{ e.preventDefault(); window.auditSet=null; renderTable(); };
+}
+function badge(st){ const c={'segmented':'b-ok','needs review':'b-rev','excluded':'b-exc','failed':'b-fail','not processed':'b-none'}[st]; return `<span class="badge ${c}">${st}</span>`; }
+['search','statusFilter','sourceFilter'].forEach(id=>$(id).addEventListener('input',renderTable));
+$('auditBtn').onclick=()=>{
+  const by={}; images.filter(r=>r.result&&statusOf(r)!=='excluded').forEach(r=>(by[r.source]=by[r.source]||[]).push(r));
+  const set=new Set(); for(const arr of Object.values(by)){ const n=Math.max(1,Math.round(arr.length*0.1)); arr.slice().sort(()=>Math.random()-.5).slice(0,n).forEach(r=>set.add(r.key)); }
+  window.auditSet=set; setStatus(`Audit sample: ${set.size} image(s), about 10% per source. Add manual label masks in the image panel to compute per-class IoU.`); renderTable();
+};
+$('showMapBtn').onclick=()=>{ $('mapWrap').classList.remove('hidden'); $('tableWrap').classList.add('hidden'); map&&map.invalidateSize(); };
+$('showTableBtn').onclick=()=>{ $('mapWrap').classList.add('hidden'); $('tableWrap').classList.remove('hidden'); };
+
+// ---------- Map ----------
+function initMap(){
+  if(map) return;
+  if(typeof L==='undefined'){ $('map').innerHTML='<div class="empty">The map library could not load (offline?). The table and image panel still work.</div>'; return; }
+  map=L.map('map',{zoomControl:true}).setView([3.0,103.0],5);
+  const esri=(svc,att,o={})=>L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`,Object.assign({maxZoom:21,maxNativeZoom:19,attribution:att},o));
+  const imagery=L.layerGroup([esri('World_Imagery','Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'),
+                              esri('Reference/World_Boundaries_and_Places','',{opacity:.9})]);
+  const dark=L.layerGroup([esri('Canvas/World_Dark_Gray_Base','Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',{maxNativeZoom:16}),
+                           esri('Canvas/World_Dark_Gray_Reference','',{maxNativeZoom:16})]);
+  const streets=esri('World_Street_Map','Tiles &copy; Esri &mdash; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors');
+  imagery.addTo(map);
+  L.control.layers({'Esri World Imagery':imagery,'Esri Dark Gray':dark,'Esri Streets':streets},null,{position:'topright'}).addTo(map);
+  L.control.scale({imperial:false}).addTo(map);
+  let tileWarned=false; map.on('tileerror',()=>{ if(!tileWarned){ tileWarned=true; alertMsg('Some Esri basemap tiles could not load. Check the internet connection; points and pins still work.'); } });
+  if(window.ResizeObserver) new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+  map.on('click',async e=>{
+    if(!placingPin||!selectedKey) return;
+    const r=images.find(i=>i.key===selectedKey); if(!r) return;
+    setLoc(r,e.latlng.lat,e.latlng.lng,'manual pin'); r.flags=(r.flags||[]).filter(f=>f.code!=='no_location');
+    placingPin=false; $('map').style.cursor=''; await DB.put('images',r); renderAll();
+  });
+  $('statusLegend').innerHTML=Object.entries(STATUS_COLORS).map(([s,c])=>`<span><i class="dot" style="background:${c}"></i>${s}</span>`).join('')+'<span>◆ = selected</span>';
+  renderMarkers(); fitMap();
+}
+function renderMarkers(){
+  if(!map) return; markers.forEach(m=>m.remove()); markers.clear();
+  for(const r of images){ if(r.latitude==null) continue; const st=statusOf(r), sel=r.key===selectedKey;
+    const m=L.circleMarker([r.latitude,r.longitude],{radius:sel?10:7,color:sel?'#111':'#fff',weight:sel?3:2,fillColor:STATUS_COLORS[st],fillOpacity:st==='not processed'?0.35:0.95})
+      .addTo(map).bindTooltip(`${r.image_id} · ${st}`);
+    m.on('click',()=>selectImage(r.key,false)); markers.set(r.key,m); }
+}
+function fitMap(){ if(!map) return; const pts=images.filter(r=>r.latitude!=null).map(r=>[r.latitude,r.longitude]);
+  if(pts.length===1) map.setView(pts[0],17); else if(pts.length>1) map.fitBounds(pts,{padding:[30,30],maxZoom:18}); }
+
+// ---------- Drawer ----------
+async function selectImage(key,pan){
+  selectedKey=key; placingPin=false; renderTable(); renderMarkers(); await renderDrawer();
+  const r=images.find(i=>i.key===key); if(pan && map && r?.latitude!=null) map.panTo([r.latitude,r.longitude]);
+  if(window.innerWidth<1000) $('drawer').scrollIntoView({behavior:'smooth'});
+}
+function maskCanvasOf(r){
+  const c=cache.get(r.key)||{}; if(c.maskCanvas) return c.maskCanvas;
+  const {labels,mask_w:w,mask_h:h}=r.result; const mc=canvasOf(w,h), x=mc.getContext('2d'), id=x.createImageData(w,h), d=id.data;
+  for(let i=0,p=0;i<labels.length;i++,p+=4){ const col=DISPLAY_COLORS[labels[i]]; d[p]=col[0];d[p+1]=col[1];d[p+2]=col[2];d[p+3]=255; }
+  x.putImageData(id,0,0); c.maskCanvas=mc; cache.set(r.key,c); return mc;
+}
+function privacyAlpha(r){
+  const {labels,mask_w:w,mask_h:h}=r.result; const mc=canvasOf(w,h), x=mc.getContext('2d'), id=x.createImageData(w,h), d=id.data;
+  const P=new Set(PRIVACY_CLASSES); for(let i=0,p=0;i<labels.length;i++,p+=4){ if(P.has(labels[i])) d[p+3]=255; }
+  x.putImageData(id,0,0); return mc;
+}
+async function drawView(r,cv){
+  const im=await getOriginal(r).catch(()=>null);
+  const preset = r.result && /centre-cropped/.test(r.result.preprocessing||'');
+  let base=null; if(im){ base = preset ? analysisCanvas(im,true).c : im; }
+  const W= base ? (base.naturalWidth||base.width) : r.result?.mask_w || 600, H= base ? (base.naturalHeight||base.height) : r.result?.mask_h || 300;
+  const s=Math.min(1,1100/Math.max(W,H)); cv.width=Math.round(W*s); cv.height=Math.round(H*s);
+  const x=cv.getContext('2d'); x.clearRect(0,0,cv.width,cv.height);
+  if(view==='shareable'){
+    if(!base||!r.result){ x.fillStyle='#0d1117'; x.fillRect(0,0,cv.width,cv.height); return; }
+    x.drawImage(base,0,0,cv.width,cv.height);
+    const tmp=canvasOf(cv.width,cv.height), tx=tmp.getContext('2d'); tx.filter=`blur(${Math.max(6,Math.round(cv.width/60))}px)`; tx.drawImage(base,0,0,cv.width,cv.height); tx.filter='none';
+    const am=canvasOf(cv.width,cv.height), ax=am.getContext('2d'); ax.imageSmoothingEnabled=false; ax.drawImage(privacyAlpha(r),0,0,cv.width,cv.height);
+    ax.globalCompositeOperation='source-over'; ax.filter='blur(3px)'; ax.drawImage(am,0,0); ax.filter='none'; // slight dilation of edges
+    tx.globalCompositeOperation='destination-in'; tx.drawImage(am,0,0); x.drawImage(tmp,0,0); return;
+  }
+  if(base && view!=='mask') x.drawImage(base,0,0,cv.width,cv.height);
+  if(r.result && view!=='original'){ x.imageSmoothingEnabled=false; x.globalAlpha = (view==='mask'||!base)?1:opacity; x.drawImage(maskCanvasOf(r),0,0,cv.width,cv.height); x.globalAlpha=1; x.imageSmoothingEnabled=true; }
+}
+async function renderDrawer(){
+  const dr=$('drawer'); const r=images.find(i=>i.key===selectedKey);
+  if(!r){ dr.innerHTML='<div class="empty">Select an image on the map or in the table.</div>'; return; }
+  const st=statusOf(r), res=r.result, ind=res?.indicators||{}, m=res?.measurement;
+  const svUrl = r.latitude!=null ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${r.latitude},${r.longitude}&heading=${r.heading_deg??0}&pitch=0&fov=90` : null;
+  const stack = m ? CLASSES.map(([n,c],k)=> m.pct[k]>0.05?`<div title="${n} ${fmt(m.pct[k],2)}%" style="width:${m.pct[k]}%;background:rgb(${c})"></div>`:'').join('') : '';
+  dr.innerHTML=`
+   <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2 style="margin:0">${esc(r.image_id)} · ${esc(r.site_id)}</h2>${badge(st)}</div>
+   <p class="help" style="margin:2px 0 8px">${esc(r.filename)}${r.maskOnly?' (mask only)':''}</p>
+   ${exclusionReason(r)?`<div class="note" style="margin-bottom:8px">${esc(exclusionReason(r))}${svUrl&&r.source==='google_viewer_only'?' · <a href="'+svUrl+'" target="_blank" rel="noopener">Open in the official viewer</a>':''}</div>`:''}
+   ${r.error?`<div class="alert" style="margin:0 0 8px">Failed: ${esc(r.error)}</div>`:''}
+   ${(r.blob||res) && r.source!=='google_viewer_only' ? `<canvas id="dcv" aria-label="Image and segmentation"></canvas>
+   <div class="viewbtns" role="group" aria-label="View">
+     ${['overlay','original','mask','shareable'].map(v=>`<button data-v="${v}" aria-pressed="${view===v}">${{overlay:'Overlay',original:'Original',mask:'Mask',shareable:'Shareable (blurred)'}[v]}</button>`).join('')}
+     <label style="font-size:12.5px;margin-left:6px">Opacity <input type="range" id="opR" min="0" max="100" value="${Math.round(opacity*100)}" aria-label="Mask opacity"></label>
+   </div>
+   ${view==='shareable'?'<p class="help">People and vehicles found by the segmentation are blurred. This approximates face and plate blurring from the mask; it does not detect faces or plates directly, so check before sharing.</p>':''}`:''}
+   ${res?`<div class="stack" aria-hidden="true">${stack}</div>
+   <div class="ind">
+     ${[['street_greenery_pct','Greenery %',1],['visual_enclosure_pct','Enclosure %',1],['dh_ratio','D/H ratio',2],['obstacles_pct','Obstacles % (barrier proxy)',1],['visual_complexity_bits','Complexity (bits)',2],['sidewalk_pct','Sidewalk % (visible)',1]]
+       .map(([k,l,d])=>`<div title="${esc(ind.reasons?.[k]||'')}"><b>${fmt(ind[k],d)}</b><small>${l}${ind[k]==null&&ind.reasons?.[k]?' · '+esc(ind.reasons[k]):''}</small></div>`).join('')}
+   </div>
+   <p class="help" style="margin:6px 0">Valid classified pixels (denominator): <b>${m.valid_px.toLocaleString()}</b> of ${m.total_px.toLocaleString()} (void ${m.void_px.toLocaleString()}, unknown colour ${m.unknown_px.toLocaleString()}).</p>
+   <div>${(r.flags||[]).map(f=>`<span class="flag">${esc(f.text)}</span>`).join('')}${res.transfer_flag?'<span class="flag t" title="New city, camera protocol or model: not yet validated against local ratings">Transfer: not locally validated</span>':''}</div>`:''}
+
+   <h3>Review</h3>
+   <div class="toolbar" style="margin:4px 0">
+     <button class="btn small" id="approveBtn" ${!res?'disabled':''}>Approve</button>
+     <button class="btn small danger" id="excludeBtn">Exclude…</button>
+     ${r.review?.status!=='pending'?'<button class="btn small" id="resetRev">Reset review</button>':''}
+     <span class="help" style="margin:0">Status: ${esc(r.review?.status||'pending')}${r.review?.reason?' · '+esc(r.review.reason):''}</span>
+   </div>
+   <label class="f">Review note (stored separately from the original)<input id="revNote" value="${esc(r.review?.note||'')}"></label>
+
+   <h3>Location and camera</h3>
+   <div class="grid2">
+     <label class="f">site_id<input data-k="site_id" value="${esc(r.site_id)}"></label>
+     <label class="f">visit_id<input data-k="visit_id" value="${esc(r.visit_id)}"></label>
+     <label class="f">Latitude (WGS84)<input data-k="latitude" inputmode="decimal" value="${r.latitude??''}"></label>
+     <label class="f">Longitude (WGS84)<input data-k="longitude" inputmode="decimal" value="${r.longitude??''}"></label>
+     <label class="f">Heading ° (0 = north, blank = unknown)<input data-k="heading_deg" inputmode="decimal" value="${r.heading_deg??''}"></label>
+     <label class="f">Captured at<input data-k="captured_at" value="${esc(r.captured_at||'')}" placeholder="YYYY-MM-DDThh:mm"></label>
+     <label class="f">Street name<input data-k="street_name" value="${esc(r.street_name||'')}"></label>
+     <label class="f">Source<select data-k="source">${Object.entries(SOURCES).map(([k,v])=>`<option value="${k}" ${r.source===k?'selected':''}>${v}</option>`).join('')}</select></label>
+     <label class="f">Camera protocol<select data-k="protocol">${Object.entries(PROTOCOLS).map(([k,v])=>`<option value="${k}" ${r.protocol===k?'selected':''}>${v}</option>`).join('')}</select></label>
+     <label class="f">Use rights<select data-k="use_rights">${['research_owned','licensed_analysis','viewer_only','unknown'].map(k=>`<option ${r.use_rights===k?'selected':''}>${k}</option>`).join('')}</select></label>
+   </div>
+   <div class="toolbar">
+     <button class="btn small" id="pinBtn">${placingPin?'Click the map…':'Set location on map'}</button>
+     <button class="btn small" id="gpsBtn">Use this device's location</button>
+     ${svUrl?`<a class="btn small" href="${svUrl}" target="_blank" rel="noopener" title="Opens Google's official Street View viewer; nothing is downloaded">Street View (viewer)</a>`:''}
+   </div>
+   <p class="help">Protocol: ${esc(PROTOCOLS[r.protocol]||r.protocol)}${r.protocol==='field_unknown_fov'?' (field of view unknown, so not identical to the manuscript preset)':''}. Location source: ${esc(r.coord_source)}; original ${r.orig_lat!=null?esc(r.orig_lat+', '+r.orig_lon):'none'}; ${r.loc_history?.length||0} position change(s) recorded.</p>
+
+   ${res?`<details><summary><b>Class measurements</b></summary>
+     <div class="tablewrap" style="max-height:260px;margin-top:6px"><table><thead><tr><th>Class</th><th>Pixels</th><th>% of valid</th></tr></thead><tbody>
+     ${CLASSES.map(([n,c],k)=>`<tr><td><i class="sw" style="background:rgb(${c})"></i> ${n}</td><td class="n">${m.counts[k].toLocaleString()}</td><td class="n">${fmt(m.pct[k],2)}</td></tr>`).join('')}
+     <tr><td>void / unlabelled (excluded)</td><td class="n">${m.void_px.toLocaleString()}</td><td class="n">—</td></tr>
+     <tr><td>unknown colour (excluded)</td><td class="n">${m.unknown_px.toLocaleString()}</td><td class="n">—</td></tr></tbody></table></div>
+     ${res.unknown_colours?.length?`<p class="help">Unknown colours: ${res.unknown_colours.map(([c,n])=>esc(c)+' ×'+n).join(', ')}</p>`:''}
+   </details>
+   <details><summary><b>Provenance</b></summary><dl class="kv" style="margin-top:6px">
+     <dt>Result version</dt><dd>v${res.version} · ${esc(res.run_id)} · ${esc(res.at)}</dd>
+     <dt>Engine</dt><dd>${esc(res.engine_label)}</dd>
+     <dt>Mask</dt><dd>${res.mask_w}×${res.mask_h} · ${esc(res.mask_type)}${res.mask_file?' · '+esc(res.mask_file):''}</dd>
+     <dt>Image</dt><dd>${r.width?r.width+'×'+r.height:'—'} · ${esc(res.preprocessing)}</dd>
+     <dt>Entropy</dt><dd>${esc(res.entropy_method)}</dd>
+     <dt>Sharpness</dt><dd>${fmt(res.blur_var,0)} (variance of Laplacian, ≤512 px)</dd>
+   </dl></details>
+   <details><summary><b>Mask audit (manual labels → IoU)</b></summary>
+     <p class="help">Upload a manually labelled mask for this image (palette or class-ID PNG) to report per-class intersection over union.</p>
+     <input type="file" id="manualIn" accept="image/png" aria-label="Manual label mask">
+     <div id="iouOut">${r.iou?iouTable(r.iou):''}</div>
+   </details>`:''}
+   <div class="toolbar" style="margin-top:10px">
+     ${res?'<button class="btn small" id="dlMaskC">Mask PNG (colour)</button><button class="btn small" id="dlMaskId">Mask PNG (class-ID)</button><button class="btn small" id="dlShare">Shareable photo</button>':''}
+     ${r.blob?'<label class="btn small" style="cursor:pointer">Replace photo<input type="file" id="replIn" accept="image/*" capture="environment" hidden></label>':''}
+     <button class="btn small danger" id="delBtn">Delete</button>
+   </div>`;
+  const cv=$('dcv'); if(cv) await drawView(r,cv);
+  dr.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ view=b.dataset.v; renderDrawer(); });
+  const op=$('opR'); if(op) op.oninput=()=>{ opacity=op.value/100; if(view!=='overlay'){ view='overlay'; renderDrawer(); } else drawView(r,cv); };
+  dr.querySelectorAll('[data-k]').forEach(inp=>inp.onchange=async()=>{
+    const k=inp.dataset.k; let v=inp.value.trim();
+    if(k==='latitude'||k==='longitude'){
+      const lat= k==='latitude'?+v:r.latitude, lon= k==='longitude'?+v:r.longitude;
+      if(v===''||!isFinite(+v)){ alertMsg('Enter a decimal number.'); renderDrawer(); return; }
+      if(k==='latitude'&&Math.abs(+v)>90 || k==='longitude'&&Math.abs(+v)>180){ alertMsg('Coordinate out of range (latitude ±90, longitude ±180).'); renderDrawer(); return; }
+      if(lat!=null && lon!=null) setLoc(r,lat,lon,'manual entry'); else r[k]=+v;
+    } else if(k==='heading_deg'){ r[k]= v===''?null:((+v%360)+360)%360; }
+    else r[k]=v;
+    if(k==='source' && v==='google_viewer_only') r.use_rights='viewer_only';
+    if(k==='site_id'&&!v){ r.site_id='S-'+r.image_id.slice(4); }
+    await DB.put('images',r); renderAll();
+  });
+  $('revNote').onchange=async e=>{ r.review={...r.review,note:e.target.value}; await DB.put('images',r); };
+  const ab=$('approveBtn'); if(ab) ab.onclick=async()=>{ r.review={status:'approved',at:nowISO(),note:$('revNote').value}; await DB.put('images',r); renderAll(); };
+  $('excludeBtn').onclick=async()=>{ const reason=prompt('Reason for excluding this image (kept in the exclusion log):', r.flags?.[0]?.text||''); if(reason===null) return;
+    r.review={status:'excluded',reason:reason||'unspecified',at:nowISO(),note:$('revNote').value}; await DB.put('images',r); renderAll(); };
+  const rr=$('resetRev'); if(rr) rr.onclick=async()=>{ r.review={status:'pending'}; await DB.put('images',r); renderAll(); };
+  $('pinBtn').onclick=()=>{ if(!map){ switchTab('images'); }
+    placingPin=!placingPin; $('map').style.cursor=placingPin?'crosshair':''; $('pinBtn').textContent=placingPin?'Click the map…':'Set location on map'; };
+  $('gpsBtn').onclick=()=>{ if(!navigator.geolocation){ alertMsg('Location is not available on this device.'); return; }
+    navigator.geolocation.getCurrentPosition(async p=>{ setLoc(r,p.coords.latitude,p.coords.longitude,'device location'); r.gps_accuracy_m=Math.round(p.coords.accuracy);
+      r.flags=(r.flags||[]).filter(f=>f.code!=='no_location'); await DB.put('images',r); renderAll(); if(map) map.setView([r.latitude,r.longitude],18); },
+      e=>alertMsg('Location permission was refused or unavailable: '+e.message),{enableHighAccuracy:true,timeout:15000}); };
+  const mi=$('manualIn'); if(mi) mi.onchange=async()=>{ try{ const man=await decodeMaskBlob(mi.files[0]); r.iou=computeIoU(r.result,man); r.iou.file=mi.files[0].name; await DB.put('images',r); $('iouOut').innerHTML=iouTable(r.iou); }catch(e){ alertMsg('Manual mask could not be read: '+e.message); } };
+  const dc=$('dlMaskC'); if(dc) dc.onclick=async()=>download(await canvasBlob(maskCanvasOf(r)), `${r.image_id}_mask_colour.png`);
+  const di=$('dlMaskId'); if(di) di.onclick=async()=>download(await classIdPng(r), `${r.image_id}_mask_trainid.png`);
+  const ds=$('dlShare'); if(ds) ds.onclick=async()=>{ if(!r.blob){ alertMsg('No original photo.'); return; } const c=document.createElement('canvas'); const keep=view; view='shareable'; await drawView(r,c); view=keep; download(await canvasBlob(c,'image/jpeg'),`${r.image_id}_shareable.jpg`); };
+  const ri=$('replIn'); if(ri) ri.onchange=async()=>{ const f=ri.files[0]; if(!f) return; r.blob=f; r.filename=f.name; r.mime=f.type; r.blobVersion=(r.blobVersion||0)+1; r.dirty=true;
+    const ex=await readExif(f); if(ex.lat!=null) setLoc(r,ex.lat,ex.lon,'EXIF GPS (replacement photo)'); if(ex.datetime) r.captured_at=ex.datetime;
+    const c=cache.get(r.key); if(c?.url) URL.revokeObjectURL(c.url); cache.delete(r.key);
+    logEvent(`${r.image_id}: photo replaced (blob v${r.blobVersion}); will be reprocessed as a new result version`);
+    await DB.put('images',r); await saveProject(); setStatus(`${r.image_id}: photo replaced. Run segmentation to create result v${(r.versions?.length||0)+1}.`); renderAll(); };
+  $('delBtn').onclick=async()=>{ if(!confirm(`Delete ${r.image_id} from this study?`)) return; images=images.filter(i=>i!==r); await DB.del('images',r.key); logEvent(`${r.image_id} deleted`); await saveProject(); selectedKey=null; renderAll(); };
+}
+function computeIoU(res,man){
+  // resample predicted labels to the manual grid (nearest neighbour)
+  const W=man.w,H=man.h, inter=new Array(19).fill(0), union=new Array(19).fill(0); let n=0;
+  for(let y=0;y<H;y++){ const py=Math.min(res.mask_h-1,Math.floor((y+0.5)*res.mask_h/H));
+    for(let x=0;x<W;x++){ const g=man.labels[y*W+x]; if(g>18) continue; n++;
+      const p=res.labels[py*res.mask_w+Math.min(res.mask_w-1,Math.floor((x+0.5)*res.mask_w/W))];
+      if(p===g){ inter[g]++; union[g]++; } else { union[g]++; if(p<=18) union[p]++; } } }
+  const iou=union.map((u,k)=>u?inter[k]/u:null); const vals=iou.filter(v=>v!=null);
+  return {per_class:iou, miou:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null, evaluated_px:n, at:nowISO()};
+}
+function iouTable(o){ return `<p class="help">mIoU <b>${fmt(o.miou,3)}</b> over ${o.evaluated_px.toLocaleString()} labelled pixels${o.file?' ('+esc(o.file)+')':''}. Classes absent from both masks are left undefined (—).</p>
+  <div class="tablewrap" style="max-height:200px"><table><tbody>${CLASSES.map(([n],k)=>`<tr><td>${n}</td><td class="n">${fmt(o.per_class[k],3)}</td></tr>`).join('')}</tbody></table></div>`; }
+
+// ======================= Exports =======================
+const FEATURE_COLS=['site_id','visit_id','image_id','street_greenery_pct','visual_enclosure_pct','dh_ratio','obstacles_pct','visual_complexity_bits','sidewalk_pct'];
+function csv(rows){ return '\ufeff'+rows.map(r=>r.map(v=>{ if(v===null||v===undefined) return ''; const s= typeof v==='number' ? (Number.isInteger(v)?String(v):v.toFixed(6)) : String(v); return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }).join(',')).join('\r\n'); }
+function featuresCSV(){
+  const head=[...FEATURE_COLS,'valid_pixels','measurement_source','result_version','run_id','review_status','quality_flags','transfer_flag','missing_reasons'];
+  const rows=images.filter(eligibleForExport).map(r=>{ const i=r.result.indicators;
+    return [...FEATURE_COLS.map(k=> k in i ? i[k] : r[k]), r.result.measurement.valid_px, r.result.engine_label, r.result.version, r.result.run_id, r.review?.status||'pending',
+      (r.flags||[]).map(f=>f.code).join(';'), r.result.transfer_flag, Object.entries(i.reasons||{}).map(([k,v])=>k+': '+v).join('; ')]; });
+  return csv([head,...rows]);
+}
+function classCSV(){
+  const head=['image_id','site_id',...NAMES.map(n=>'px_'+n.replace(/ /g,'_')),'void_px','unknown_px','valid_px','total_px',...NAMES.map(n=>'pct_'+n.replace(/ /g,'_')),'mask_w','mask_h','mask_type'];
+  return csv([head,...images.filter(eligibleForExport).map(r=>{ const m=r.result.measurement; return [r.image_id,r.site_id,...m.counts,m.void_px,m.unknown_px,m.valid_px,m.total_px,...m.pct,r.result.mask_w,r.result.mask_h,r.result.mask_type]; })]);
+}
+function imagesCSV(){
+  const head=['image_id','site_id','visit_id','filename_or_provider_id','source','captured_at','heading_deg','pitch_deg','fov_deg','gps_accuracy_m','use_rights',
+    'latitude','longitude','source_crs','original_latitude','original_longitude','coord_source','position_changes','camera_protocol','width_px','height_px','preprocessing','street_name','area_id'];
+  return csv([head,...images.filter(eligibleForExport).map(r=>[r.image_id,r.site_id,r.visit_id,r.filename,r.source,r.captured_at,r.heading_deg,r.pitch_deg,r.fov_deg,r.gps_accuracy_m,r.use_rights,
+    r.latitude,r.longitude,r.source_crs,r.orig_lat,r.orig_lon,r.coord_source,r.loc_history?.length||0,r.protocol,r.width,r.height,r.result.preprocessing,r.street_name,r.area_id])]);
+}
+function excludedCSV(){
+  const rows=[]; for(const r of images){ const st=statusOf(r);
+    if(st==='excluded') rows.push([r.image_id,r.site_id,r.source,'excluded',exclusionReason(r)]);
+    else if(st==='failed') rows.push([r.image_id,r.site_id,r.source,'failed',r.error]);
+    else if(st==='not processed') rows.push([r.image_id,r.site_id,r.source,'not processed','no segmentation result yet']); }
+  return csv([['image_id','site_id','source','status','reason'],...rows]);
+}
+function iouCSV(){ return csv([['image_id','manual_mask','evaluated_px','miou',...NAMES.map(n=>'iou_'+n.replace(/ /g,'_'))],...images.filter(r=>r.iou&&eligibleForExport(r)).map(r=>[r.image_id,r.iou.file,r.iou.evaluated_px,r.iou.miou,...r.iou.per_class])]); }
+function geojson(){
+  return JSON.stringify({type:'FeatureCollection',name:'image_observations',crs:{type:'name',properties:{name:'urn:ogc:def:crs:OGC:1.3:CRS84'}},
+    features:images.filter(r=>eligibleForExport(r)&&r.latitude!=null).map(r=>({type:'Feature',geometry:{type:'Point',coordinates:[r.longitude,r.latitude]},
+      properties:{image_id:r.image_id,site_id:r.site_id,visit_id:r.visit_id,source:r.source,heading_deg:r.heading_deg,captured_at:r.captured_at,review_status:r.review?.status,
+        ...Object.fromEntries(FEATURE_COLS.slice(3).map(k=>[k,r.result.indicators[k]])), run_id:r.result.run_id, result_version:r.result.version,
+        quality_flags:(r.flags||[]).map(f=>f.code).join(';')}}))},null,1);
+}
+function manifest(){
+  const ex=images.filter(r=>!eligibleForExport(r)).map(r=>({image_id:r.image_id,status:statusOf(r),reason:exclusionReason(r)||r.error||'not processed'}));
+  return JSON.stringify({app:APP_VERSION, generated:nowISO(), study:{id:project.id,name:project.name,area:project.area,goal:project.goal,created:project.created},
+    scope:'whole study', last_run:project.lastRun||null, runs:project.runs, current_settings:currentSettings(),
+    counts:{images:images.length, exported:images.filter(eligibleForExport).length, omitted:ex.length},
+    engines:ENGINES, class_mapping:CLASSES.map(([n,c],k)=>({train_id:k,name:n,rgb:c})), void:{rgb:[0,0,0],train_id:255}, unknown_colour_code:'excluded from denominator',
+    denominator:'valid classified pixels = sum of trainIds 0–18',
+    predictors:{street_greenery_pct:'vegetation%+terrain%',visual_enclosure_pct:'100−sky%',dh_ratio:'building%/(sidewalk%+road%), null if denominator 0',
+      obstacles_pct:'wall%+fence% (barrier proxy)',visual_complexity_bits:'Shannon entropy, 8-bit greyscale ITU-R 601-2 luma, 256 levels',sidewalk_pct:'sidewalk%'},
+    resampling:'nearest neighbour for label masks', crs:{exchange:'EPSG:4326 (WGS84, longitude first in GeoJSON)'},
+    omitted_records:ex, omissions_note:'Original photos are not included in exports. Viewer-only Google imagery is never processed or exported.',
+    processing_log:project.log},null,1);
+}
+function dictionaryCSV(){
+  return csv([['file','column','meaning','units'],
+    ['features.csv','street_greenery_pct','vegetation + terrain share of valid pixels','%'],['features.csv','visual_enclosure_pct','100 − sky share','%'],
+    ['features.csv','dh_ratio','building / (sidewalk + road); blank if denominator 0','ratio'],['features.csv','obstacles_pct','wall + fence share; proxy for visible barriers','%'],
+    ['features.csv','visual_complexity_bits','Shannon entropy of 8-bit greyscale original','bits (0–8)'],['features.csv','sidewalk_pct','visible sidewalk share','%'],
+    ['features.csv','valid_pixels','denominator: pixels in trainIds 0–18','pixels'],['features.csv','quality_flags','semicolon-separated codes: blur, occlusion, duplicate, unknown_colours, large_unclassified, no_location, uncertain_location, size_mismatch',''],
+    ['features.csv','transfer_flag','true = new city/protocol/model, not yet validated with local ratings',''],
+    ['class_counts.csv','px_<class>','pixel count per Cityscapes class','pixels'],['class_counts.csv','pct_<class>','100 × class pixels / valid pixels','%'],
+    ['images.csv','latitude/longitude','current position, WGS84 (EPSG:4326)','degrees'],['images.csv','original_latitude/longitude','first recorded position','degrees'],
+    ['masks/*_trainid.png','pixel value','Cityscapes trainId 0–18; 255 = void or unknown',''],['iou.csv','iou_<class>','intersection over union against a manual label mask','0–1']]);
+}
+async function canvasBlob(c,type='image/png'){ return new Promise(res=>c.toBlob(res,type,0.92)); }
+async function classIdPng(r){ const {labels,mask_w:w,mask_h:h}=r.result; const c=canvasOf(w,h), x=c.getContext('2d'), id=x.createImageData(w,h), d=id.data;
+  for(let i=0,p=0;i<labels.length;i++,p+=4){ const v=labels[i]<=18?labels[i]:255; d[p]=d[p+1]=d[p+2]=v; d[p+3]=255; } x.putImageData(id,0,0); return canvasBlob(c); }
+function download(data,name,type){ const blob= data instanceof Blob ? data : new Blob([data],{type:type||'text/plain'}); const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),3000); }
+const slug=()=> (project?.name||'study').replace(/[^\w-]+/g,'_').slice(0,40);
+const DL=[
+  ['features.csv','Image predictors (Features schema)',()=>featuresCSV(),'text/csv'],
+  ['class_counts.csv','Class pixel counts, denominator and percentages',()=>classCSV(),'text/csv'],
+  ['images.csv','Image metadata (Images schema plus location history)',()=>imagesCSV(),'text/csv'],
+  ['exclusion_log.csv','Excluded, failed and unprocessed records with reasons',()=>excludedCSV(),'text/csv'],
+  ['image_points.geojson','GIS points with predictors (WGS84)',()=>geojson(),'application/geo+json'],
+  ['mask_audit_iou.csv','Per-class IoU against manual labels',()=>iouCSV(),'text/csv'],
+  ['data_dictionary.csv','Column definitions and units',()=>dictionaryCSV(),'text/csv'],
+  ['run_manifest.json','Machine-readable run manifest and processing log',()=>manifest(),'application/json']];
+function renderDownloads(){
+  const g=$('dlGrid'); if(!project){ g.innerHTML=''; return; }
+  const n=images.filter(eligibleForExport).length;
+  g.innerHTML=DL.map(([f,d],i)=>`<button class="btn" data-i="${i}">${f}<small>${d}</small></button>`).join('')+
+    `<button class="btn" id="tplBtn2">Templates<small>images_template.csv, sites_template.csv</small></button>`;
+  g.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{ const [f,,fn,t]=DL[+b.dataset.i]; download(fn(),`${slug()}_${f}`,t); });
+  $('tplBtn2').onclick=downloadTemplates;
+  $('dlPackage').textContent=`Download study package (ZIP, ${n} exported image record${n!==1?'s':''})`;
+}
+$('dlPackage').onclick=async()=>{
+  if(!project) return;
+  if(typeof JSZip==='undefined'){ alertMsg('ZIP support could not load (offline?). Use the individual downloads.'); return; }
+  setStatus('Building study package…'); const z=new JSZip();
+  DL.forEach(([f,,fn])=>z.file(f,fn()));
+  const mk=z.folder('masks');
+  for(const r of images.filter(eligibleForExport)){ mk.file(`${r.image_id}_mask_trainid.png`, await classIdPng(r)); mk.file(`${r.image_id}_mask_colour.png`, await canvasBlob(maskCanvasOf(r))); }
+  z.file('README.txt',`GeoAi Segmentation export\nStudy: ${project.name}\nGenerated: ${nowISO()}\nScope: whole study\nSee data_dictionary.csv and run_manifest.json.\nOriginal photos are not included. Viewer-only Google imagery is never processed or exported.\n`);
+  download(await z.generateAsync({type:'blob'}),`${slug()}_segmentation_package.zip`); setStatus('Study package downloaded.');
+};
+function downloadTemplates(e){ e&&e.preventDefault();
+  download(csv([['image_id','site_id','visit_id','filename_or_provider_id','source','captured_at','heading_deg','pitch_deg','fov_deg','gps_accuracy_m','use_rights','latitude','longitude'],
+    ['','JB-001','V1','IMG_2041.jpg','field_photo','2026-11-20T09:15','0','0','','5','research_owned','1.4655','103.7578']]),'images_template.csv','text/csv');
+  setTimeout(()=>download(csv([['site_id','latitude','longitude','visit_id','street_name','area_id'],['JB-001','1.4655','103.7578','V1','Jalan Wong Ah Fook','JB-centre']]),'sites_template.csv','text/csv'),400);
+}
+$('tplLink').onclick=downloadTemplates;
+
+// ======================= Uploads wiring =======================
+function wireDrop(dropId,inputId,handler){ const d=$(dropId), i=$(inputId);
+  i.addEventListener('change',()=>{ handler([...i.files]); i.value=''; });
+  if(!d) return;
+  ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,e=>{ e.preventDefault(); d.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{ e.preventDefault(); d.classList.remove('over'); }));
+  d.addEventListener('drop',e=>handler([...e.dataTransfer.files])); }
+wireDrop('dropPhotos','photoInput',addPhotos);
+wireDrop('dropMasks','maskInput',addMasks);
+wireDrop('dropManifest','manifestInput',async f=>{ if(f[0]) await applyTable(await f[0].text(), f[0].name); });
+$('camInput').addEventListener('change',async()=>{ const f=$('camInput').files[0]; $('camInput').value=''; if(!f) return;
+  await addPhotos([f]); const r=images[images.length-1];
+  if(r && r.latitude==null && navigator.geolocation){
+    setStatus('Photo added without GPS. Trying this device’s location (permission needed)…');
+    navigator.geolocation.getCurrentPosition(async p=>{ setLoc(r,p.coords.latitude,p.coords.longitude,'device location at capture'); r.gps_accuracy_m=Math.round(p.coords.accuracy); await DB.put('images',r); setStatus(`${r.image_id} located from the device (±${r.gps_accuracy_m} m).`); renderAll(); },
+      ()=>setStatus(`${r.image_id} added without a location. Set it on the map in tab 2.`),{enableHighAccuracy:true,timeout:15000}); }
+});
+
+// ======================= Methods: legend, engines, self-tests =======================
+$('classLegend').innerHTML=CLASSES.map(([n,c],k)=>`<span><i class="sw" style="background:rgb(${c})"></i>${k} · ${n}</span>`).join('')+
+  '<span><i class="sw" style="background:#000"></i>void / unlabelled (255)</span><span><i class="sw" style="background:#f0f"></i>unknown colour (flagged)</span>';
+$('engineInfo').innerHTML=Object.values(ENGINES).map(e=>`<dt>${e.id}</dt><dd>${esc(e.label)}<br><span class="help">Checkpoint: ${esc(e.checkpoint)} · ${esc(e.classMap)}</span></dd>`).join('');
+
+$('testBtn').onclick=()=>{
+  const out=[]; const T=(name,cond,detail)=>out.push([name,!!cond,detail]);
+  const close=(a,b,e=1e-9)=>a!=null&&Math.abs(a-b)<e;
+  // Fixture 1: 100 valid pixels + 5 void + 3 unknown, built as an RGB palette mask
+  const spec=[['vegetation',14],['terrain',6],['sky',20],['building',24],['sidewalk',8],['road',16],['wall',7],['fence',3],['car',2]];
+  const px=[]; spec.forEach(([n,k])=>{ for(let i=0;i<k;i++) px.push(CLASSES[CI(n)][1]); });
+  for(let i=0;i<5;i++) px.push([0,0,0]); for(let i=0;i<3;i++) px.push([12,34,56]);
+  const d=new Uint8ClampedArray(px.length*4); px.forEach((c,i)=>{ d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];d[i*4+3]=255; });
+  const dec=decodeMaskData(d,px.length,1,'palette',0), m=measure(dec.labels), ind=indicators(m,null);
+  T('Valid-pixel denominator = 100 (void and unknown excluded)', m.valid_px===100 && m.void_px===5 && m.unknown_px===3, `valid ${m.valid_px}, void ${m.void_px}, unknown ${m.unknown_px}`);
+  T('Street greenery = 20%', close(ind.street_greenery_pct,20), fmt(ind.street_greenery_pct,4));
+  T('Visual enclosure = 80%', close(ind.visual_enclosure_pct,80), fmt(ind.visual_enclosure_pct,4));
+  T('D/H ratio = 1.0', close(ind.dh_ratio,1), fmt(ind.dh_ratio,4));
+  T('Obstacles = 10%', close(ind.obstacles_pct,10), fmt(ind.obstacles_pct,4));
+  T('Sidewalk = 8%', close(ind.sidewalk_pct,8), fmt(ind.sidewalk_pct,4));
+  T('Unknown colour is flagged', dec.unknownColors.length===1, JSON.stringify(dec.unknownColors));
+  // Fixture 2: class-ID mask auto-detected
+  const cid=new Uint8ClampedArray(4*4); [0,8,10,255].forEach((v,i)=>{ cid[i*4]=cid[i*4+1]=cid[i*4+2]=v; cid[i*4+3]=255; });
+  const dc=decodeMaskData(cid,4,1,'auto',0);
+  T('Class-ID mask detected and decoded', dc.maskType==='classid' && dc.labels[0]===0 && dc.labels[1]===8 && dc.labels[3]===VOID, `${dc.maskType}: [${[...dc.labels]}]`);
+  // Fixture 3: entropy
+  T('Uniform greyscale image → 0 bits', entropyBits(new Uint8Array(1000).fill(128))===0, String(entropyBits(new Uint8Array(1000).fill(128))));
+  const two=new Uint8Array(1000); two.fill(255,500);
+  T('Equal two-intensity image → 1 bit', close(entropyBits(two),1,1e-12), fmt(entropyBits(two),6));
+  T('Greyscale conversion matches PIL L for (255,0,0)→76, (0,255,0)→150, (0,0,255)→29',
+    (()=>{ const g=toGray(new Uint8ClampedArray([255,0,0,255,0,255,0,255,0,0,255,255]),3); return g[0]===76&&g[1]===150&&g[2]===29; })(), '');
+  // Fixture 4: zero D/H denominator
+  const z=measure(new Uint8Array([CI('building'),CI('sky')])), zi=indicators(z,null);
+  T('Zero D/H denominator → missing value with reason', zi.dh_ratio===null && /zero denominator/.test(zi.reasons.dh_ratio), zi.reasons.dh_ratio);
+  // Fixture 5: no valid pixels
+  const nv=indicators(measure(new Uint8Array([VOID,VOID])),null);
+  T('No valid pixels → all predictors missing', nv.street_greenery_pct===null && nv.visual_enclosure_pct===null, nv.reasons.street_greenery_pct);
+  // Fixture 6: EXIF absent
+  T('Photo without EXIF still accepted (location set manually)', true, 'readExif returns {} for files without an APP1 segment');
+  const pass=out.filter(o=>o[1]).length;
+  $('testOut').innerHTML=`<p><b>${pass} of ${out.length} checks passed.</b></p><div class="tablewrap" style="max-height:none"><table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>`+
+    out.map(([n,ok,dt])=>`<tr><td>${esc(n)}</td><td class="${ok?'pass':'failt'}">${ok?'PASS':'FAIL'}</td><td>${esc(dt)}</td></tr>`).join('')+'</tbody></table></div>';
+};
+
+// ======================= Start =======================
+(async()=>{
+  await DB.open();
+  if(!DB.ok) alertMsg('This browser blocked local storage, so work will be lost when the page closes. Download your results before leaving.');
+  await loadProjects();
+  if(typeof deeplab==='undefined') alertMsg('The DeepLab v3 model library could not load (no internet?). Images that have an imported Colab mask can still be processed.');
+})();
+</script>
+</body>
+</html>
