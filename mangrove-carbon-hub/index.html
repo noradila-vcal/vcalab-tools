@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mangrove Carbon Hub</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--hdr:#1d4a37;--hdr2:#245a43;--acc:#2f7d5b;--acc2:#e3f1ea;--bg:#f3f6f4;--card:#fff;--line:#e1e8e4;--ink:#1c2b24;--mut:#6b7c74;--warn:#b7791f;--bad:#c0392b;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:14px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select{font:inherit}
+header{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:14px;padding:10px 20px;background:var(--hdr);color:#fff}
+.logo{width:30px;height:30px;border-radius:50%;background:#fff2;display:grid;place-items:center;border:1px solid #fff4}
+.brand b{font-size:15px}.brand small{display:block;font:11px var(--mono);opacity:.75}
+.badge{font:10px var(--mono);background:#ffffff1f;border:1px solid #ffffff33;border-radius:4px;padding:1px 6px;margin-left:6px}
+.hsp{flex:1}
+.hbtn{background:#ffffff14;color:#fff;border:1px solid #ffffff30;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12.5px}
+.hbtn.light{background:#dff0e7;color:var(--hdr);border-color:#dff0e7;font-weight:600}
+.hpill{font-size:12px;background:#ffffff14;border:1px solid #ffffff30;border-radius:6px;padding:6px 10px;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrap{display:grid;grid-template-columns:225px minmax(0,1fr);min-height:calc(100vh - 54px)}
+nav{background:#fff;border-right:1px solid var(--line);padding:16px 12px}
+nav h6{margin:14px 10px 6px;font-size:10.5px;letter-spacing:.06em;color:var(--acc);text-transform:uppercase}
+nav a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:7px;color:#33463d;text-decoration:none;cursor:pointer;margin-bottom:2px}
+nav a:hover{background:#f1f6f3}nav a.on{background:#edf5f0;color:var(--hdr);font-weight:600;box-shadow:inset 3px 0 0 var(--acc)}
+nav a i{font-style:normal;width:16px;text-align:center;opacity:.7}
+.dot{width:7px;height:7px;border-radius:50%;background:#7fcfa5;margin-left:auto}
+main{padding:20px 24px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.aoi{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.aoi h1{margin:6px 0 2px;font-size:20px}.aoi p{margin:0;color:var(--mut);font-size:12.5px}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;background:var(--acc2);color:var(--hdr);border-radius:4px;padding:2px 7px}
+.mono{font-family:var(--mono)}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:8px 14px;cursor:pointer;font-weight:500}
+.btn.pri{background:var(--hdr);color:#fff;border-color:var(--hdr)}
+.btn.soft{background:var(--acc2);border-color:#cfe6da;color:var(--hdr)}
+.btn:disabled{opacity:.5;cursor:default}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi h5{margin:0 0 6px;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--acc)}
+.kpi .v{font-size:24px;font-weight:600;white-space:nowrap}.kpi .v small{font-size:13px;color:var(--mut);font-weight:400}
+.kpi .s{font-size:11.5px;color:var(--mut);margin-top:4px}
+.kpi.k-blue h5{color:#2e6fb0}.kpi.k-amber h5{color:#b7791f}
+.chip{display:inline-block;font-size:10.5px;border-radius:4px;padding:1px 6px;background:var(--acc2);color:var(--hdr);font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border:1px solid var(--line);border-radius:9px;background:#fafcfb}
+.tabs button{border:0;background:none;padding:6px 10px;border-radius:6px;cursor:pointer;color:#33463d;font-size:12.5px}
+.tabs button.on{background:var(--hdr);color:#fff}
+.tabs button[hidden]{display:none}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:5px 10px;cursor:pointer;font-size:12px}.seg button.on{background:var(--hdr);color:#fff}
+.ctl{border:1px solid var(--line);border-radius:7px;padding:5px 10px;background:#fff;font-size:12px;display:inline-flex;gap:8px;align-items:center}
+#map{height:560px;border-radius:9px;border:1px solid var(--line);background:#dfe7e2}
+.pix .leaflet-image-layer{image-rendering:pixelated}
+.legend{background:#fff;border-radius:8px;padding:10px 12px;box-shadow:0 1px 6px #0002;font-size:12px;max-width:290px}
+.legend b{display:block;margin-bottom:6px}
+.legend div{display:flex;gap:7px;align-items:center;margin:2px 0}
+.legend span.sw{width:13px;height:13px;border-radius:3px;flex:none;border:1px solid #0002}
+.ramp{height:10px;border-radius:3px;margin:4px 0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card h2{margin:0 0 4px;font-size:16px}.card h3{margin:16px 0 6px;font-size:14px}
+.sub{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+.note{background:#fff8e6;border:1px solid #f3dfae;border-radius:8px;padding:10px 12px;font-size:12.5px;margin:10px 0}
+.ok{background:#eaf6ef;border-color:#cbe7d6}
+.err{background:#fdecea;border-color:#f5c6c0}
+label.f{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.form input,.form select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.drop{border:2px dashed #b9d4c5;border-radius:10px;padding:30px;text-align:center;background:#f8fbf9;cursor:pointer}
+.drop.hov{background:var(--acc2)}
+.bar{height:8px;background:#e6eee9;border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--acc)}
+.hrow{display:grid;grid-template-columns:110px minmax(0,1fr) 70px;gap:8px;align-items:center;font-size:12px;margin:3px 0}
+pre{background:#10261c;color:#d7f0e2;padding:14px;border-radius:8px;overflow:auto;font:12px/1.5 var(--mono);max-height:520px}
+.cm td,.cm th{text-align:center;font-variant-numeric:tabular-nums}
+.cm td.d{background:#e3f1ea;font-weight:600}
+#prog{position:fixed;inset:0;background:#0b1f1680;z-index:2000;display:none;place-items:center}
+#prog .box{background:#fff;border-radius:12px;padding:22px 24px;width:min(520px,92vw)}
+#prog ol{padding-left:18px;font-size:12.5px;max-height:240px;overflow:auto;color:var(--mut)}
+#prog ol li.cur{color:var(--ink);font-weight:600}
+.view{display:none}.view.on{display:block}
+.eq{font-family:var(--mono);background:#f4f8f6;border-radius:6px;padding:8px 10px;margin:6px 0;font-size:12.5px}
+footer{color:var(--mut);font-size:11.5px;margin-top:20px}
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:800px){.wrap{grid-template-columns:1fr}nav{display:flex;overflow:auto;padding:8px}nav h6{display:none}nav a{white-space:nowrap}.grid2{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#map{height:420px}.hpill{display:none}}
+@media print{header,nav,.noprint,#prog{display:none!important}.wrap{display:block}main{padding:0}.view{display:none!important}#v-report{display:block!important}.card{border:0;break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">&#127795;</div>
+  <div class="brand"><b>Mangrove Carbon Hub</b><span class="badge">Sentinel-2 L2A</span><small>Land Cover Classification &amp; Blue Carbon Accounting</small></div>
+  <div class="hsp"></div>
+  <div class="hpill" id="hAoi">AOI: –</div>
+  <button class="hbtn light" data-go="boundary">&#8679; Upload AOI</button>
+  <button class="hbtn" data-go="report">&#128196; Report</button>
+</header>
+<div class="wrap">
+<nav>
+  <h6>Main workflow</h6>
+  <a data-go="dashboard"><i>&#9638;</i>Dashboard</a>
+  <a data-go="boundary"><i>&#8679;</i>Boundary Upload</a>
+  <a data-go="settings"><i>&#9881;</i>Analysis Settings</a>
+  <a data-go="landcover"><i>&#9673;</i>Land Cover / NDVI</a>
+  <a data-go="biomass"><i>&#9650;</i>Biomass &amp; Carbon</a>
+  <h6>Analysis &amp; outputs</h6>
+  <a data-go="accuracy"><i>&#10003;</i>Accuracy Assessment<span class="dot" id="accDot" hidden></span></a>
+  <a data-go="temporal"><i>&#8634;</i>Temporal Comparison</a>
+  <a data-go="report"><i>&#9636;</i>Generated Report</a>
+  <a data-go="method"><i>&#9776;</i>Methodology &amp; Science</a>
+</nav>
+<main>
+  <div class="card aoi noprint">
+    <div style="flex:1">
+      <span class="tag">ACTIVE AREA OF INTEREST</span> <span class="mono" style="font-size:11.5px;color:var(--mut)" id="aoiHa"></span>
+      <h1 id="aoiName">–</h1>
+      <p id="aoiSub">Sentinel-2 L2A surface reflectance · Random Forest trained on ESA WorldCover</p>
+    </div>
+    <button class="btn soft" data-go="boundary">Upload / Change AOI</button>
+    <button class="btn pri" id="runBtn">&#9654; Run Analysis</button>
+    <button class="btn" data-go="report">Report</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <section class="view" id="v-dashboard">
+    <div class="kpis" id="kpis"></div>
+    <div id="slot-dashboard"></div>
+    <div class="grid2">
+      <div class="card"><h2>Land cover area</h2><p class="sub">Pixels inside the AOI, Random Forest classification</p><div id="dashClass">Run the analysis to see results.</div></div>
+      <div class="card"><h2>Scenes used &amp; data quality</h2><p class="sub">Real Sentinel-2 L2A scenes read for this run</p><div id="dashScenes">–</div></div>
+    </div>
+  </section>
+
+  <!-- MAP CARD (moved between views) -->
+  <div class="card" id="mapCard">
+    <div class="tabs" id="layerTabs"></div>
+    <div class="ctrls">
+      <span class="ctl mono" id="resChip">–</span>
+      <span class="seg"><button id="crisp" class="on">Crisp Pixels</button><button id="smooth">Smooth Blend</button></span>
+      <span class="ctl">Opacity <input type="range" id="opac" min="0" max="1" step="0.05" value="0.85"></span>
+      <select class="ctl" id="basemap"><option value="esri">Esri World Imagery</option><option value="osm">OpenStreetMap</option><option value="none">No basemap</option></select>
+      <button class="ctl" id="recenter">&#8982; Recenter</button>
+      <span class="ctl" style="color:var(--mut)">Click any pixel to inspect its values</span>
+    </div>
+    <div id="map"></div>
+  </div>
+
+  <!-- BOUNDARY -->
+  <section class="view" id="v-boundary">
+    <div class="card"><h2>Boundary upload</h2><p class="sub">GeoJSON, KML, KMZ or zipped Shapefile (.zip). Coordinates in WGS84 (shapefiles with a .prj are reprojected automatically).</p>
+      <label class="drop" id="drop"><input type="file" id="file" accept=".geojson,.json,.kml,.kmz,.zip" hidden><b>Drop a boundary file here</b><br><span class="sub">or click to choose a file</span></label>
+      <div id="upMsg"></div>
+      <h3>Or enter a bounding box</h3>
+      <div class="form"><div><label class="f">Name</label><input id="bbName" value="Custom AOI"></div><div style="grid-column:span 2"><label class="f">minLon, minLat, maxLon, maxLat</label><input id="bbBox" placeholder="100.52, 4.76, 100.64, 4.90"></div><div style="align-self:end"><button class="btn soft" id="bbGo">Use this box</button></div></div>
+      <h3>Presets</h3><div id="presets" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+      <div class="note">Tip: the original app's "Matang" polygon (100.48–100.74°E) extends inland past Kuala Sepetang to Taiping town, so it mixes mangrove with oil palm, hills and urban land. Upload the official gazetted reserve boundary for reportable figures.</div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view" id="v-settings">
+    <div class="card"><h2>Analysis settings</h2><p class="sub">Imagery search, cloud masking and classifier parameters</p>
+      <div class="form">
+        <div><label class="f">Start date</label><input type="date" id="sStart"></div>
+        <div><label class="f">End date</label><input type="date" id="sEnd"></div>
+        <div><label class="f">Max scene cloud cover (%)</label><input type="number" id="sCloud" min="1" max="100"></div>
+        <div><label class="f">Scenes to mosaic (least cloudy first)</label><input type="number" id="sScenes" min="1" max="8"></div>
+        <div><label class="f">Pixel size</label><select id="sRes"><option value="10">10 m (native, slower)</option><option value="20">20 m (fast)</option></select></div>
+        <div><label class="f">Random Forest trees</label><input type="number" id="sTrees" min="10" max="150"></div>
+        <div><label class="f">Training samples per class</label><input type="number" id="sSamp" min="100" max="3000"></div>
+        <div><label class="f">Speckle filter (majority)</label><select id="sSmooth"><option value="0">None</option><option value="1">3 × 3 window</option><option value="2">5 × 5 window</option></select></div>
+      </div>
+      <p style="margin-top:14px"><button class="btn pri" id="runBtn2">&#9654; Run analysis with these settings</button></p>
+      <div class="note ok">Each pixel is taken from the least-cloudy scene in which the Sentinel-2 Scene Classification Layer (SCL) marks it clear. Cloud, cloud shadow, cirrus and saturated pixels are never used. Pixels still cloudy in every scene are reported as “No data”, not guessed.</div>
+    </div>
+  </section>
+
+  <!-- LAND COVER -->
+  <section class="view" id="v-landcover">
+    <div id="slot-landcover"></div>
+    <div class="grid2">
+      <div class="card"><h2>Land cover classes</h2><div id="lcTable">–</div></div>
+      <div class="card"><h2>NDVI zonation (Table 4.4 thresholds)</h2><div id="ndviTable">–</div></div>
+    </div>
+  </section>
+
+  <!-- BIOMASS -->
+  <section class="view" id="v-biomass">
+    <div class="card"><h2>Biomass &amp; carbon parameters</h2><p class="sub">Changes recompute instantly; no need to re-run the classification. Applied to mangrove pixels only.</p>
+      <div class="form">
+        <div><label class="f">AGB coefficient a</label><input type="number" step="0.1" id="pA"></div>
+        <div><label class="f">AGB exponent b</label><input type="number" step="0.01" id="pB"></div>
+        <div><label class="f">Carbon fraction</label><input type="number" step="0.001" id="pCF"></div>
+        <div><label class="f">Root : shoot ratio (BGB)</label><input type="number" step="0.01" id="pRS"></div>
+        <div><label class="f">Carbon price (USD / t CO₂e)</label><input type="number" step="1" id="pPrice"></div>
+      </div>
+    </div>
+    <div id="slot-biomass"></div>
+    <div class="grid2">
+      <div class="card"><h2>Carbon accounting</h2><div id="bioTable">–</div></div>
+      <div class="card"><h2>Biomass distribution (mangrove pixels)</h2><div id="bioHist">–</div></div>
+    </div>
+  </section>
+
+  <!-- ACCURACY -->
+  <section class="view" id="v-accuracy">
+    <div class="card"><h2>Accuracy assessment</h2><p class="sub">Held-out validation pixels (30 %, never used for training) and whole-map agreement with ESA WorldCover 2021</p><div id="accBody">Run the analysis first.</div></div>
+  </section>
+
+  <!-- TEMPORAL -->
+  <section class="view" id="v-temporal">
+    <div class="card"><h2>Temporal comparison</h2><p class="sub">Classify two periods with the same method and compare mangrove extent and carbon</p>
+      <div class="form">
+        <div><label class="f">Period A start</label><input type="date" id="tAs" value="2019-01-01"></div>
+        <div><label class="f">Period A end</label><input type="date" id="tAe" value="2019-12-31"></div>
+        <div><label class="f">Period B start</label><input type="date" id="tBs"></div>
+        <div><label class="f">Period B end</label><input type="date" id="tBe"></div>
+      </div>
+      <p style="margin-top:14px"><button class="btn pri" id="tRun">&#9654; Run comparison</button></p>
+      <div id="tBody"></div>
+    </div>
+  </section>
+
+  <!-- REPORT -->
+  <section class="view" id="v-report">
+    <div class="card noprint" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn pri" id="rPrint">Print / Save as PDF</button>
+      <button class="btn" id="rCsv">Download statistics (CSV)</button>
+      <button class="btn" id="rTif">Download land cover (GeoTIFF)</button>
+      <button class="btn" id="rPng">Download land cover map (PNG)</button>
+    </div>
+    <div class="card" id="reportBody">Run the analysis to generate a report.</div>
+  </section>
+
+  <!-- METHOD -->
+  <section class="view" id="v-method">
+    <div class="card"><h2>Methodology, remote sensing &amp; scientific assumptions</h2>
+      <p class="sub">What this app actually does with each pixel</p>
+      <h3>1. Imagery</h3><p>Sentinel-2 Level-2A bottom-of-atmosphere reflectance (Element84 Earth Search, cloud-optimised GeoTIFFs on AWS). Bands B2, B3, B4, B5, B6, B7, B8, B8A, B11, B12 are converted to reflectance with the per-scene scale and offset published in the STAC metadata (the −0.1 offset of processing baseline 04.00+ is applied only when Earth Search has not already applied it). Scenes inside the date range are sorted by cloud cover; each pixel is taken from the first scene in which its SCL class is clear (vegetation, bare, water, dark area, unclassified).</p>
+      <h3>2. Training labels</h3><p>ESA WorldCover 10 m 2021 v200 (Microsoft Planetary Computer) supplies candidate labels: Mangroves (95) → Mangrove; Tree, shrub, grass, crop, herbaceous wetland → Terrestrial vegetation; Permanent water → Water; Bare/sparse → Mudflat &amp; bare; Built-up → Built-up. Labels are <b>cleaned against the current image</b> so that land-cover change since 2021 does not poison training: a WorldCover mangrove pixel is only used if its NDVI is still &gt; 0.4, water only if MNDWI &gt; 0.05 and NDVI &lt; 0.15, and WorldCover water now exposed (MNDWI ≤ 0, NDVI &lt; 0.2) is used as mudflat.</p>
+      <h3>3. Classifier</h3><p>Random Forest (CART trees, Gini, bootstrap, √p features per split, seeded so results are reproducible) on 15 features: the 10 bands plus NDVI, MNDWI, NDBI, NDWI and the Mangrove Vegetation Index (Baloloy et al., 2020). 70 % of the stratified samples train the forest; the other 30 % are held out. A 3 × 3 majority filter (optional) removes isolated misclassified pixels, and validation is computed on this final filtered map.</p>
+      <h3>4. Equations</h3>
+      <div class="eq">NDVI = (B8 − B4) / (B8 + B4)</div>
+      <div class="eq">MNDWI = (B3 − B11) / (B3 + B11) &nbsp; · &nbsp; NDBI = (B11 − B8) / (B11 + B8)</div>
+      <div class="eq">MVI = (B8 − B3) / (B11 − B3)</div>
+      <div class="eq">AGB (Mg/ha) = a · exp(b · NDVI) &nbsp; [default a = 18.5, b = 3.25, from the original app — replace with a locally calibrated model]</div>
+      <div class="eq">AGC (Mg C/ha) = AGB × CF (0.47) &nbsp; · &nbsp; BGC = AGC × R:S (0.49) &nbsp; · &nbsp; CO₂e = C × 44.01 / 12.011</div>
+      <div class="eq">Pixel area (ha) = Δlon·m<sub>lon</sub>(φ) × Δlat·m<sub>lat</sub>(φ) / 10 000 (computed per row)</div>
+      <h3>5. Limitations</h3><ul>
+        <li>Accuracy is measured against WorldCover-derived labels, so it shows how well the map reproduces a validated reference product, not field truth. For certification, add independent field or visually interpreted reference points.</li>
+        <li>Water and mudflat depend on tide height at the moment each scene was taken.</li>
+        <li>The NDVI–biomass model is generic; NDVI saturates in dense canopy (&gt; ~0.8). Soil organic carbon (often 3–5× the above-ground stock) is not included.</li>
+      </ul>
+      <h3>Google Earth Engine version of the same method</h3>
+      <p class="sub">Unlike the original app's script (whose Random Forest step was commented out), this one runs end-to-end in code.earthengine.google.com for the active AOI.</p>
+      <p><button class="btn soft" id="copyGee">Copy script</button> <span id="copyMsg" class="sub"></span></p>
+      <pre id="gee"></pre>
+    </div>
+  </section>
+
+  <footer>Contains modified Copernicus Sentinel data processed by Element84 Earth Search. ESA WorldCover 10 m 2021 v200 © ESA, CC BY 4.0, via Microsoft Planetary Computer. Basemap © Esri / OpenStreetMap contributors.</footer>
+</main>
+</div>
+
+<div id="prog"><div class="box"><h2 style="margin:0 0 6px;font-size:16px">Running analysis</h2><p class="sub" id="progTxt">Starting…</p><div class="bar"><i id="progBar" style="width:0%"></i></div><ol id="progLog"></ol></div></div>
+
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const STAC='https://earth-search.aws.element84.com/v1/search';
+const PC_STAC='https://planetarycomputer.microsoft.com/api/stac/v1/search';
+const PC_TOKEN='https://planetarycomputer.microsoft.com/api/sas/v1/token/esa-worldcover';
+const BANDS=['blue','green','red','rededge1','rededge2','rededge3','nir','nir08','swir16','swir22'];
+const BLAB=['B2','B3','B4','B5','B6','B7','B8','B8A','B11','B12'];
+const FEATN=[...BLAB,'NDVI','MNDWI','NDBI','NDWI','MVI'];
+const CLS=[
+ {id:0,name:'No data (cloud / shadow)',c:'#9aa3a0'},
+ {id:1,name:'Mangrove forest',c:'#14532d'},
+ {id:2,name:'Terrestrial vegetation (forest, oil palm, crops)',c:'#9acd32'},
+ {id:3,name:'Water (sea, rivers, ponds)',c:'#2f74c0'},
+ {id:4,name:'Mudflat, sand & bare soil',c:'#e8c070'},
+ {id:5,name:'Built-up',c:'#d9483b'}];
+const NDVIZ=[{n:'Water bodies (≤ 0.0)',c:'#0000FF'},{n:'Low vegetation (0.0–0.2)',c:'#FFFFFF'},{n:'Moderate vegetation (0.2–0.5)',c:'#99FF99'},{n:'High vegetation (> 0.5)',c:'#006400'}];
+const VALID_SCL=new Uint8Array(16);[2,4,5,6,7].forEach(v=>VALID_SCL[v]=1);
+const wcMap=v=>v===95?1:(v===10||v===20||v===30||v===40||v===90||v===100)?2:v===80?3:(v===60||v===70)?4:v===50?5:0;
+const PRESETS=[
+ {name:'Matang mangroves – Kuala Sepetang (demo box)',bbox:[100.52,4.76,100.64,4.90]},
+ {name:'Original app polygon (Matang + inland)',poly:[[100.49,4.72],[100.56,4.705],[100.67,4.74],[100.74,4.81],[100.72,4.91],[100.62,4.945],[100.52,4.92],[100.48,4.83],[100.49,4.72]]},
+ {name:'Kuala Selangor mangroves (demo box)',bbox:[101.22,3.30,101.30,3.38]}];
+
+const today=new Date().toISOString().slice(0,10);
+const S={aoi:null,set:{start:'2025-01-01',end:'2025-12-31',cloud:40,scenes:4,res:20,trees:40,samp:800,smooth:1},
+  bio:{a:18.5,b:3.25,cf:0.47,rs:0.49,price:25},R:null,T:null,layer:'lc'};
+try{const sv=JSON.parse(localStorage.getItem('mch-state')||'null');if(sv){if(sv.aoi)S.aoi=sv.aoi;Object.assign(S.set,sv.set||{});Object.assign(S.bio,sv.bio||{});}}catch(e){}
+const save=()=>{try{localStorage.setItem('mch-state',JSON.stringify({aoi:S.aoi,set:S.set,bio:S.bio}))}catch(e){}};
+
+// ---------- geometry ----------
+function degLen(lat){const p=lat*Math.PI/180;return{lat:111132.92-559.82*Math.cos(2*p)+1.175*Math.cos(4*p),lon:111412.84*Math.cos(p)-93.5*Math.cos(3*p)};}
+function ll2utm(lat,lon,zone,south){
+  const a=6378137,f=1/298.257223563,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2);
+  const phi=lat*Math.PI/180,lam=lon*Math.PI/180,lam0=((zone-1)*6-180+3)*Math.PI/180;
+  const s=Math.sin(phi),c=Math.cos(phi),t=Math.tan(phi);
+  const N=a/Math.sqrt(1-e2*s*s),T=t*t,C=ep2*c*c,A=c*(lam-lam0);
+  const M=a*((1-e2/4-3*e2*e2/64-5*e2**3/256)*phi-(3*e2/8+3*e2*e2/32+45*e2**3/1024)*Math.sin(2*phi)+(15*e2*e2/256+45*e2**3/1024)*Math.sin(4*phi)-(35*e2**3/3072)*Math.sin(6*phi));
+  const E=k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep2)*A**5/120)+500000;
+  let Nn=k0*(M+N*t*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep2)*A**6/720));
+  if(south)Nn+=10000000;return[E,Nn];}
+function polysFromGeoJSON(g){
+  const out=[];const add=geom=>{if(!geom)return;
+    if(geom.type==='Polygon')out.push(geom.coordinates.map(r=>r.map(c=>[+c[0],+c[1]])));
+    else if(geom.type==='MultiPolygon')geom.coordinates.forEach(p=>out.push(p.map(r=>r.map(c=>[+c[0],+c[1]]))));
+    else if(geom.type==='GeometryCollection')geom.geometries.forEach(add);};
+  if(Array.isArray(g))g.forEach(x=>polysFromGeoJSON(x).forEach(p=>out.push(p)));
+  else if(g.type==='FeatureCollection')g.features.forEach(f=>add(f.geometry));
+  else if(g.type==='Feature')add(g.geometry);else add(g);
+  return out;}
+function polysFromKML(txt){
+  const d=new DOMParser().parseFromString(txt,'text/xml');const out=[];
+  const ring=el=>el?el.textContent.trim().split(/\s+/).map(s=>s.split(',').map(Number)).filter(c=>c.length>=2&&isFinite(c[0])).map(c=>[c[0],c[1]]):null;
+  for(const p of d.getElementsByTagName('Polygon')){
+    const ob=p.getElementsByTagName('outerBoundaryIs')[0];const r0=ring(ob&&ob.getElementsByTagName('coordinates')[0]);if(!r0||r0.length<3)continue;
+    const rings=[r0];for(const ib of p.getElementsByTagName('innerBoundaryIs')){const r=ring(ib.getElementsByTagName('coordinates')[0]);if(r&&r.length>2)rings.push(r);}
+    out.push(rings);}
+  return out;}
+function polyArea(polys){const g=buildGrid(polys,30,true);let a=0;for(let j=0;j<g.H;j++)for(let i=0;i<g.W;i++)if(g.mask[j*g.W+i])a+=g.rowArea[j];return a;}
+function bboxOf(polys){let b=[Infinity,Infinity,-Infinity,-Infinity];polys.forEach(p=>p.forEach(r=>r.forEach(([x,y])=>{b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y);})));return b;}
+function buildGrid(polys,res){
+  const b=bboxOf(polys);const L=degLen((b[1]+b[3])/2);const dlon=res/L.lon,dlat=res/L.lat;
+  const W=Math.max(1,Math.ceil((b[2]-b[0])/dlon)),H=Math.max(1,Math.ceil((b[3]-b[1])/dlat));
+  const g={W,H,N:W*H,res,dlon,dlat,minLon:b[0],maxLat:b[3],maxLon:b[0]+W*dlon,minLat:b[3]-H*dlat};
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#000';x.beginPath();
+  polys.forEach(p=>p.forEach(r=>{r.forEach((c,k)=>{const px=(c[0]-g.minLon)/dlon,py=(g.maxLat-c[1])/dlat;k?x.lineTo(px,py):x.moveTo(px,py);});x.closePath();}));
+  x.fill('evenodd');const d=x.getImageData(0,0,W,H).data;g.mask=new Uint8Array(W*H);for(let p=0;p<W*H;p++)g.mask[p]=d[p*4+3]>127?1:0;
+  g.rowArea=new Float64Array(H);for(let j=0;j<H;j++){const l=degLen(g.maxLat-(j+.5)*dlat);g.rowArea[j]=dlon*l.lon*dlat*l.lat/1e4;}
+  return g;}
+
+// ---------- progress ----------
+const P={show(t){$('#prog').style.display='grid';$('#progLog').innerHTML='';this.step(t,0);},
+  step(t,pct){const ol=$('#progLog');ol.querySelectorAll('li').forEach(l=>l.className='');const li=document.createElement('li');li.textContent=t;li.className='cur';ol.appendChild(li);ol.scrollTop=1e6;$('#progTxt').textContent=t;if(pct!=null)this.pct(pct);},
+  pct(p){$('#progBar').style.width=Math.max(0,Math.min(100,p)).toFixed(1)+'%';},
+  hide(){$('#prog').style.display='none';}};
+const tick=()=>new Promise(r=>setTimeout(r,0));
+
+// ---------- data access ----------
+async function searchScenes(bbox,start,end,maxCloud){
+  const body={collections:['sentinel-2-l2a'],bbox,datetime:start+'T00:00:00Z/'+end+'T23:59:59Z',limit:60,query:{'eo:cloud_cover':{lt:+maxCloud}},sortby:[{field:'properties.eo:cloud_cover',direction:'asc'}]};
+  const r=await fetch(STAC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error('Sentinel-2 search failed ('+r.status+')');
+  return (await r.json()).features||[];}
+function itemEPSG(it){const p=it.properties;return +(p['proj:epsg']||String(p['proj:code']||'').split(':')[1]||it.assets.red['proj:epsg']);}
+async function readItem(it,g,onBand){
+  const epsg=itemEPSG(it),zone=epsg%100,south=Math.floor(epsg/100)===327;const res=g.res;
+  let minE=Infinity,minN=Infinity,maxE=-Infinity,maxN=-Infinity;
+  for(let a=0;a<=4;a++)for(let b=0;b<=4;b++){const[E,N]=ll2utm(g.minLat+(g.maxLat-g.minLat)*a/4,g.minLon+(g.maxLon-g.minLon)*b/4,zone,south);minE=Math.min(minE,E);maxE=Math.max(maxE,E);minN=Math.min(minN,N);maxN=Math.max(maxN,N);}
+  minE-=2*res;minN-=2*res;maxE+=2*res;maxN+=2*res;
+  const keys=[...BANDS,'scl'];
+  const tifs=await Promise.all(keys.map(k=>GeoTIFF.fromUrl(it.assets[k].href)));
+  const ib=(await tifs[0].getImage()).getBoundingBox();
+  const rb=[Math.max(minE,ib[0]),Math.max(minN,ib[1]),Math.min(maxE,ib[2]),Math.min(maxN,ib[3])];
+  if(rb[0]>=rb[2]||rb[1]>=rb[3])return null;
+  const rw=Math.max(1,Math.floor((rb[2]-rb[0])/res)),rh=Math.max(1,Math.floor((rb[3]-rb[1])/res));rb[2]=rb[0]+rw*res;rb[1]=rb[3]-rh*res;
+  const ras=await Promise.all(tifs.map(t=>t.readRasters({bbox:rb,width:rw,height:rh,resampleMethod:'nearest',fillValue:0}).then(r=>{onBand();return r[0];})));
+  const applied=it.properties['earthsearch:boa_offset_applied']===true;const sc=BANDS.map(k=>{const rbm=(it.assets[k]['raster:bands']||[{}])[0];return[rbm.scale??1e-4,applied?0:(rbm.offset??0)];});
+  return{rb,rw,rh,zone,south,ras,sc};}
+async function readWorldCover(g){
+  const tok=await fetch(PC_TOKEN).then(r=>{if(!r.ok)throw new Error('token');return r.json();});
+  const s=await fetch(PC_STAC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({collections:['esa-worldcover'],bbox:[g.minLon,g.minLat,g.maxLon,g.maxLat],limit:20})}).then(r=>r.json());
+  const items=(s.features||[]).filter(f=>f.id.includes('2021'));if(!items.length)throw new Error('no WorldCover 2021 tile');
+  const wc=new Uint8Array(g.N);
+  for(const it of items){
+    const tif=await GeoTIFF.fromUrl(it.assets.map.href.split('?')[0]+'?'+tok.token);
+    const ib=(await tif.getImage()).getBoundingBox();
+    const i0=Math.max(0,Math.ceil((ib[0]-g.minLon)/g.dlon-1e-9)),i1=Math.min(g.W,Math.floor((ib[2]-g.minLon)/g.dlon+1e-9));
+    const j0=Math.max(0,Math.ceil((g.maxLat-ib[3])/g.dlat-1e-9)),j1=Math.min(g.H,Math.floor((g.maxLat-ib[1])/g.dlat+1e-9));
+    if(i1<=i0||j1<=j0)continue;
+    const bb=[g.minLon+i0*g.dlon,g.maxLat-j1*g.dlat,g.minLon+i1*g.dlon,g.maxLat-j0*g.dlat];
+    const r=(await tif.readRasters({bbox:bb,width:i1-i0,height:j1-j0,resampleMethod:'nearest',fillValue:0}))[0];
+    for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){const p=j*g.W+i;if(!wc[p])wc[p]=r[(j-j0)*(i1-i0)+(i-i0)];}
+  }
+  return wc;}
+
+// ---------- random forest ----------
+function rng32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function trainForest(X,y,F,nT,rnd,maxDepth=18,minLeaf=1){
+  const n=y.length,mtry=Math.max(1,Math.round(Math.sqrt(F))),trees=[];
+  for(let t=0;t<nT;t++){
+    const idx=new Int32Array(n);for(let k=0;k<n;k++)idx[k]=Math.floor(rnd()*n);
+    const fe=[],th=[],le=[],ri=[],lf=[];
+    const build=(ids,depth)=>{
+      const node=fe.length;fe.push(-1);th.push(0);le.push(-1);ri.push(-1);
+      const cnt=new Float64Array(6);for(const i of ids)cnt[y[i]]++;
+      let maj=0;for(let c=1;c<6;c++)if(cnt[c]>cnt[maj])maj=c;lf.push(maj);
+      if(depth>=maxDepth||ids.length<=2*minLeaf||cnt[maj]===ids.length)return node;
+      let best=-1,bf=-1,bt=0;
+      const fs=new Set();while(fs.size<mtry)fs.add(Math.floor(rnd()*F));
+      for(const f of fs){
+        const ord=ids.slice().sort((a,b)=>X[a*F+f]-X[b*F+f]);
+        const L=new Float64Array(6),R=cnt.slice();let nl=0,nr=ord.length,sl=0,sr=0;for(let c=0;c<6;c++)sr+=R[c]*R[c];
+        for(let k=0;k<ord.length-1;k++){const c=y[ord[k]];sl+=2*L[c]+1;L[c]++;sr-=2*R[c]-1;R[c]--;nl++;nr--;
+          const v=X[ord[k]*F+f],v2=X[ord[k+1]*F+f];if(v===v2||nl<minLeaf||nr<minLeaf)continue;
+          const sc=sl/nl+sr/nr;if(sc>best){best=sc;bf=f;bt=(v+v2)/2;}}
+      }
+      if(bf<0)return node;
+      const a=[],b=[];for(const i of ids)(X[i*F+bf]<=bt?a:b).push(i);
+      if(!a.length||!b.length)return node;
+      fe[node]=bf;th[node]=bt;le[node]=build(a,depth+1);ri[node]=build(b,depth+1);return node;};
+    build(Array.from(idx),0);
+    trees.push({f:Int16Array.from(fe),t:Float32Array.from(th),l:Int32Array.from(le),r:Int32Array.from(ri),c:Uint8Array.from(lf)});
+  }
+  return trees;}
+function predict(trees,x,votes){votes.fill(0);for(const T of trees){let n=0;while(T.f[n]>=0)n=x[T.f[n]]<=T.t[n]?T.l[n]:T.r[n];votes[T.c[n]]++;}let m=1;for(let c=2;c<6;c++)if(votes[c]>votes[m])m=c;return m;}
+
+// ---------- main pipeline ----------
+async function analyse(set,label,pBase=0,pSpan=100){
+  if(!S.aoi)throw new Error('Upload or choose an AOI first.');
+  const polys=S.aoi.polys;let res=+set.res;let g=buildGrid(polys,res);
+  if(res===10&&g.N>4.5e6){res=20;g=buildGrid(polys,20);P.step('AOI is large: using 20 m pixels to stay within browser memory');}
+  if(g.N>9e6)throw new Error('AOI too large for in-browser processing ('+fmt(g.N)+' pixels at 20 m). Split it, or use the GEE script on the Methodology page.');
+  const pp=v=>P.pct(pBase+pSpan*v);
+  P.step(label+'Searching Sentinel-2 L2A scenes '+set.start+' → '+set.end,0);pp(.02);
+  const items=(await searchScenes([g.minLon,g.minLat,g.maxLon,g.maxLat],set.start,set.end,set.cloud)).filter(it=>it.assets&&it.assets.scl&&it.assets.red);
+  if(!items.length)throw new Error('No Sentinel-2 scenes found for '+set.start+' → '+set.end+' below '+set.cloud+' % cloud. Widen the dates or raise the cloud limit.');
+  const N=g.N,B=BANDS.map(()=>new Int16Array(N)),filled=new Uint8Array(N),src=new Uint8Array(N);
+  let need=0;for(let p=0;p<N;p++)need+=g.mask[p];
+  const used=[];let have=0;const maxS=Math.max(1,+set.scenes);
+  for(let s=0;s<items.length&&used.length<maxS&&have<need*0.999;s++){
+    const it=items[s];let nb=0;P.step(label+'Reading '+it.id+' ('+it.properties.datetime.slice(0,10)+', '+fmt(it.properties['eo:cloud_cover'],1)+' % cloud)');
+    const d=await readItem(it,g,()=>{nb++;pp(.05+.5*(used.length+nb/11)/maxS);});
+    if(!d)continue;let add=0;const{rb,rw,rh,ras,sc}=d;const scl=ras[10];
+    for(let j=0;j<g.H;j++){
+      const lat=g.maxLat-(j+.5)*g.dlat;const[E0,N0]=ll2utm(lat,g.minLon+.5*g.dlon,d.zone,d.south),[E1,N1]=ll2utm(lat,g.maxLon-.5*g.dlon,d.zone,d.south);
+      for(let i=0;i<g.W;i++){const p=j*g.W+i;if(!g.mask[p]||filled[p])continue;const t=g.W>1?i/(g.W-1):0;
+        const col=Math.floor((E0+(E1-E0)*t-rb[0])/res),row=Math.floor((rb[3]-(N0+(N1-N0)*t))/res);
+        if(col<0||row<0||col>=rw||row>=rh)continue;const q=row*rw+col;
+        if(!VALID_SCL[scl[q]]||ras[0][q]===0||ras[6][q]===0)continue;
+        for(let k=0;k<10;k++)B[k][p]=Math.max(1,Math.round((ras[k][q]*sc[k][0]+sc[k][1])*10000));
+        filled[p]=1;src[p]=used.length+1;add++;}
+    }
+    have+=add;used.push({id:it.id,date:it.properties.datetime.slice(0,10),cloud:it.properties['eo:cloud_cover'],pix:add,base:it.properties['s2:processing_baseline']});
+    await tick();
+  }
+  P.step(label+'Clear pixels: '+fmt(100*have/need,1)+' % of AOI from '+used.length+' scene(s)');
+  // indices
+  const ndvi=new Float32Array(N),mndwi=new Float32Array(N);
+  for(let p=0;p<N;p++)if(filled[p]){const g3=B[1][p],r=B[2][p],n=B[6][p],s1=B[8][p];ndvi[p]=Math.max(-1,Math.min(1,(n-r)/((n+r)||1)));mndwi[p]=Math.max(-1,Math.min(1,(g3-s1)/((g3+s1)||1)));}
+  const F=15,feat=(p,o)=>{for(let k=0;k<10;k++)o[k]=B[k][p]/1e4;const g3=o[1],r=o[2],n=o[6],s1=o[8];o[10]=(n-r)/((n+r)||1e-6);o[11]=(g3-s1)/((g3+s1)||1e-6);o[12]=(s1-n)/((s1+n)||1e-6);o[13]=(g3-n)/((g3+n)||1e-6);const dv=s1-g3;o[14]=Math.max(-10,Math.min(30,(n-g3)/(Math.abs(dv)<1e-4?(dv<0?-1e-4:1e-4):dv)));};
+  // reference labels
+  P.step(label+'Loading ESA WorldCover 2021 reference (training labels)');pp(.58);
+  let wc;try{wc=await readWorldCover(g);}catch(e){throw new Error('Could not load ESA WorldCover reference labels ('+e.message+'). Check your internet connection and try again.');}
+  const wcc=new Uint8Array(N);for(let p=0;p<N;p++)wcc[p]=wcMap(wc[p]);
+  // sample with cleaning
+  P.step(label+'Sampling and cleaning training pixels');pp(.62);
+  const rnd=rng32(42),cap=+set.samp,res_=[[],[],[],[],[],[]],seen=new Float64Array(6);
+  for(let p=0;p<N;p++){if(!filled[p])continue;const w=wc[p],L=wcc[p],v=ndvi[p],m=mndwi[p];let c=0;
+    if(L===1&&v>0.4)c=1;else if(L===2&&v>0.3)c=2;else if(L===3&&m>0.05&&v<0.15)c=3;else if(L===4&&v<0.25)c=4;else if(w===80&&m<=0&&v<0.2)c=4;else if(L===5&&v<0.35)c=5;
+    if(!c)continue;seen[c]++;if(res_[c].length<cap)res_[c].push(p);else{const k=Math.floor(rnd()*seen[c]);if(k<cap)res_[c][k]=p;}}
+  const present=[1,2,3,4,5].filter(c=>res_[c].length>=25),dropped=[1,2,3,4,5].filter(c=>res_[c].length<25);
+  if(present.length<2)throw new Error('Not enough reference pixels to train the classifier in this AOI.');
+  const tr=[],te=[];present.forEach(c=>res_[c].forEach(p=>(rnd()<0.7?tr:te).push([p,c])));
+  const mk=arr=>{const X=new Float32Array(arr.length*F),y=new Uint8Array(arr.length),o=new Float32Array(F);arr.forEach(([p,c],k)=>{feat(p,o);X.set(o,k*F);y[k]=c;});return{X,y};};
+  const TR=mk(tr);
+  P.step(label+'Training Random Forest ('+set.trees+' trees, '+fmt(tr.length)+' training pixels)');pp(.66);await tick();
+  const trees=trainForest(TR.X,TR.y,F,+set.trees,rnd);
+  // validation
+  const votes=new Float64Array(6),o=new Float32Array(F);
+  // classify
+  P.step(label+'Classifying '+fmt(have)+' pixels');
+  const cls=new Uint8Array(N).fill(255),conf=new Uint8Array(N);
+  for(let p=0;p<N;p++){if(!g.mask[p])continue;if(!filled[p]){cls[p]=0;continue;}feat(p,o);const c=predict(trees,o,votes);cls[p]=c;conf[p]=Math.round(255*votes[c]/trees.length);
+    if((p&65535)===0){pp(.68+.28*p/N);await tick();}}
+  // majority (mode) filter to remove salt-and-pepper speckle
+  const rad=+(set.smooth??1);
+  if(rad>0){P.step(label+'Majority filter '+(2*rad+1)+' × '+(2*rad+1)+' (speckle removal)');await tick();
+    const out=cls.slice(),h=new Int32Array(6),need=Math.ceil(((2*rad+1)**2)/2);
+    for(let j=0;j<g.H;j++)for(let i=0;i<g.W;i++){const p=j*g.W+i,c=cls[p];if(c<1||c>5)continue;h.fill(0);
+      for(let dj=-rad;dj<=rad;dj++){const jj=j+dj;if(jj<0||jj>=g.H)continue;for(let di=-rad;di<=rad;di++){const ii=i+di;if(ii<0||ii>=g.W)continue;const v=cls[jj*g.W+ii];if(v>=1&&v<=5)h[v]++;}}
+      let m=c;for(let k=1;k<6;k++)if(h[k]>h[m])m=k;if(m!==c&&h[m]>=need)out[p]=m;}
+    cls.set(out);}
+  // validation on the final map at held-out pixels (never used in training)
+  const cm=[...Array(6)].map(()=>new Float64Array(6));for(const[p,c]of te)if(cls[p]>=1&&cls[p]<=5)cm[c][cls[p]]++;
+  // whole-map agreement with WorldCover
+  const ag=[...Array(6)].map(()=>new Float64Array(6));for(let p=0;p<N;p++)if(cls[p]>0&&cls[p]<6&&wcc[p])ag[wcc[p]][cls[p]]++;
+  pp(1);
+  return{g,res,B,filled,src,ndvi,mndwi,wc:wcc,cls,conf,used,have,need,cm,ag,present,dropped,nTrain:tr.length,nTest:te.length,trees:trees.length,set:{...set,res}};}
+
+// ---------- stats ----------
+function classStats(R){const a=new Float64Array(6);const{g,cls}=R;for(let j=0;j<g.H;j++){const ar=g.rowArea[j];for(let i=0;i<g.W;i++){const c=cls[j*g.W+i];if(c<6)a[c]+=ar;}}return a;}
+function aoiHa(R){let a=0;const{g}=R;for(let j=0;j<g.H;j++)for(let i=0;i<g.W;i++)if(g.mask[j*g.W+i])a+=g.rowArea[j];return a;}
+function bioStats(R){const{g,cls,ndvi}=R,{a,b,cf,rs,price}=S.bio;let ha=0,sumN=0,agb=0,n=0;const hist=new Float64Array(8);
+  for(let j=0;j<g.H;j++){const ar=g.rowArea[j];for(let i=0;i<g.W;i++){const p=j*g.W+i;if(cls[p]!==1)continue;const v=a*Math.exp(b*ndvi[p]);ha+=ar;agb+=v*ar;sumN+=ndvi[p];n++;hist[Math.min(7,Math.floor(v/50))]+=ar;}}
+  const agc=agb*cf,bgc=agc*rs,co2=agc*44.01/12.011,co2t=(agc+bgc)*44.01/12.011;
+  return{ha,n,meanNdvi:n?sumN/n:NaN,meanAgb:ha?agb/ha:NaN,agb,agc,bgc,co2,co2t,meanAgc:ha?agc/ha:NaN,value:co2*price,hist};}
+function accStats(cm){const cs=[1,2,3,4,5];let tot=0,diag=0;const rs=new Float64Array(6),csum=new Float64Array(6);
+  cs.forEach(i=>cs.forEach(j=>{tot+=cm[i][j];rs[i]+=cm[i][j];csum[j]+=cm[i][j];if(i===j)diag+=cm[i][j];}));
+  const oa=tot?diag/tot:NaN;let pe=0;cs.forEach(c=>pe+=rs[c]*csum[c]);pe/=tot*tot||1;
+  return{oa,kappa:(oa-pe)/(1-pe),tot,pa:cs.map(c=>rs[c]?cm[c][c]/rs[c]:NaN),ua:cs.map(c=>csum[c]?cm[c][c]/csum[c]:NaN)};}
+
+// ---------- map ----------
+const map=L.map('map',{zoomControl:true,preferCanvas:true}).setView([4.83,100.58],11);
+const bases={esri:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'}),
+  osm:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'})};
+bases.esri.addTo(map);let aoiLayer=null,ovl=null;
+$('#map').classList.add('pix');
+const legend=L.control({position:'bottomleft'});legend.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.id='legend';return d;};legend.addTo(map);
+const LAYERS=[['lc','Land Cover (Random Forest)'],['rgb','True Colour (4-3-2)'],['fc','NIR False Colour (8-4-3)'],['ndvi','NDVI'],['ndviz','NDVI Zonation (Table 4.4)'],['agb','Biomass (Mg/ha)'],['agc','Carbon (Mg C/ha)'],['co2','CO₂e (t/ha)'],['wc','WorldCover 2021 ref.'],['conf','RF confidence'],['chg','Mangrove change']];
+$('#layerTabs').innerHTML=LAYERS.map(([k,n])=>`<button data-l="${k}">${esc(n)}</button>`).join('');
+const ramp=(stops,t)=>{t=Math.max(0,Math.min(1,t));const n=stops.length-1,k=Math.min(n-1,Math.floor(t*n)),f=t*n-k,a=stops[k],b=stops[k+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];};
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const R_NDVI=[[140,81,10],[223,194,125],[246,232,195],[199,234,229],[90,180,120],[0,104,55]],R_BIO=[[255,255,204],[194,230,153],[120,198,121],[49,163,84],[0,104,55],[0,60,30]],R_CONF=[[215,48,39],[252,141,89],[254,224,139],[145,207,96],[26,152,80]];
+function pct(R,k){const{filled,B}=R;const v=[];for(let p=0;p<R.g.N;p+=Math.max(1,Math.floor(R.g.N/40000)))if(filled[p])v.push(B[k][p]);v.sort((a,b)=>a-b);return[v[Math.floor(v.length*.02)]||0,v[Math.floor(v.length*.98)]||3000];}
+function layerCanvas(R,k){
+  const{g,cls,ndvi,filled,B}=R;const cv=document.createElement('canvas');cv.width=g.W;cv.height=g.H;const x=cv.getContext('2d');const im=x.createImageData(g.W,g.H),d=im.data;
+  const {a,b,cf}=S.bio;let st=null;
+  if(k==='rgb'||k==='fc'){const ks=k==='rgb'?[2,1,0]:[6,2,1];st=ks.map(q=>[q,...pct(R,q)]);}
+  const lcC=CLS.map(c=>hex(c.c)),nzC=NDVIZ.map(c=>hex(c.c));
+  for(let p=0;p<g.N;p++){if(!g.mask[p])continue;let c=null,al=255;const o=p*4;
+    if(k==='lc')c=lcC[cls[p]];
+    else if(k==='wc')c=R.wc[p]?lcC[R.wc[p]]:null;
+    else if(!filled[p])c=lcC[0];
+    else if(st)c=st.map(([q,lo,hi])=>255*Math.pow(Math.max(0,Math.min(1,(B[q][p]-lo)/(hi-lo||1))),0.9));
+    else if(k==='ndvi')c=ramp(R_NDVI,(ndvi[p]+0.2)/1.1);
+    else if(k==='ndviz'){const v=ndvi[p];c=nzC[v<=0?0:v<=0.2?1:v<=0.5?2:3];}
+    else if(k==='conf')c=ramp(R_CONF,(R.conf[p]/255-0.4)/0.6);
+    else if(k==='agb'||k==='agc'||k==='co2'){if(cls[p]!==1){al=0;}else{const v=a*Math.exp(b*ndvi[p]);c=ramp(R_BIO,v/350);}}
+    else if(k==='chg'){const T=S.T;if(!T||!T.chg)continue;const v=T.chg[p];c=v===1?[20,83,45]:v===2?[220,40,40]:v===3?[0,200,255]:null;if(!c)al=0;}
+    if(!c){d[o+3]=0;continue;}d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=al;}
+  x.putImageData(im,0,0);return cv;}
+function legendHTML(k){
+  const sw=(c,n)=>`<div><span class="sw" style="background:${c}"></span>${esc(n)}</div>`;const res=S.R?S.R.res:S.set.res;
+  const head=t=>`<b>${esc(t)} <span class="chip">${res} m pixels</span></b>`;
+  const rampL=(t,stops,lo,hi,u)=>head(t)+`<div class="ramp" style="background:linear-gradient(90deg,${stops.map(s=>'rgb('+s.join(',')+')').join(',')})"></div><div style="justify-content:space-between"><span>${lo}</span><span>${hi} ${u}</span></div>`;
+  const{a,b,cf}=S.bio;
+  if(k==='lc')return head('Land cover')+CLS.slice(1).map(c=>sw(c.c,c.name)).join('')+sw(CLS[0].c,CLS[0].name);
+  if(k==='wc')return head('ESA WorldCover 2021 (reference)')+CLS.slice(1).map(c=>sw(c.c,c.name)).join('');
+  if(k==='ndviz')return head('NDVI zonation')+NDVIZ.map(c=>sw(c.c,c.n)).join('');
+  if(k==='ndvi')return rampL('NDVI',R_NDVI,'−0.2','0.9','');
+  if(k==='conf')return rampL('RF vote share',R_CONF,'40 %','100 %','');
+  if(k==='agb')return rampL('Above-ground biomass (mangrove)',R_BIO,'0','350','Mg/ha');
+  if(k==='agc')return rampL('Above-ground carbon (mangrove)',R_BIO,'0',fmt(350*cf),'Mg C/ha');
+  if(k==='co2')return rampL('CO₂ equivalent (mangrove)',R_BIO,'0',fmt(350*cf*3.664),'t CO₂e/ha');
+  if(k==='chg')return head('Mangrove change A → B')+sw('#14532d','Stable mangrove')+sw('#dc2828','Mangrove loss')+sw('#00c8ff','Mangrove gain');
+  return head(k==='rgb'?'True colour B4-B3-B2':'False colour B8-B4-B3')+'<div>2–98 % stretch of the mosaic</div>';}
+function drawLayer(){
+  document.querySelectorAll('#layerTabs button').forEach(b=>{b.classList.toggle('on',b.dataset.l===S.layer);if(b.dataset.l==='chg')b.hidden=!(S.T&&S.T.chg);});
+  if(ovl){map.removeLayer(ovl);ovl=null;}
+  const lg=document.getElementById('legend');
+  if(!S.R){lg.innerHTML='<b>No analysis yet</b>Press “Run Analysis”.';return;}
+  const R=S.layer==='chg'&&S.T?S.T.B:S.R;const g=R.g;
+  ovl=L.imageOverlay(layerCanvas(R,S.layer).toDataURL(),[[g.minLat,g.minLon],[g.maxLat,g.maxLon]],{opacity:+$('#opac').value}).addTo(map);
+  if(aoiLayer)aoiLayer.bringToFront();lg.innerHTML=legendHTML(S.layer);}
+function showAoi(fit){if(aoiLayer)map.removeLayer(aoiLayer);if(!S.aoi)return;
+  aoiLayer=L.geoJSON({type:'MultiPolygon',coordinates:S.aoi.polys},{style:{color:'#ff2b2b',weight:2.5,dashArray:'7 6',fill:false}}).addTo(map);if(fit)map.fitBounds(aoiLayer.getBounds(),{padding:[20,20]});}
+map.on('click',e=>{const R=S.R;if(!R)return;const g=R.g;const i=Math.floor((e.latlng.lng-g.minLon)/g.dlon),j=Math.floor((g.maxLat-e.latlng.lat)/g.dlat);
+  if(i<0||j<0||i>=g.W||j>=g.H||!g.mask[j*g.W+i])return;const p=j*g.W+i;const{a,b,cf}=S.bio;
+  let h=`<b>${esc(CLS[R.cls[p]].name)}</b><br>`;
+  if(R.filled[p]){const B=R.B,v=x=>(B[x][p]/1e4).toFixed(3);const g3=B[1][p],n=B[6][p],s1=B[8][p];
+    h+=`NDVI ${R.ndvi[p].toFixed(3)} · MNDWI ${R.mndwi[p].toFixed(3)}<br>MVI ${((n-g3)/((s1-g3)||1)).toFixed(2)} · RF vote ${Math.round(R.conf[p]/2.55)} %<br>`;
+    if(R.cls[p]===1){const ag=a*Math.exp(b*R.ndvi[p]);h+=`AGB ${ag.toFixed(1)} Mg/ha · C ${(ag*cf).toFixed(1)} Mg C/ha<br>`;}
+    h+=`B4 ${v(2)} · B8 ${v(6)} · B11 ${v(8)}<br>Scene: ${esc(R.used[R.src[p]-1].date)}<br>`;}
+  h+=`WorldCover 2021: ${esc(R.wc[p]?CLS[R.wc[p]].name:'–')}<br><span class="mono" style="font-size:11px">${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}</span>`;
+  L.popup().setLatLng(e.latlng).setContent(h).openOn(map);});
+
+// ---------- rendering of panels ----------
+function kpi(t,v,u,s,cl=''){return`<div class="kpi ${cl}"><h5>${t}</h5><div class="v">${v} <small>${u}</small></div><div class="s">${s}</div></div>`;}
+function renderAll(){
+  const R=S.R;const ah=S.aoi?(R?aoiHa(R):S.aoi.ha):NaN;
+  $('#aoiName').textContent=S.aoi?S.aoi.name:'No AOI selected';$('#hAoi').textContent='AOI: '+(S.aoi?S.aoi.name:'–');
+  $('#aoiHa').textContent=S.aoi?'AOI: '+fmt(ah)+' ha':'';
+  $('#aoiSub').textContent=R?`Sentinel-2 L2A mosaic · ${R.used.length} scene(s) ${R.set.start} → ${R.set.end} · ${R.res} m · Random Forest ${R.trees} trees`:'Sentinel-2 L2A surface reflectance · Random Forest trained on cleaned ESA WorldCover labels';
+  $('#resChip').textContent=R?`${R.res} m GSD (${R.g.W}×${R.g.H} px)`:`${S.set.res} m GSD`;
+  if(!R){$('#kpis').innerHTML=kpi('AOI boundary',S.aoi?fmt(ah):'–','ha','Total AOI territory')+kpi('Mangrove area','–','ha','Run analysis')+kpi('Avg. NDVI','–','','Mangrove pixels')+kpi('Mean biomass','–','Mg/ha','')+kpi('Carbon stock','–','Mg C/ha','')+kpi('Total CO₂e','–','Mt','');drawLayer();return;}
+  const a=classStats(R),bs=bioStats(R),ac=accStats(R.cm);const noData=a[0]/ah*100;
+  const vit=bs.meanNdvi>0.6?'High vitality':bs.meanNdvi>0.4?'Moderate vitality':'Low vitality';
+  $('#kpis').innerHTML=kpi('AOI boundary',fmt(ah),'ha',noData>1?`${fmt(noData,1)} % no data (cloud)`:'Total AOI territory')+
+    kpi('Mangrove area',fmt(a[1],1),'ha',`${fmt(a[1]/ah*100,1)} % of total AOI`)+
+    kpi('Avg. NDVI',fmt(bs.meanNdvi,3),'',`<span class="chip">${vit}</span>`)+
+    kpi('Mean biomass',fmt(bs.meanAgb,1),'Mg/ha',`Total: ${fmt(bs.agb/1e3,1)}k Mg`,'k-amber')+
+    kpi('Carbon stock',fmt(bs.meanAgc,1),'Mg C/ha',`Total: ${fmt(bs.agc/1e3,1)}k Mg C`,'k-blue')+
+    kpi('Total CO₂e',fmt(bs.co2/1e6,3),'Mt',`≈ USD ${fmt(bs.value/1e6,1)}M at $${fmt(S.bio.price)}/t · OA ${fmt(ac.oa*100,1)} %`);
+  const clsRows=[1,2,3,4,5,0].map(c=>`<tr><td><span class="sw" style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${CLS[c].c};margin-right:6px;vertical-align:-1px"></span>${esc(CLS[c].name)}</td><td class="n">${fmt(a[c],1)}</td><td class="n">${fmt(a[c]/ah*100,1)} %</td></tr>`).join('');
+  const clsT=`<table><thead><tr><th>Class</th><th class="n">Area (ha)</th><th class="n">Share</th></tr></thead><tbody>${clsRows}</tbody></table>`;
+  $('#dashClass').innerHTML=clsT;$('#lcTable').innerHTML=clsT+(R.dropped.length?`<div class="note">Not modelled (fewer than 25 reference pixels in this AOI): ${R.dropped.map(c=>esc(CLS[c].name)).join(', ')}.</div>`:'');
+  $('#dashScenes').innerHTML=`<table><thead><tr><th>Scene</th><th>Date</th><th class="n">Cloud</th><th class="n">Pixels used</th></tr></thead><tbody>${R.used.map(u=>`<tr><td class="mono" style="font-size:11.5px">${esc(u.id)}</td><td>${esc(u.date)}</td><td class="n">${fmt(u.cloud,1)} %</td><td class="n">${fmt(u.pix/R.need*100,1)} %</td></tr>`).join('')}</tbody></table>
+    <div class="note ${R.have/R.need>0.97?'ok':''}">Clear-sky coverage: <b>${fmt(R.have/R.need*100,1)} %</b> of the AOI. Validation overall accuracy <b>${fmt(ac.oa*100,1)} %</b>, kappa <b>${fmt(ac.kappa,3)}</b> (${fmt(ac.tot)} held-out pixels). <a href="#" data-go="accuracy">Details</a></div>`;
+  // ndvi zonation
+  const nz=new Float64Array(4);let nd=0;const{g}=R;for(let j=0;j<g.H;j++)for(let i=0;i<g.W;i++){const p=j*g.W+i;if(!g.mask[p])continue;if(!R.filled[p]){nd+=g.rowArea[j];continue;}const v=R.ndvi[p];nz[v<=0?0:v<=0.2?1:v<=0.5?2:3]+=g.rowArea[j];}
+  $('#ndviTable').innerHTML=`<table><thead><tr><th>NDVI class</th><th class="n">Area (ha)</th><th class="n">Share</th></tr></thead><tbody>${NDVIZ.map((z,k)=>`<tr><td><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${z.c};border:1px solid #0003;margin-right:6px"></span>${esc(z.n)}</td><td class="n">${fmt(nz[k],1)}</td><td class="n">${fmt(nz[k]/ah*100,1)} %</td></tr>`).join('')}<tr><td>No data (cloud)</td><td class="n">${fmt(nd,1)}</td><td class="n">${fmt(nd/ah*100,1)} %</td></tr></tbody></table>`;
+  // biomass
+  $('#bioTable').innerHTML=`<table><tbody>
+   <tr><td>Mangrove area</td><td class="n">${fmt(bs.ha,1)} ha</td></tr>
+   <tr><td>Mean NDVI (mangrove)</td><td class="n">${fmt(bs.meanNdvi,3)}</td></tr>
+   <tr><td>Mean above-ground biomass</td><td class="n">${fmt(bs.meanAgb,1)} Mg/ha</td></tr>
+   <tr><td>Total above-ground biomass</td><td class="n">${fmt(bs.agb)} Mg</td></tr>
+   <tr><td>Above-ground carbon (AGC)</td><td class="n">${fmt(bs.agc)} Mg C</td></tr>
+   <tr><td>Below-ground carbon (AGC × R:S)</td><td class="n">${fmt(bs.bgc)} Mg C</td></tr>
+   <tr><td><b>CO₂e, above-ground</b></td><td class="n"><b>${fmt(bs.co2)} t</b></td></tr>
+   <tr><td>CO₂e, above + below-ground</td><td class="n">${fmt(bs.co2t)} t</td></tr>
+   <tr><td>Indicative value (above-ground)</td><td class="n">USD ${fmt(bs.value)}</td></tr></tbody></table>
+   <div class="note">Biomass uses the generic model AGB = ${S.bio.a}·exp(${S.bio.b}·NDVI). It is only as accurate as that model. Replace a and b with coefficients calibrated on Matang field plots for reportable numbers.</div>`;
+  const hm=Math.max(...bs.hist)||1;
+  $('#bioHist').innerHTML=[...bs.hist].map((v,k)=>`<div class="hrow"><span>${k*50}${k===7?'+':'–'+(k*50+50)} Mg/ha</span><div class="bar"><i style="width:${v/hm*100}%"></i></div><span class="mono" style="text-align:right">${fmt(v)} ha</span></div>`).join('');
+  renderAccuracy();renderReport();drawLayer();}
+function cmTable(cm,cap){const cs=[1,2,3,4,5];const sh=['Mangrove','Terr. veg.','Water','Mud/bare','Built-up'];const st=accStats(cm);
+  return`<div style="overflow:auto"><table class="cm"><thead><tr><th style="text-align:left">${esc(cap)} ↓ / Map →</th>${sh.map(s=>`<th>${s}</th>`).join('')}<th>Producer's acc.</th></tr></thead><tbody>
+  ${cs.map((r,i)=>`<tr><th style="text-align:left">${sh[i]}</th>${cs.map(c=>`<td class="${r===c?'d':''}">${fmt(cm[r][c])}</td>`).join('')}<td>${Number.isFinite(st.pa[i])?fmt(st.pa[i]*100,1)+' %':'–'}</td></tr>`).join('')}
+  <tr><th style="text-align:left">User's acc.</th>${st.ua.map(u=>`<td>${Number.isFinite(u)?fmt(u*100,1)+' %':'–'}</td>`).join('')}<td><b>OA ${fmt(st.oa*100,1)} %</b></td></tr></tbody></table></div>`;}
+function renderAccuracy(){const R=S.R;if(!R)return;const ac=accStats(R.cm),ag=accStats(R.ag);$('#accDot').hidden=false;
+  const mP=ag.pa[0],mU=ag.ua[0],f1=2*mP*mU/(mP+mU);
+  $('#accBody').innerHTML=`<div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${kpi('Overall accuracy',fmt(ac.oa*100,1),'%','Held-out validation pixels')}${kpi('Kappa',fmt(ac.kappa,3),'',ac.kappa>0.8?'Strong agreement':ac.kappa>0.6?'Substantial agreement':'Moderate agreement')}${kpi('Mangrove F1 vs WorldCover',fmt(f1*100,1),'%','Whole AOI, all clear pixels')}${kpi('Validation pixels',fmt(ac.tot),'',fmt(R.nTrain)+' used for training')}</div>
+  <h3>Confusion matrix – held-out validation pixels</h3>${cmTable(R.cm,'Reference')}
+  <h3>Whole-map agreement with ESA WorldCover 2021</h3><p class="sub">Every clear pixel in the AOI. Disagreement here includes real change since 2021 and tide differences, so it is a conservative check.</p>${cmTable(R.ag,'WorldCover')}
+  <div class="note">How to read this: the validation set is 30 % of the cleaned reference pixels, never seen by the Random Forest. It measures how faithfully the map reproduces a validated product (WorldCover's mangrove class has ~90 % reported accuracy globally). It is not field truth. For certification-grade accuracy, collect independent reference points (field GPS or visual interpretation of high-resolution imagery) and compare them with this map.</div>`;}
+function renderReport(){const R=S.R;if(!R)return;const a=classStats(R),bs=bioStats(R),ac=accStats(R.cm),ah=aoiHa(R);
+  const imgs=['rgb','lc'].map(k=>layerCanvas(R,k).toDataURL());
+  $('#reportBody').innerHTML=`<h2 style="font-size:20px">Mangrove land cover &amp; blue carbon report</h2><p class="sub">${esc(S.aoi.name)} · generated ${new Date().toLocaleString()}</p>
+  <div class="grid2"><figure style="margin:0"><img src="${imgs[0]}" style="width:100%;image-rendering:pixelated;border-radius:6px"><figcaption class="sub">Sentinel-2 true colour mosaic</figcaption></figure><figure style="margin:0"><img src="${imgs[1]}" style="width:100%;image-rendering:pixelated;border-radius:6px"><figcaption class="sub">Random Forest land cover</figcaption></figure></div>
+  <h3>Key results</h3><table><tbody><tr><td>AOI area</td><td class="n">${fmt(ah,1)} ha</td></tr><tr><td>Mangrove area</td><td class="n">${fmt(a[1],1)} ha (${fmt(a[1]/ah*100,1)} %)</td></tr><tr><td>Mean NDVI (mangrove)</td><td class="n">${fmt(bs.meanNdvi,3)}</td></tr><tr><td>Mean above-ground biomass</td><td class="n">${fmt(bs.meanAgb,1)} Mg/ha</td></tr><tr><td>Above-ground carbon</td><td class="n">${fmt(bs.agc)} Mg C (${fmt(bs.meanAgc,1)} Mg C/ha)</td></tr><tr><td>CO₂e above-ground / incl. below-ground</td><td class="n">${fmt(bs.co2)} t / ${fmt(bs.co2t)} t</td></tr><tr><td>Validation overall accuracy / kappa</td><td class="n">${fmt(ac.oa*100,1)} % / ${fmt(ac.kappa,3)}</td></tr><tr><td>Clear-sky coverage</td><td class="n">${fmt(R.have/R.need*100,1)} %</td></tr></tbody></table>
+  <h3>Land cover</h3><table><thead><tr><th>Class</th><th class="n">Area (ha)</th><th class="n">Share</th></tr></thead><tbody>${[1,2,3,4,5,0].map(c=>`<tr><td>${esc(CLS[c].name)}</td><td class="n">${fmt(a[c],1)}</td><td class="n">${fmt(a[c]/ah*100,1)} %</td></tr>`).join('')}</tbody></table>
+  <h3>Data &amp; method</h3><p>Sentinel-2 L2A scenes: ${R.used.map(u=>esc(u.id)+' ('+esc(u.date)+')').join(', ')}. Date window ${esc(R.set.start)} to ${esc(R.set.end)}, ${R.res} m pixels, SCL cloud/shadow masking. Random Forest with ${R.trees} trees trained on ${fmt(R.nTrain)} cleaned ESA WorldCover 2021 pixels, validated on ${fmt(R.nTest)} held-out pixels. Biomass AGB = ${S.bio.a}·exp(${S.bio.b}·NDVI) on mangrove pixels; carbon fraction ${S.bio.cf}; root:shoot ${S.bio.rs}; CO₂e = C × 44.01/12.011.</p>
+  <h3>Limitations</h3><p>Accuracy is relative to WorldCover-derived reference labels, not field data. Water/mudflat extents depend on tide at acquisition. The NDVI–biomass model is generic and saturates in dense canopy. Soil organic carbon is excluded.</p>`;}
+
+// ---------- AOI handling ----------
+function setAoi(name,polys){if(!polys.length)throw new Error('No polygon found in the file.');
+  S.aoi={name,polys,ha:polyArea(polys)};S.R=null;S.T=null;save();showAoi(true);renderAll();$('#gee').textContent=geeScript();}
+async function handleFile(f){const m=$('#upMsg');m.innerHTML='';try{
+  const n=f.name.toLowerCase();let polys;
+  if(n.endsWith('.kml'))polys=polysFromKML(await f.text());
+  else if(n.endsWith('.kmz')){const z=await JSZip.loadAsync(await f.arrayBuffer());const k=Object.keys(z.files).find(x=>x.toLowerCase().endsWith('.kml'));if(!k)throw new Error('No .kml inside the KMZ');polys=polysFromKML(await z.files[k].async('text'));}
+  else if(n.endsWith('.zip')){if(!window.shp)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://unpkg.com/shpjs@4.0.4/dist/shp.js';s.onload=res;s.onerror=()=>rej(new Error('Could not load the shapefile reader'));document.head.appendChild(s);});polys=polysFromGeoJSON(await shp(await f.arrayBuffer()));}
+  else polys=polysFromGeoJSON(JSON.parse(await f.text()));
+  const b=bboxOf(polys);if(!(b[0]>=-180&&b[2]<=180&&b[1]>=-90&&b[3]<=90))throw new Error('Coordinates are not longitude/latitude (WGS84). Re-export the boundary as EPSG:4326.');
+  setAoi(f.name.replace(/\.[^.]+$/,''),polys);m.innerHTML=`<div class="note ok">Loaded ${esc(f.name)}: ${polys.length} polygon(s), ${fmt(S.aoi.ha)} ha. Press “Run Analysis”.</div>`;
+ }catch(e){m.innerHTML=`<div class="note err">${esc(e.message)}</div>`;}}
+const boxPoly=b=>[[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]],[b[0],b[1]]]];
+$('#presets').innerHTML=PRESETS.map((p,k)=>`<button class="btn" data-p="${k}">${esc(p.name)}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRESETS[+b.dataset.p];setAoi(p.name,p.bbox?[boxPoly(p.bbox)]:[[p.poly]]);go('dashboard');});
+$('#bbGo').onclick=()=>{const v=$('#bbBox').value.split(/[,\s]+/).filter(Boolean).map(Number);if(v.length!==4||v.some(x=>!isFinite(x))||v[0]>=v[2]||v[1]>=v[3]){$('#upMsg').innerHTML='<div class="note err">Enter four numbers: minLon, minLat, maxLon, maxLat.</div>';return;}setAoi($('#bbName').value||'Custom AOI',[boxPoly(v)]);go('dashboard');};
+$('#file').onchange=e=>{if(e.target.files[0])handleFile(e.target.files[0]);};
+const dr=$('#drop');['dragover','dragenter'].forEach(t=>dr.addEventListener(t,e=>{e.preventDefault();dr.classList.add('hov');}));['dragleave','drop'].forEach(t=>dr.addEventListener(t,e=>{e.preventDefault();dr.classList.remove('hov');}));
+dr.addEventListener('drop',e=>{if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+
+// ---------- run ----------
+async function run(){if(!S.aoi){go('boundary');return;}readSettings();P.show('Starting analysis');
+  try{S.R=await analyse(S.set,'');S.T=null;P.hide();renderAll();if(S.layer==='chg')S.layer='lc';drawLayer();}
+  catch(e){console.error(e);P.step('Error: '+e.message);$('#progTxt').innerHTML=`<span style="color:var(--bad)">${esc(e.message)}</span> <button class="btn" onclick="document.getElementById('prog').style.display='none'">Close</button>`;}}
+$('#runBtn').onclick=run;$('#runBtn2').onclick=()=>{go('dashboard');run();};
+function readSettings(){S.set={start:$('#sStart').value,end:$('#sEnd').value,cloud:+$('#sCloud').value||40,scenes:+$('#sScenes').value||4,res:+$('#sRes').value,trees:Math.min(150,Math.max(10,+$('#sTrees').value||40)),samp:Math.min(3000,Math.max(100,+$('#sSamp').value||800)),smooth:+$('#sSmooth').value};save();}
+function fillSettings(){$('#sStart').value=S.set.start;$('#sEnd').value=S.set.end;$('#sCloud').value=S.set.cloud;$('#sScenes').value=S.set.scenes;$('#sRes').value=S.set.res;$('#sTrees').value=S.set.trees;$('#sSamp').value=S.set.samp;$('#sSmooth').value=S.set.smooth??1;
+  $('#pA').value=S.bio.a;$('#pB').value=S.bio.b;$('#pCF').value=S.bio.cf;$('#pRS').value=S.bio.rs;$('#pPrice').value=S.bio.price;$('#tBs').value=S.set.start;$('#tBe').value=S.set.end;}
+['pA','pB','pCF','pRS','pPrice'].forEach(id=>$('#'+id).addEventListener('input',()=>{const v=k=>+$('#'+k).value;S.bio={a:v('pA'),b:v('pB'),cf:v('pCF'),rs:v('pRS'),price:v('pPrice')};save();if(S.R)renderAll();}));
+
+// ---------- temporal ----------
+$('#tRun').onclick=async()=>{if(!S.aoi){go('boundary');return;}readSettings();P.show('Starting temporal comparison');
+  try{const sa={...S.set,start:$('#tAs').value,end:$('#tAe').value},sb={...S.set,start:$('#tBs').value,end:$('#tBe').value};
+    const A=await analyse(sa,'Period A · ',0,50);const B=await analyse(sb,'Period B · ',50,50);
+    const chg=new Uint8Array(A.g.N);for(let p=0;p<A.g.N;p++){const x=A.cls[p],y=B.cls[p];if(x===0||y===0||x===255)continue;chg[p]=x===1&&y===1?1:x===1?2:y===1?3:0;}
+    S.T={A,B,chg};S.R=B;P.hide();renderAll();
+    const aa=classStats(A),bb=classStats(B),ba=bioStats(A),bbs=bioStats(B);let loss=0,gain=0;const g=A.g;for(let j=0;j<g.H;j++)for(let i=0;i<g.W;i++){const v=chg[j*g.W+i];if(v===2)loss+=g.rowArea[j];if(v===3)gain+=g.rowArea[j];}
+    $('#tBody').innerHTML=`<h3>Area by class</h3><table><thead><tr><th>Class</th><th class="n">A (ha)</th><th class="n">B (ha)</th><th class="n">Change (ha)</th></tr></thead><tbody>${[1,2,3,4,5,0].map(c=>`<tr><td>${esc(CLS[c].name)}</td><td class="n">${fmt(aa[c],1)}</td><td class="n">${fmt(bb[c],1)}</td><td class="n">${(bb[c]-aa[c]>=0?'+':'')+fmt(bb[c]-aa[c],1)}</td></tr>`).join('')}</tbody></table>
+    <h3>Mangrove dynamics (pixels clear in both periods)</h3><table><tbody><tr><td>Mangrove loss</td><td class="n">${fmt(loss,1)} ha</td></tr><tr><td>Mangrove gain</td><td class="n">${fmt(gain,1)} ha</td></tr><tr><td>Net change</td><td class="n">${fmt(gain-loss,1)} ha</td></tr><tr><td>Above-ground CO₂e, A → B</td><td class="n">${fmt(ba.co2)} → ${fmt(bbs.co2)} t</td></tr></tbody></table>
+    <div class="note">Scenes A: ${A.used.map(u=>esc(u.date)).join(', ')} · Scenes B: ${B.used.map(u=>esc(u.date)).join(', ')}. Small scattered gain/loss pixels along channels and coastlines are usually tide or edge effects, not real change. Open the “Mangrove change” layer on the Dashboard to inspect them.</div>`;
+    S.layer='chg';drawLayer();}
+  catch(e){console.error(e);$('#progTxt').innerHTML=`<span style="color:var(--bad)">${esc(e.message)}</span> <button class="btn" onclick="document.getElementById('prog').style.display='none'">Close</button>`;}};
+
+// ---------- report exports ----------
+const dl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);};
+const need=()=>{if(!S.R){alert('Run the analysis first.');return false;}return true;};
+$('#rPrint').onclick=()=>window.print();
+$('#rCsv').onclick=()=>{if(!need())return;const R=S.R,a=classStats(R),bs=bioStats(R),ac=accStats(R.cm),ah=aoiHa(R);
+  const rows=[['metric','value','unit'],['aoi_name',S.aoi.name,''],['aoi_area',ah.toFixed(2),'ha'],...[0,1,2,3,4,5].map(c=>['area_'+CLS[c].name,a[c].toFixed(2),'ha']),['mean_ndvi_mangrove',bs.meanNdvi.toFixed(4),''],['mean_agb',bs.meanAgb.toFixed(2),'Mg/ha'],['total_agb',bs.agb.toFixed(1),'Mg'],['agc',bs.agc.toFixed(1),'Mg C'],['bgc',bs.bgc.toFixed(1),'Mg C'],['co2e_above',bs.co2.toFixed(1),'t'],['co2e_total',bs.co2t.toFixed(1),'t'],['overall_accuracy',ac.oa.toFixed(4),''],['kappa',ac.kappa.toFixed(4),''],['clear_coverage',(R.have/R.need).toFixed(4),''],['scenes',R.used.map(u=>u.id).join(' '),''],['pixel_size',R.res,'m']];
+  dl(new Blob([rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}),'mangrove_stats.csv');};
+$('#rTif').onclick=async()=>{if(!need())return;const R=S.R,g=R.g;try{const v=new Uint8Array(g.N);for(let p=0;p<g.N;p++)v[p]=R.cls[p];
+  const buf=await GeoTIFF.writeArrayBuffer(v,{width:g.W,height:g.H,BitsPerSample:[8],SampleFormat:[1],ModelPixelScale:[g.dlon,g.dlat,0],ModelTiepoint:[0,0,0,g.minLon,g.maxLat,0],GeographicTypeGeoKey:4326,GeogCitationGeoKey:'WGS 84',GTModelTypeGeoKey:2,GTRasterTypeGeoKey:1,GDAL_NODATA:'255'});
+  dl(new Blob([buf],{type:'image/tiff'}),'mangrove_landcover.tif');}catch(e){alert('GeoTIFF export failed: '+e.message);}};
+$('#rPng').onclick=()=>{if(!need())return;layerCanvas(S.R,'lc').toBlob(b=>dl(b,'mangrove_landcover.png'));};
+
+// ---------- GEE script ----------
+function geeScript(){const ring=S.aoi?S.aoi.polys[0][0]:boxPoly(PRESETS[0].bbox)[0];const step=Math.max(1,Math.ceil(ring.length/400));
+  const coords=ring.filter((c,k)=>k%step===0||k===ring.length-1).map(c=>`[${c[0].toFixed(6)}, ${c[1].toFixed(6)}]`).join(',\n  ');
+  return `// Mangrove land cover & blue carbon - Sentinel-2 SR + Random Forest trained on cleaned ESA WorldCover labels
+// AOI: ${S.aoi?S.aoi.name:'demo'}  (replace with your own asset: var aoi = ee.FeatureCollection('users/.../boundary').geometry();)
+var aoi = ee.Geometry.Polygon([[
+  ${coords}
+]]);
+var start = '${S.set.start}', end = '${S.set.end}';
+
+// 1. Sentinel-2 surface reflectance with Cloud Score+ masking
+var csPlus = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED');
+var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
+  .filterBounds(aoi).filterDate(start, end)
+  .linkCollection(csPlus, ['cs_cdf'])
+  .map(function (img) {
+    return img.updateMask(img.select('cs_cdf').gte(0.6))
+      .select(['B2','B3','B4','B5','B6','B7','B8','B8A','B11','B12']).divide(10000);
+  });
+var comp = s2.median().clip(aoi);
+
+// 2. Spectral indices
+var ndvi  = comp.normalizedDifference(['B8','B4']).rename('NDVI');
+var mndwi = comp.normalizedDifference(['B3','B11']).rename('MNDWI');
+var ndbi  = comp.normalizedDifference(['B11','B8']).rename('NDBI');
+var ndwi  = comp.normalizedDifference(['B3','B8']).rename('NDWI');
+var mvi   = comp.expression('(NIR - G) / (SWIR - G)', {NIR: comp.select('B8'), G: comp.select('B3'), SWIR: comp.select('B11')})
+  .clamp(-10, 30).rename('MVI');
+var stack = ee.Image.cat([comp, ndvi, mndwi, ndbi, ndwi, mvi]);
+
+// 3. Reference labels from ESA WorldCover 2021, cleaned against the current image
+// 1 Mangrove, 2 Terrestrial vegetation, 3 Water, 4 Mudflat/bare, 5 Built-up
+var wc = ee.ImageCollection('ESA/WorldCover/v200').first().select('Map');
+var label = wc.remap([95,10,20,30,40,90,100,80,60,70,50], [1,2,2,2,2,2,2,3,4,4,5]).rename('landcover');
+var keep = label.eq(1).and(ndvi.gt(0.4))
+  .or(label.eq(2).and(ndvi.gt(0.3)))
+  .or(label.eq(3).and(mndwi.gt(0.05)).and(ndvi.lt(0.15)))
+  .or(label.eq(4).and(ndvi.lt(0.25)))
+  .or(label.eq(5).and(ndvi.lt(0.35)));
+var exposedMud = wc.eq(80).and(mndwi.lte(0)).and(ndvi.lt(0.2));
+var cleanLabel = label.where(exposedMud, 4).updateMask(keep.or(exposedMud));
+
+// 4. Stratified samples, 70/30 split, Random Forest
+var samples = stack.addBands(cleanLabel).stratifiedSample({
+  numPoints: ${S.set.samp}, classBand: 'landcover', region: aoi, scale: 10, seed: 42, tileScale: 4, geometries: true
+}).randomColumn('rnd', 42);
+var train = samples.filter(ee.Filter.lt('rnd', 0.7));
+var test  = samples.filter(ee.Filter.gte('rnd', 0.7));
+var rf = ee.Classifier.smileRandomForest(${Math.max(100,S.set.trees)}).train(train, 'landcover', stack.bandNames());
+var classified = stack.classify(rf).focalMode(${S.set.smooth||1}).rename('landcover');
+
+// validate the final (filtered) map at held-out points
+var cm = classified.rename('pred').sampleRegions({collection: test, properties: ['landcover'], scale: 10, tileScale: 4})
+  .errorMatrix('landcover', 'pred');
+print('Confusion matrix', cm);
+print('Overall accuracy', cm.accuracy(), 'Kappa', cm.kappa());
+
+// 5. Area by class (ha)
+var pixHa = ee.Image.pixelArea().divide(10000);
+print('Area by class (ha)', pixHa.addBands(classified).reduceRegion({
+  reducer: ee.Reducer.sum().group({groupField: 1, groupName: 'class'}),
+  geometry: aoi, scale: 10, maxPixels: 1e13, tileScale: 4
+}));
+
+// 6. Biomass and carbon on mangrove pixels
+var a = ${S.bio.a}, b = ${S.bio.b}, cf = ${S.bio.cf};
+var agb = ndvi.multiply(b).exp().multiply(a).updateMask(classified.eq(1)).rename('AGB');
+var agc = agb.multiply(cf).rename('AGC');
+var co2 = agc.multiply(44.01 / 12.011).rename('CO2e');
+print('Totals (Mg AGB, Mg C, t CO2e)', ee.Image.cat([agb, agc, co2]).multiply(pixHa).reduceRegion({
+  reducer: ee.Reducer.sum(), geometry: aoi, scale: 10, maxPixels: 1e13, tileScale: 4
+}));
+
+// 7. Display and export
+Map.centerObject(aoi, 12);
+Map.addLayer(comp, {bands: ['B4','B3','B2'], min: 0, max: 0.2}, 'True colour');
+Map.addLayer(classified, {min: 1, max: 5, palette: ['14532d','9acd32','2f74c0','e8c070','d9483b']}, 'Land cover (RF)');
+Map.addLayer(agb, {min: 0, max: 350, palette: ['ffffcc','78c679','006837']}, 'AGB Mg/ha');
+Map.addLayer(ee.Image().paint(aoi, 0, 2), {palette: ['ff0000']}, 'AOI');
+Export.image.toDrive({image: classified.toByte(), description: 'Mangrove_LandCover', region: aoi, scale: 10, maxPixels: 1e13});`;}
+$('#copyGee').onclick=async()=>{try{await navigator.clipboard.writeText($('#gee').textContent);$('#copyMsg').textContent='Copied.';}catch(e){$('#copyMsg').textContent='Select the text below and copy it manually.';}};
+
+// ---------- navigation & controls ----------
+const VIEWS=['dashboard','boundary','settings','landcover','biomass','accuracy','temporal','report','method'];
+function go(v){if(!VIEWS.includes(v))v='dashboard';VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.go===v));
+  const slot=$('#slot-'+v);const mc=$('#mapCard');if(slot){slot.appendChild(mc);mc.style.display='';}else mc.style.display='none';
+  if(v==='landcover'&&!['lc','ndvi','ndviz','wc','conf','rgb','fc'].includes(S.layer)){S.layer='lc';drawLayer();}
+  if(v==='biomass'&&!['agb','agc','co2'].includes(S.layer)){S.layer='agb';drawLayer();}
+  setTimeout(()=>map.invalidateSize(),50);if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);window.scrollTo(0,0);}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a){e.preventDefault();go(a.dataset.go);}});
+$('#layerTabs').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;S.layer=b.dataset.l;drawLayer();};
+$('#opac').oninput=()=>{if(ovl)ovl.setOpacity(+$('#opac').value);};
+$('#crisp').onclick=()=>{$('#map').classList.add('pix');$('#crisp').classList.add('on');$('#smooth').classList.remove('on');};
+$('#smooth').onclick=()=>{$('#map').classList.remove('pix');$('#smooth').classList.add('on');$('#crisp').classList.remove('on');};
+$('#basemap').onchange=e=>{Object.values(bases).forEach(l=>map.removeLayer(l));if(bases[e.target.value])bases[e.target.value].addTo(map).bringToBack();};
+$('#recenter').onclick=()=>{if(aoiLayer)map.fitBounds(aoiLayer.getBounds(),{padding:[20,20]});};
+
+if(!S.aoi){const p=PRESETS[0];S.aoi={name:p.name,polys:[boxPoly(p.bbox)]};S.aoi.ha=polyArea(S.aoi.polys);}
+fillSettings();showAoi(true);renderAll();$('#gee').textContent=geeScript();go((location.hash||'#dashboard').slice(1));
+window.__MCH=S;
+}
+</script>
+</body>
+</html>
