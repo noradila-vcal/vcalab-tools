@@ -22,13 +22,13 @@ jobs:
     timeout-minutes: 8
     steps:
       - name: Get the collector
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: code
           sparse-checkout: .github/archive
 
       - name: Get the archive
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: data
           path: data
