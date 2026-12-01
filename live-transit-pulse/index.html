@@ -117,7 +117,15 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
 .cats.c4 .cat b{font-size:19px;gap:5px}
 .cats.c4 .cat b::before{width:8px;height:8px}
 .warn{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
-.tabs button{font-size:13.5px;padding:0 2px}
+.tabs{overflow-x:auto;scrollbar-width:none}
+.tabs button{font-size:13px;padding:0 5px;flex:1 0 auto}
+.biv{display:grid;grid-template-columns:repeat(3,22px);gap:2px;float:left;margin-right:12px}
+.biv i{width:22px;height:22px;display:block;border-radius:3px}
+.bivt{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--mut)}
+.bivt i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle}
+#ppLeg{min-height:70px}
+.ramp{display:flex;width:200px;height:12px;border-radius:6px;overflow:hidden}
+.ramp i{flex:1}
 .hbody{display:flex;flex-direction:column;gap:18px}
 .hbody[hidden]{display:none}
 .hleg .chip{white-space:nowrap;font-size:12px}
@@ -172,6 +180,7 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
       <button role="tab" id="t-veh" aria-selected="false" data-tab="veh">Vehicles</button>
       <button role="tab" id="t-flood" aria-selected="false" data-tab="flood">Flood</button>
       <button role="tab" id="t-hist" aria-selected="false" data-tab="hist">History</button>
+      <button role="tab" id="t-ppl" aria-selected="false" data-tab="ppl">People</button>
       <button role="tab" id="t-about" aria-selected="false" data-tab="about">About</button>
     </div>
 
@@ -345,6 +354,41 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
         </div>
       </div>
       <p class="hint">Recorded every ~10 minutes by the lab's archive robot for Rapid Bus KL, MRT feeder, Rapid Penang, BAS.MY Johor Bahru and BAS.MY Kuching. Speeds are measured from each bus's movement over about 90 seconds.</p>
+    </div>
+
+    <div class="pane" id="p-ppl" role="tabpanel" hidden>
+      <div class="score"><p class="sub">Who is served</p><p id="ppState">Open this tab to load the census areas.</p></div>
+      <div class="cats">
+        <div class="cat" style="--c:var(--pink)"><b id="ppPop">–</b><span>People in this view (2020)</span></div>
+        <div class="cat" style="--c:#be64ac"><b id="ppPri">–</b><span>Priority areas</span></div>
+        <div class="cat" style="--c:var(--mov)"><b id="ppAny">–</b><span>Live near any stop</span></div>
+        <div class="cat" style="--c:var(--fast)"><b id="ppFreq">–</b><span>Live near frequent service</span></div>
+      </div>
+      <p class="hint" id="ppSumTxt"></p>
+      <label class="set" style="display:flex;flex-direction:column;gap:4px;font-size:13.5px">Colour the map by
+        <select id="ppMetric" class="search"></select></label>
+      <div id="ppLeg"></div>
+      <div>
+        <p class="sub" style="margin-bottom:6px" id="ppListT">Priority areas</p>
+        <table><thead><tr><th>Area</th><th class="num">People</th><th class="num">Frequent</th><th class="num">Need</th></tr></thead><tbody id="ppList"></tbody></table>
+      </div>
+      <div class="tog">
+        <p class="sub">Map layers</p>
+        <label><input type="checkbox" id="ppMap" checked> Census areas</label>
+        <label><input type="checkbox" id="ppStops" checked> Stops and stations (zoom in to see them)</label>
+      </div>
+      <div>
+        <p class="sub" style="margin-bottom:8px">Download</p>
+        <div class="btns"><button class="btn" id="ppCsv" type="button">Areas (CSV)</button><button class="btn" id="ppGeo" type="button">Areas (GeoJSON)</button></div>
+      </div>
+      <details class="hint"><summary style="cursor:pointer;min-height:32px">How this is worked out</summary>
+        <ul style="padding-left:18px;margin:6px 0;display:flex;flex-direction:column;gap:4px">
+          <li><b>Areas:</b> state seats (DUN) from the 2020 Census by DOSM; Kuala Lumpur, Putrajaya and Labuan, which have no state seats, use their parliamentary seats.</li>
+          <li><b>Near any stop:</b> within 400 m of a bus stop or 800 m of a rail station, in a straight line. <b>Near frequent service:</b> a bus stop with 12 or more departures between 7 and 10 am on a weekday (about one every 15 minutes, all routes and directions together), or a rail station with 6 or more.</li>
+          <li>Coverage is measured on a grid of points across each area, assuming people are spread evenly inside it. Large areas with a small built-up part will look less covered than they are.</li>
+          <li><b>Need</b> averages four standardised measures: share aged 65+, share aged 0–14, poverty incidence and lower median income. <b>Service</b> combines frequent-service coverage (60%) and weekday departures per 1,000 residents (40%). Both are ranked among areas inside the open-data networks and split into thirds; <b>priority</b> means the top third for need and the bottom third for service.</li>
+          <li>Timetables come from the official GTFS files on data.gov.my (Prasarana bus and rail, KTMB, BAS.MY), read weekly. They show planned service; the History tab shows what actually ran. Express, stage and private buses outside these feeds are not included.</li>
+        </ul></details>
     </div>
 
     <div class="pane about" id="p-about" role="tabpanel" hidden>
@@ -855,7 +899,8 @@ $('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'Resu
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   curTab=b.dataset.tab;
   document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
-  ['pulse','routes','veh','flood','hist','about'].forEach(t=>$('p-'+t).hidden=t!==curTab);
+  ['pulse','routes','veh','flood','hist','ppl','about'].forEach(t=>$('p-'+t).hidden=t!==curTab);
+  if(curTab==='ppl'){pplLayer.addTo(map);stopLayer.addTo(map);if(PP.ready)drawPeople();else loadPeople()}else{map.removeLayer(pplLayer);map.removeLayer(stopLayer)}
   if(curTab==='hist'){histLayer.addTo(map);if($('hFmap').checked)histFloodLayer.addTo(map);if(!H.idx||H.net!==feed.k){H.net=feed.k;loadHist()}else drawHist()}else{map.removeLayer(histLayer);map.removeLayer(histFloodLayer)}
   if(curTab==='flood')drawFlood();
   if(curTab==='routes')drawRoutes();if(curTab==='veh')drawVeh();if(curTab==='pulse')drawSpark();
@@ -1258,6 +1303,156 @@ $('hGeo').onclick=()=>{
     features:H.cells.map(c=>({type:'Feature',geometry:{type:'Polygon',coordinates:[[[c.j*c.deg,c.i*c.deg],[(c.j+1)*c.deg,c.i*c.deg],[(c.j+1)*c.deg,(c.i+1)*c.deg],[c.j*c.deg,(c.i+1)*c.deg],[c.j*c.deg,c.i*c.deg]].map(p=>p.map(x=>+x.toFixed(6)))]},properties:{usual_kmh:+c.m.toFixed(1),readings:c.n}}))}),'application/geo+json');
 };
 setInterval(()=>{if(curTab==='hist'&&!H.loading)loadHist()},600000);
+
+/* =====================================================================
+   PEOPLE: who is served (Census 2020 by DUN / W.P. parliamentary seat
+   + official timetables, weekday departures per stop)
+   ===================================================================== */
+const PP={dun:null,stops:null,meta:null,loading:false,err:'',ready:false,list:[],metric:'gap',sel:null};
+map.createPane('people').style.zIndex=300;
+const pplLayer=L.layerGroup(),stopLayer=L.layerGroup();
+const BIV=[['#e8e8e8','#ace4e4','#5ac8c8'],['#dfb0d6','#a5add3','#5698b9'],['#be64ac','#8c62aa','#3b4994']]; // [need][service]
+const RAMP=['#f1eef6','#bdc9e1','#74a9cf','#2b8cbe','#045a8d'];
+const METRICS={
+  gap:{t:'Need against service (equity)'},
+  freq:{t:'Share of area near frequent service',v:d=>d.s?d.s.cf*100:null,f:v=>Math.round(v)+'%'},
+  dep:{t:'Weekday departures per 1,000 residents',v:d=>d.s?d.s.dpk:null,f:v=>v.toFixed(v<10?1:0)},
+  dens:{t:'People per km²',v:d=>d.p.area?d.p.pop/d.p.area:null,f:v=>Math.round(v).toLocaleString()},
+  a65:{t:'Aged 65 and over, %',v:d=>d.p.a65,f:v=>v.toFixed(1)+'%'},
+  a014:{t:'Children 0–14, %',v:d=>d.p.a014,f:v=>v.toFixed(1)+'%'},
+  pov:{t:'Poverty incidence, %',v:d=>d.p.pov,f:v=>v.toFixed(1)+'%'},
+  inc:{t:'Median household income, RM a month',v:d=>d.p.inc,f:v=>'RM '+Math.round(v).toLocaleString(),rev:true}
+};
+async function loadPeople(){
+  if(PP.loading||PP.ready)return;PP.loading=true;$('ppState').textContent='Loading census areas and timetables…';
+  try{
+    const [d,s]=await Promise.all([
+      fetch('data/dun2020.json').then(r=>{if(!r.ok)throw new Error('Census file missing ('+r.status+')');return r.json()}),
+      fetch(ARCH+'stops.json?t='+Math.floor(Date.now()/3.6e6)).then(r=>r.ok?r.json():null).catch(()=>null)
+    ]);
+    PP.dun=d.f.map(f=>{
+      const polys=f.g.map(P=>P.map(a=>{const o=[];let x=0,y=0;for(let i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];o.push([y/1e4,x/1e4])}return o}));
+      let s=90,w=180,n=-90,e=-180;for(const P of polys)for(const[la,lo]of P[0]){if(la<s)s=la;if(la>n)n=la;if(lo<w)w=lo;if(lo>e)e=lo}
+      return{p:f.p,polys,bb:[s,w,n,e]};
+    });
+    PP.meta=s;PP.stops=s?s.stops:[];
+    $('ppState').textContent='Working out coverage for '+PP.dun.length+' areas…';
+    await new Promise(r=>setTimeout(r,30));
+    computePeople();PP.ready=true;
+  }catch(e){PP.err=e instanceof TypeError?'Could not load the census or timetable files.':e.message}
+  PP.loading=false;drawPeople();
+}
+function pip(la,lo,polys){
+  let inside=false;
+  for(const P of polys)for(const R of P){for(let i=0,j=R.length-1;i<R.length;j=i++){const yi=R[i][0],xi=R[i][1],yj=R[j][0],xj=R[j][1];
+    if(((yi>la)!==(yj>la))&&(lo<(xj-xi)*(la-yi)/(yj-yi)+xi))inside=!inside}}
+  return inside;
+}
+function computePeople(){
+  const SH=new Map(),HS=0.01;
+  for(const s of PP.stops){const k=Math.floor(s[1]/HS)+'_'+Math.floor(s[2]/HS);(SH.get(k)||SH.set(k,[]).get(k)).push(s)}
+  const near=(la,lo)=>{ // returns [any, frequent]
+    const ci=Math.floor(la/HS),cj=Math.floor(lo/HS),kx=111320*Math.cos(la*Math.PI/180);let any=false,fr=false;
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L2=SH.get((ci+a)+'_'+(cj+b));if(!L2)continue;
+      for(const s of L2){const dy=(s[1]-la)*110574,dx=(s[2]-lo)*kx,d2=dx*dx+dy*dy,rail=s[3]===1;
+        if(rail?d2<=640000:d2<=160000){any=true;if(rail?s[5]>=6:s[5]>=12){fr=true;return[true,true]}}}}
+    return[any,fr];
+  };
+  for(const d of PP.dun){
+    const[s,w,n,e]=d.bb,pad=0.008;
+    const st=PP.stops.filter(x=>x[1]>=s-pad&&x[1]<=n+pad&&x[2]>=w-pad&&x[2]<=e+pad);
+    if(!st.length){d.s=null;continue}
+    const inS=st.filter(x=>x[1]>=s&&x[1]<=n&&x[2]>=w&&x[2]<=e&&pip(x[1],x[2],d.polys));
+    const area=(n-s)*(e-w),step=Math.max(0.0018,Math.sqrt(area/450));let tot=0,ca=0,cf=0;
+    for(let la=s+step/2;la<n;la+=step)for(let lo=w+step/2;lo<e;lo+=step){if(!pip(la,lo,d.polys))continue;tot++;const[a,f]=near(la,lo);if(a)ca++;if(f)cf++}
+    const dep=inS.reduce((t,x)=>t+x[4],0),peak=inS.reduce((t,x)=>t+x[5],0);
+    d.s={n:inS.length,rail:inS.filter(x=>x[3]===1).length,dep,peak,dpk:d.p.pop?dep/d.p.pop*1000:0,ca:tot?ca/tot:0,cf:tot?cf/tot:0,samples:tot};
+  }
+  // need and service scores among areas inside the networks
+  const net=PP.dun.filter(d=>d.s&&d.s.n>0);
+  const z=(arr,f)=>{const v=arr.map(f),m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;return v.map(x=>(x-m)/sd)};
+  const za=z(net,d=>d.p.a65??0),zc=z(net,d=>d.p.a014??0),zp=z(net,d=>d.p.pov??0),zi=z(net,d=>-Math.log(d.p.inc||1));
+  net.forEach((d,i)=>d.needRaw=(za[i]+zc[i]+zp[i]+zi[i])/4);
+  const rank=(arr,f)=>{const s=[...arr].sort((a,b)=>f(a)-f(b));s.forEach((d,i)=>d._r=(i+.5)/s.length);return arr.map(d=>d._r)};
+  const nr=rank(net,d=>d.needRaw);net.forEach((d,i)=>d.need=nr[i]);
+  const cr=rank(net,d=>d.s.cf),dr=rank(net,d=>d.s.dpk);net.forEach((d,i)=>d.svcRaw=.6*cr[i]+.4*dr[i]);
+  const sr=rank(net,d=>d.svcRaw);net.forEach((d,i)=>{d.svc=sr[i];d.nT=Math.min(2,Math.floor(d.need*3));d.sT=Math.min(2,Math.floor(d.svc*3))});
+  PP.net=net;
+}
+const ppName=d=>d.p.dun.replace(/^N\.\d+\s*/,'').replace(/^P\.\d+\s*/,'').replace(' (parliamentary seat)','');
+function ppColor(d){
+  if(PP.metric==='gap')return d.need==null?null:BIV[d.nT][d.sT];
+  const M=METRICS[PP.metric],v=M.v(d);if(v==null)return null;
+  const b=PP.breaks;let k=0;while(k<4&&v>b[k])k++;return RAMP[M.rev?4-k:k];
+}
+function drawPeopleMap(){
+  pplLayer.clearLayers();if(!PP.ready||!$('ppMap').checked)return;
+  for(const d of PP.dun){
+    const c=ppColor(d),out=PP.metric==='gap'||PP.metric==='freq'||PP.metric==='dep'?!d.s||!d.s.n:false;
+    L.polygon(d.polys,{pane:'people',color:'#fff',weight:.8,fillColor:out?'#9aa3ad':(c||'#9aa3ad'),fillOpacity:out?.12:.62})
+      .on('click',e=>{PP.sel=d;L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(ppPop(d)).openOn(map)}).addTo(pplLayer);
+  }
+  drawStopsLayer();
+}
+function drawStopsLayer(){
+  stopLayer.clearLayers();if(!PP.ready||!$('ppStops').checked||map.getZoom()<13)return;
+  const b=map.getBounds();
+  for(const s of PP.stops){if(!b.contains([s[1],s[2]]))continue;const rail=s[3]===1,fr=rail?s[5]>=6:s[5]>=12;
+    L.circleMarker([s[1],s[2]],{pane:'people',radius:rail?6:3.5,color:'#fff',weight:1,fillColor:rail?'#11151a':fr?'#2f63f0':'#98a1ab',fillOpacity:.95})
+      .bindTooltip((s[7]||'Stop')+' · '+s[4]+' departures a weekday, '+s[5]+' between 7 and 10 am').addTo(stopLayer)}
+}
+function ppPop(d){
+  const p=d.p,row=(a,b)=>b==null?'':'<tr><td>'+esc(a)+'</td><td>'+esc(b)+'</td></tr>',pc=v=>v==null?null:Math.round(v*100)+'%';
+  let live=0;for(const v of V.values())if(nowS()-v.ts<=600&&v.lat>=d.bb[0]&&v.lat<=d.bb[2]&&v.lon>=d.bb[1]&&v.lon<=d.bb[3]&&pip(v.lat,v.lon,d.polys))live++;
+  const cls=d.need==null?'Outside the open-data transit networks':['Low','Medium','High'][d.nT]+' need · '+['low','medium','high'][d.sT]+' service';
+  return'<div class="pop"><b>'+esc(ppName(d))+'</b><span class="hint">'+esc(p.par+' · '+p.state)+'</span><table>'+
+    row('Population (2020)',Math.round(p.pop).toLocaleString())+row('People per km²',p.area?Math.round(p.pop/p.area).toLocaleString():null)+
+    row('Aged 65+ / 0–14',p.a65+'% / '+p.a014+'%')+row('Median household income',p.inc?'RM '+Math.round(p.inc).toLocaleString():null)+row('Poverty incidence',p.pov==null?null:p.pov+'%')+
+    (d.s?row('Near any stop',pc(d.s.ca))+row('Near frequent service',pc(d.s.cf))+row('Stops / rail stations',d.s.n+' / '+d.s.rail)+row('Weekday departures',d.s.dep.toLocaleString())+row('Per 1,000 residents',d.s.dpk.toFixed(1)):row('Timetabled service','none in the open data'))+
+    (d.need!=null?row('Need (rank)',Math.round(d.need*100)+' of 100')+row('Service (rank)',Math.round(d.svc*100)+' of 100'):'')+
+    row('Live vehicles inside now',live)+'</table><p style="margin-top:6px;font-weight:600">'+esc(cls)+'</p></div>';
+}
+function drawPeople(){
+  if(!$('p-ppl'))return;
+  if(PP.err){$('ppState').textContent=PP.err;return}
+  if(!PP.ready){if(!PP.loading)$('ppState').textContent='Open this tab to load the census areas.';return}
+  const m=PP.meta;
+  $('ppState').textContent=m?'Census 2020 for '+PP.dun.length+' areas. Timetables for '+m.reference_day+' (a weekday), '+PP.stops.length.toLocaleString()+' stops, read '+m.generated.slice(0,10)+'.'+(Object.values(m.feeds).some(f=>f.error)?' Some timetables could not be read: '+Object.entries(m.feeds).filter(([,f])=>f.error).map(([k])=>k).join(', ')+'.':''):'Census loaded, but the timetables are not ready yet. The weekly timetable job writes them; try again in a few minutes.';
+  // legend
+  if(PP.metric!=='gap'){const M=METRICS[PP.metric],vals=PP.dun.filter(d=>['freq','dep'].includes(PP.metric)?d.s&&d.s.n>0:true).map(M.v).filter(v=>v!=null).sort((a,b)=>a-b);
+    PP.breaks=[.2,.4,.6,.8].map(q=>vals[Math.floor(q*(vals.length-1))])}
+  if(PP.metric==='gap'){
+    $('ppLeg').innerHTML='<div class="biv">'+[2,1,0].map(n=>[0,1,2].map(s=>'<i style="background:'+BIV[n][s]+'"></i>').join('')).join('')+'</div><div class="bivt"><span>↑ more need</span><span>more service →</span><span><i style="background:'+BIV[2][0]+'"></i> priority: high need, low service</span></div>';
+  }else{
+    const M=METRICS[PP.metric],b=PP.breaks||[];
+    $('ppLeg').innerHTML='<div class="ramp">'+(M.rev?[...RAMP].reverse():RAMP).map(c=>'<i style="background:'+c+'"></i>').join('')+'</div><div class="zlab" style="width:200px"><span>'+(b[0]!=null?'≤ '+esc(M.f(b[0])):'')+'</span><span>'+(b[3]!=null?'> '+esc(M.f(b[3])):'')+'</span></div>';
+  }
+  // summary for the view
+  const bnd=map.getBounds(),vis=(PP.net||[]).filter(d=>bnd.contains([(d.bb[0]+d.bb[2])/2,(d.bb[1]+d.bb[3])/2]));
+  const pop=vis.reduce((t,d)=>t+d.p.pop,0),pa=vis.reduce((t,d)=>t+d.p.pop*d.s.ca,0),pf=vis.reduce((t,d)=>t+d.p.pop*d.s.cf,0);
+  const pri=vis.filter(d=>d.nT===2&&d.sT===0).sort((a,b)=>b.p.pop*(1-b.s.cf)-a.p.pop*(1-a.s.cf));
+  $('ppPop').textContent=pop?Math.round(pop).toLocaleString():'–';
+  $('ppAny').textContent=pop?Math.round(pa/pop*100)+'%':'–';$('ppFreq').textContent=pop?Math.round(pf/pop*100)+'%':'–';
+  $('ppPri').textContent=pri.length;
+  $('ppSumTxt').textContent=vis.length?'In this view: '+vis.length+' areas served by the open-data networks. Around '+Math.round((pop-pf)).toLocaleString()+' people live more than a short walk from frequent service; '+pri.length+' area'+(pri.length===1?' is':'s are')+' high need with low service, home to '+Math.round(pri.reduce((t,d)=>t+d.p.pop,0)).toLocaleString()+' people.':'Move the map over a city with open-data buses (Klang Valley, Penang, Johor Bahru, Kuching, Melaka, Ipoh, Seremban, Kota Bharu, Kuala Terengganu, Alor Setar, Kangar).';
+  const list=(pri.length?pri:vis.filter(d=>d.nT>=1).sort((a,b)=>(b.need-b.svc)-(a.need-a.svc))).slice(0,12);PP.list=list;
+  $('ppListT').textContent=pri.length?'Priority areas: high need, low service':'Largest gaps between need and service';
+  $('ppList').innerHTML=list.length?list.map((d,i)=>'<tr class="click" data-i="'+i+'"><td><span class="chip" style="--c:'+BIV[d.nT][d.sT]+'"><i></i>'+esc(ppName(d))+'</span><br><span class="hint">'+esc(d.p.state)+'</span></td><td class="num">'+Math.round(d.p.pop/1000)+'k</td><td class="num">'+Math.round(d.s.cf*100)+'%</td><td class="num">'+Math.round(d.need*100)+'</td></tr>').join('')
+    :'<tr><td colspan="4" class="hint">No area to list in this view.</td></tr>';
+  drawPeopleMap();
+}
+$('ppMetric').innerHTML=Object.entries(METRICS).map(([k,m])=>'<option value="'+k+'">'+esc(m.t)+'</option>').join('');
+$('ppMetric').onchange=e=>{PP.metric=e.target.value;drawPeople()};
+$('ppMap').onchange=drawPeopleMap;$('ppStops').onchange=drawStopsLayer;
+$('ppList').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const d=PP.list[+tr.dataset.i];map.fitBounds([[d.bb[0],d.bb[1]],[d.bb[2],d.bb[3]]]);
+  setTimeout(()=>L.popup({maxWidth:320}).setLatLng([(d.bb[0]+d.bb[2])/2,(d.bb[1]+d.bb[3])/2]).setContent(ppPop(d)).openOn(map),400)};
+map.on('moveend',()=>{if(curTab==='ppl'&&PP.ready){drawPeople()}});
+const ppRows=()=>PP.dun.map(d=>({code:d.p.code,state:d.p.state,parlimen:d.p.par,area_name:d.p.dun,population_2020:d.p.pop,area_km2:d.p.area,people_per_km2:d.p.area?Math.round(d.p.pop/d.p.area):'',aged_65_plus_pct:d.p.a65,aged_0_14_pct:d.p.a014,median_income_rm:d.p.inc,poverty_pct:d.p.pov,household_size:d.p.hhs,
+  stops:d.s?d.s.n:0,rail_stations:d.s?d.s.rail:0,weekday_departures:d.s?d.s.dep:0,departures_per_1000:d.s?+d.s.dpk.toFixed(2):0,share_near_any_stop:d.s?+d.s.ca.toFixed(3):0,share_near_frequent:d.s?+d.s.cf.toFixed(3):0,
+  need_rank:d.need==null?'':+d.need.toFixed(3),service_rank:d.svc==null?'':+d.svc.toFixed(3),class:d.need==null?'outside networks':['low','medium','high'][d.nT]+' need / '+['low','medium','high'][d.sT]+' service'}));
+$('ppCsv').onclick=()=>{if(!PP.ready)return;const R=ppRows(),h=Object.keys(R[0]);dl('who-is-served_'+stamp()+'.csv',h.join(',')+'\n'+R.map(r=>h.map(k=>csvq(r[k])).join(',')).join('\n'),'text/csv')};
+$('ppGeo').onclick=()=>{if(!PP.ready)return;const R=ppRows();
+  dl('who-is-served_'+stamp()+'.geojson',JSON.stringify({type:'FeatureCollection',features:PP.dun.map((d,i)=>({type:'Feature',properties:R[i],geometry:{type:'MultiPolygon',coordinates:d.polys.map(P=>P.map(r=>r.map(([la,lo])=>[lo,la])))}}))}),'application/geo+json')};
 
 setFeed(S.feed);
 setInterval(tick,1000);tick();

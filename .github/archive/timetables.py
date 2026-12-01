@@ -88,18 +88,46 @@ def process(k, buf, day):
     for r in rows(z, "trips.txt"):
         if r.get("service_id") in on:
             trips[r["trip_id"]] = r.get("route_id", "")
-    if not trips and on:
-        note = (note + "; " if note else "") + "no trips matched the services"
+    if not trips:
+        # the calendar does not match the trips: count every trip once
+        svc = {}
+        for r in rows(z, "trips.txt"):
+            trips[r["trip_id"]] = r.get("route_id", "")
+            svc[r.get("service_id")] = svc.get(r.get("service_id"), 0) + 1
+        note = (note + "; " if note else "") + "calendar does not match trips (%d services, e.g. %s; active %s); all trips counted" % (
+            len(svc), list(svc)[:3], sorted(on)[:3])
+    # headway-based timetables (frequencies.txt): trip runs every headway_secs between start and end
+    freq = {}
+    for r in rows(z, "frequencies.txt"):
+        tid = r.get("trip_id")
+        if tid in trips:
+            a, e, h = secs(r.get("start_time", "")), secs(r.get("end_time", "")), int(float(r.get("headway_secs") or 0))
+            if a is not None and e is not None and h > 0 and e > a:
+                freq.setdefault(tid, []).append((a, e, h))
+    first = {}
+    if freq:
+        for r in rows(z, "stop_times.txt"):
+            tid = r.get("trip_id")
+            if tid in freq:
+                t = secs(r.get("departure_time") or r.get("arrival_time") or "")
+                if t is not None and (tid not in first or t < first[tid]):
+                    first[tid] = t
+        note = (note + "; " if note else "") + "%d trips are headway-based (frequencies.txt)" % len(freq)
     dep, peak, routes, rail = {}, {}, {}, {}
     for r in rows(z, "stop_times.txt"):
-        rid = trips.get(r.get("trip_id"))
+        tid = r.get("trip_id")
+        rid = trips.get(tid)
         if rid is None:
             continue
         sid = r.get("stop_id")
         t = secs(r.get("departure_time") or r.get("arrival_time") or "")
-        dep[sid] = dep.get(sid, 0) + 1
-        if t is not None and 7 * 3600 <= t < 10 * 3600:
-            peak[sid] = peak.get(sid, 0) + 1
+        if tid in freq and t is not None:
+            off = t - first.get(tid, t)
+            times = [a + k * h + off for a, e, h in freq[tid] for k in range(int((e - a) // h) + 1) if a + k * h < e or k == 0]
+        else:
+            times = [t]
+        dep[sid] = dep.get(sid, 0) + len(times)
+        peak[sid] = peak.get(sid, 0) + sum(1 for x in times if x is not None and 7 * 3600 <= x < 10 * 3600)
         routes.setdefault(sid, set()).add(rid)
         if rtype.get(rid, "3") not in ("3", "700", "702", "704", "715"):
             rail[sid] = True
