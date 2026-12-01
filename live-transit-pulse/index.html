@@ -117,7 +117,10 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
 .cats.c4 .cat b{font-size:19px;gap:5px}
 .cats.c4 .cat b::before{width:8px;height:8px}
 .warn{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
-.tabs button{font-size:14px;padding:0 4px}
+.tabs button{font-size:13.5px;padding:0 2px}
+.hbody{display:flex;flex-direction:column;gap:18px}
+.hbody[hidden]{display:none}
+.hleg .chip{white-space:nowrap;font-size:12px}
 .zramp{height:8px;width:140px;border-radius:9px;background:linear-gradient(90deg,#d7301f,#fc8d59,#fee08b,#91cf60,#1a9850);margin:3px 0}
 .zlab{display:flex;justify-content:space-between;width:140px;color:var(--mut)}
 .banner{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:600;max-width:min(560px,calc(100% - 24px));background:var(--card);border:1px solid var(--rule);border-left:4px solid var(--stop);border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:8px}
@@ -168,6 +171,7 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
       <button role="tab" id="t-routes" aria-selected="false" data-tab="routes">Routes</button>
       <button role="tab" id="t-veh" aria-selected="false" data-tab="veh">Vehicles</button>
       <button role="tab" id="t-flood" aria-selected="false" data-tab="flood">Flood</button>
+      <button role="tab" id="t-hist" aria-selected="false" data-tab="hist">History</button>
       <button role="tab" id="t-about" aria-selected="false" data-tab="about">About</button>
     </div>
 
@@ -290,6 +294,59 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
       <p class="hint">This is a monitoring aid, not an official warning. For official flood warnings and evacuation centres, see <a href="https://publicinfobanjir.water.gov.my" target="_blank" rel="noopener">Public Infobanjir (JPS)</a> and <a href="https://www.met.gov.my" target="_blank" rel="noopener">MET Malaysia</a>.</p>
     </div>
 
+    <div class="pane" id="p-hist" role="tabpanel" hidden>
+      <div class="score"><p class="sub">History archive</p><p id="hState">Loading the archive…</p>
+        <div class="btns" style="align-items:center"><label class="hint" style="display:flex;align-items:center;gap:8px">Period
+          <select id="hPeriod" class="search" style="width:auto;min-height:40px"><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option></select></label>
+          <button class="btn" id="hReload" type="button">Refresh</button></div>
+      </div>
+      <div id="hBody" class="hbody" hidden>
+        <div class="cats">
+          <div class="cat" style="--c:var(--fast)"><b id="hAvg">–</b><span>Usual running speed, km/h</span></div>
+          <div class="cat" style="--c:var(--mov)"><b id="hMov">–</b><span>Share moving 10 km/h +</span></div>
+          <div class="cat" style="--c:var(--pink)"><b id="hAct">–</b><span>Vehicles in service, average</span></div>
+          <div class="cat" style="--c:#3182bd"><b id="hRain">–</b><span>Speed in rain</span></div>
+        </div>
+        <p class="hint"><span id="hCover"></span> <span id="hRainTxt"></span></p>
+        <div>
+          <p class="sub">Typical week · average running speed by day and hour</p>
+          <div class="fig" id="hWeekFig" style="height:170px"><svg id="hWeek" role="img" aria-label="Average speed by weekday and hour"></svg></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12px;margin-top:6px" class="hleg">
+            <span class="chip" style="--c:#d7301f"><i></i>under 10</span><span class="chip" style="--c:#fc8d59"><i></i>10–15</span><span class="chip" style="--c:#fee08b"><i></i>15–20</span><span class="chip" style="--c:#91cf60"><i></i>20–25</span><span class="chip" style="--c:#1a9850"><i></i>25 + km/h</span></div>
+        </div>
+        <div>
+          <p class="sub">Speed through the day · weekdays (blue), weekends (pink)</p>
+          <div class="fig" id="hProfFig" style="height:150px"><svg id="hProf" role="img" aria-label="Average speed by hour, weekdays and weekends"></svg></div>
+        </div>
+        <div>
+          <p class="sub" style="margin-bottom:6px">Slowest routes at peak (7–10 am, 5–8 pm)</p>
+          <table><thead><tr><th>Route</th><th class="num">Peak km/h</th><th class="num">Off-peak</th><th class="num">Change</th></tr></thead><tbody id="hRoutes"></tbody></table>
+        </div>
+        <div>
+          <p class="sub" style="margin-bottom:6px">Recurring slow spots</p>
+          <label class="hint" style="display:flex;align-items:center;gap:8px;margin-bottom:6px">Time of day
+            <select id="hBand" class="search" style="width:auto;min-height:40px"><option value="am">Morning peak 7–10 am</option><option value="mid">Midday 10 am–4 pm</option><option value="pm" selected>Evening peak 5–8 pm</option><option value="night">Night 8 pm–midnight</option><option value="all">All day</option></select></label>
+          <p class="hint" id="hBandTxt"></p>
+          <table><thead><tr><th>Usual speed</th><th>Location</th><th class="num">Readings</th></tr></thead><tbody id="hSlow"></tbody></table>
+        </div>
+        <div>
+          <p class="sub" style="margin-bottom:6px">Rivers above normal in the period (Malaysia-wide)</p>
+          <p class="hint" id="hFloodTxt"></p>
+          <table><tbody id="hFlood"></tbody></table>
+        </div>
+        <div class="tog">
+          <p class="sub">Map layers</p>
+          <label><input type="checkbox" id="hMap" checked> Usual speed per cell (time of day above)</label>
+          <label><input type="checkbox" id="hFmap"> Rivers that rose above normal</label>
+        </div>
+        <div>
+          <p class="sub" style="margin-bottom:8px">Download</p>
+          <div class="btns"><button class="btn" id="hCsv" type="button">Records (CSV)</button><button class="btn" id="hRcsv" type="button">Route speeds (CSV)</button><button class="btn" id="hGeo" type="button">Slow spots (GeoJSON)</button></div>
+        </div>
+      </div>
+      <p class="hint">Recorded every ~10 minutes by the lab's archive robot for Rapid Bus KL, MRT feeder, Rapid Penang, BAS.MY Johor Bahru and BAS.MY Kuching. Speeds are measured from each bus's movement over about 90 seconds.</p>
+    </div>
+
     <div class="pane about" id="p-about" role="tabpanel" hidden>
       <section>
         <h3>What this shows</h3>
@@ -332,6 +389,14 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
           <li><b>Slow zones</b> average every measured speed on a grid of about 500 m cells; cells need at least 3 readings. They grow more reliable the longer the page stays open.</li>
         </ul>
       </section>
+      <section>
+        <h3>History archive</h3>
+        <ul>
+          <li>A scheduled GitHub Actions job in the lab's <a href="https://github.com/noradila-vcal/vcalab-tools" target="_blank" rel="noopener">vcalab-tools repository</a> records Rapid Bus KL, MRT feeder, Rapid Penang, BAS.MY Johor Bahru and BAS.MY Kuching about every 10 minutes, with river levels and rainfall. It saves hourly summaries in the repository's <code>data</code> branch, which the History tab reads.</li>
+          <li>Each record takes two snapshots about 90 seconds apart and measures each bus's speed from them. GitHub may delay scheduled jobs at busy times, so records are roughly, not exactly, every 10 minutes.</li>
+          <li>GitHub pauses scheduled jobs in a repository with no activity for 60 days. If the History tab says the recorder seems paused, open the repository's Actions tab, choose <b>Live Transit Pulse archive</b> and click <b>Enable workflow</b>.</li>
+        </ul>
+      </section>
       <section class="set">
         <h3>Connection</h3>
         <label>How to reach the feed
@@ -345,9 +410,9 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
           <input type="text" id="sCustom" placeholder="https://my-relay.example.workers.dev/?url={url}" spellcheck="false">
         </label>
         <label>Refresh every (seconds)
-          <input type="number" id="sEvery" min="15" max="300" step="5" value="30">
+          <input type="number" id="sEvery" min="30" max="300" step="5" value="30">
         </label>
-        <p class="hint">Browsers only let a page read another site's data if that site allows it. If data.gov.my does not, the tool passes the request through a relay. The public relay (corsproxy.io) sees only the feed address, never anything of yours. For teaching or long recordings, your own small relay is more reliable.</p>
+        <p class="hint">data.gov.my allows 4 requests a minute from each computer, so refreshing faster than every 30 seconds is not possible, and Seremban (two feeds) refreshes every minute. Browsers only let a page read another site's data if that site allows it. If data.gov.my does not, the tool passes the request through a relay. The public relay (corsproxy.io) sees only the feed address, never anything of yours. For teaching or long recordings, your own small relay is more reliable.</p>
         <div class="btns"><button class="btn" id="sApply" type="button">Apply and reconnect</button><button class="btn" id="sDemo" type="button">Try simulated demo</button></div>
       </section>
       <section>
@@ -401,6 +466,7 @@ const COL={fast:'#2f63f0',mov:'#14a39a',slow:'#ef9a2e',stop:'#e0483f',stale:'#98
 /* ---------- settings ---------- */
 const S={feed:'rapid-bus-kl',mode:'auto',custom:'',every:30,base:'Streets'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ltp-settings')||'{}'))}catch(e){}
+S.every=Math.max(30,+S.every||30);
 const save=()=>{try{localStorage.setItem('ltp-settings',JSON.stringify(S))}catch(e){}};
 const hashFeed=location.hash.slice(1);
 if(FEEDS.some(f=>f.k===hashFeed))S.feed=hashFeed;
@@ -704,7 +770,7 @@ async function poll(){
     banner('<b>Could not load live data for '+esc(feed.n)+'.</b><span>'+esc(blocked?'Your browser blocked the request or the network is down. Check your connection, or under About, choose a different way to reach the feed.':e.message)+'</span><div class="btns"><button class="btn pri" type="button" id="bRetry">Try again</button><button class="btn" type="button" id="bDemo">Show simulated demo</button></div>');
     $('bRetry').onclick=()=>{banner(null);nextAt=0;poll()};
     $('bDemo').onclick=()=>startDemo();
-  }finally{if(g===gen){busy=false;nextAt=Date.now()+S.every*1000}}
+  }finally{if(g===gen){busy=false;nextAt=Date.now()+Math.max(S.every,30*(demo?1:feed.p.length))*1000}}
 }
 function tick(){
   if(paused){status('','Paused');return}
@@ -724,6 +790,7 @@ function setFeed(k){
   feed=FEEDS.find(f=>f.k===k)||FEEDS[0];S.feed=feed.k;save();
   try{history.replaceState(null,'','#'+feed.k)}catch(e){}
   demo=false;reset();map.setView(feed.c,feed.z);nextAt=0;status('','Connecting…');redraw();
+  if(curTab==='hist'){H.net=feed.k;loadHist()}
 }
 
 /* ---------- simulated demo ---------- */
@@ -788,7 +855,8 @@ $('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'Resu
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   curTab=b.dataset.tab;
   document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
-  ['pulse','routes','veh','flood','about'].forEach(t=>$('p-'+t).hidden=t!==curTab);
+  ['pulse','routes','veh','flood','hist','about'].forEach(t=>$('p-'+t).hidden=t!==curTab);
+  if(curTab==='hist'){histLayer.addTo(map);if($('hFmap').checked)histFloodLayer.addTo(map);if(!H.idx||H.net!==feed.k){H.net=feed.k;loadHist()}else drawHist()}else{map.removeLayer(histLayer);map.removeLayer(histFloodLayer)}
   if(curTab==='flood')drawFlood();
   if(curTab==='routes')drawRoutes();if(curTab==='veh')drawVeh();if(curTab==='pulse')drawSpark();
 });
@@ -807,7 +875,7 @@ $('oZones').onchange=e=>{if(e.target.checked){zoneLayer.addTo(map);drawZones()}e
 $('sMode').value=S.mode;$('sCustom').value=S.custom;$('sEvery').value=S.every;
 const showCustom=()=>{$('sCustomL').style.display=$('sMode').value==='custom'?'':'none'};showCustom();$('sMode').onchange=showCustom;
 $('sApply').onclick=()=>{
-  S.mode=$('sMode').value;S.custom=$('sCustom').value.trim();S.every=Math.min(300,Math.max(15,+$('sEvery').value||30));$('sEvery').value=S.every;save();
+  S.mode=$('sMode').value;S.custom=$('sCustom').value.trim();S.every=Math.min(300,Math.max(30,+$('sEvery').value||30));$('sEvery').value=S.every;save();
   connUsed='–';const k=$('feed').value==='demo'?S.feed:$('feed').value;$('feed').value=k;setFeed(k);
 };
 $('sDemo').onclick=startDemo;
@@ -1037,6 +1105,159 @@ setInterval(()=>{const n=nowS();
   if(n-FW.at.grid>600)loadGrid();if(n-FW.at.flood>900)loadFlood();if(n-FW.at.radar>600)loadRadar();if(n-FW.at.warn>1800)loadWarn();
   if(curTab==='flood')drawFlood();},60000);
 loadFlood();loadRadar();loadWarn();
+
+/* =====================================================================
+   HISTORY (archive written every ~10 min by GitHub Actions to the data branch)
+   ===================================================================== */
+const ARCH='https://raw.githubusercontent.com/noradila-vcal/vcalab-tools/data/archive/';
+const H={idx:null,cache:new Map(),days:[],flood:[],loading:false,err:'',cells:[],sel:null};
+map.createPane('hist').style.zIndex=380;
+const histLayer=L.layerGroup(),histFloodLayer=L.layerGroup();
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],ORDER=[1,2,3,4,5,6,0];
+const BANDS={all:[0,23,'all day'],am:[7,9,'7–10 am'],mid:[10,15,'10 am–4 pm'],pm:[17,19,'5–8 pm'],night:[20,23,'8 pm–midnight']};
+const spdCol=s=>s==null?'#d9dde1':s<10?'#d7301f':s<15?'#fc8d59':s<20?'#fee08b':s<25?'#91cf60':'#1a9850';
+async function aj(path,fresh){
+  const url=ARCH+path+(fresh?'?t='+Date.now():'');
+  if(!fresh&&H.cache.has(url))return H.cache.get(url);
+  const r=await fetch(url,{cache:fresh?'no-store':'default'});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error('Archive error '+r.status);
+  const j=await r.json();if(!fresh)H.cache.set(url,j);return j;
+}
+async function loadHist(){
+  if(H.loading)return;H.loading=true;H.err='';
+  const k=feed.k,n=+$('hPeriod').value;
+  $('hState').textContent='Loading the archive…';
+  try{
+    H.idx=await aj('index.json',true);
+    const net=H.idx?.networks?.[k],days=(net?.days||[]).slice(-n),fdays=(H.idx?.flood_days||[]).slice(-n);
+    let done=0;const tot=days.length+fdays.length;
+    const prog=()=>{$('hState').textContent='Loading '+(++done)+' of '+tot+' days…'};
+    H.days=(await Promise.all(days.map(d=>aj(k+'/'+d+'.json').then(x=>{prog();return x}).catch(()=>null)))).filter(Boolean);
+    H.flood=(await Promise.all(fdays.map(d=>aj('flood/'+d+'.json').then(x=>{prog();return x}).catch(()=>null)))).filter(Boolean);
+  }catch(e){H.err=e instanceof TypeError?'Could not reach the archive on GitHub.':e.message}
+  H.loading=false;drawHist();
+}
+const wd=d=>new Date(d+'T12:00:00+08:00').getDay();
+function histStats(){
+  const runs=[];for(const d of H.days)for(const r of d.runs||[])runs.push({date:d.date,dow:wd(d.date),h:+r[0].slice(0,2),t:r[0],act:r[1],meas:r[2],mov:r[3],avg:r[4],rain:r[5],wetn:r[6],weta:r[7]});
+  return runs;
+}
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function drawHist(){
+  if(!$('p-hist')||!feed)return;
+  const k=feed.k,net=H.idx?.networks?.[k],now=nowS();
+  // status line
+  if(H.err){$('hState').textContent=H.err;}
+  else if(!H.idx){$('hState').textContent='Loading the archive…';}
+  else if(!net){
+    const have=Object.entries(H.idx.networks||{}).map(([kk,v])=>v.name).join(', ');
+    $('hState').textContent=H.idx.updated?('This network is not archived. The archive records: '+(have||'nothing yet')+'. Choose one of those networks above.'):'The archive has started but has no data yet. The first records arrive within about 20 minutes of setup.';
+  }else{
+    const last=H.idx.updated?myt(H.idx.updated.replace('T',' ').slice(0,16)+':00'):null,er=H.idx.errors?.[k];
+    $('hState').textContent='Archive for '+net.name+': '+net.days.length+' day'+(net.days.length>1?'s':'')+' since '+net.days[0]+'. Last recorded '+(last?ago(now-last)+' ago':'–')+'.'+(er?' Last run problem: '+er:'')+(last&&now-last>3600?' The recorder seems paused; see About.':'');
+  }
+  const runs=histStats(),hasRuns=runs.length>0;
+  $('hBody').hidden=!hasRuns;
+  if(!hasRuns){histLayer.clearLayers();return}
+  // KPIs
+  const day=runs.filter(r=>r.h>=6&&r.h<=22);
+  const avg=mean(day.filter(r=>r.avg!=null).map(r=>r.avg)),mov=mean(day.filter(r=>r.mov!=null).map(r=>r.mov)),act=mean(day.map(r=>r.act));
+  const wetR=runs.filter(r=>r.wetn>=5&&r.weta!=null&&r.avg!=null),eff=wetR.length>=3?mean(wetR.map(r=>(r.weta-r.avg)/r.avg)):null;
+  $('hAvg').textContent=avg==null?'–':avg.toFixed(1);$('hMov').textContent=mov==null?'–':Math.round(mov*100)+'%';$('hAct').textContent=act==null?'–':Math.round(act);
+  $('hRain').textContent=eff==null?'–':(eff<0?Math.round(-eff*100)+'% slower':Math.round(eff*100)+'% faster');
+  $('hRainTxt').textContent=eff==null?'Not enough rainy spells recorded yet.':'Buses in raining areas compared with the network average at the same moment, over '+wetR.length+' rainy records.';
+  $('hCover').textContent=runs.length+' records over '+H.days.length+' day'+(H.days.length>1?'s':'')+', 6 am–11 pm.';
+  drawWeek(runs);drawProfile(runs);drawHRoutes();drawCells();drawHFlood();
+}
+function drawWeek(runs){
+  const svg=$('hWeek'),W=svg.clientWidth,Hh=svg.clientHeight;if(!W)return;
+  const h0=5,h1=23,nc=h1-h0+1,lw=34,cw=(W-lw)/nc,ch=(Hh-18)/7,g={};
+  for(const r of runs){if(r.avg==null||r.h<h0)continue;const key=r.dow+'_'+r.h;(g[key]||(g[key]=[])).push(r.avg)}
+  let s='';
+  ORDER.forEach((d,ri)=>{s+='<text x="0" y="'+(ri*ch+ch/2+4).toFixed(1)+'" font-size="11" fill="currentColor" opacity=".7">'+DOW[d]+'</text>';
+    for(let h=h0;h<=h1;h++){const v=g[d+'_'+h],m=v?mean(v):null;
+      s+='<rect x="'+(lw+(h-h0)*cw+1).toFixed(1)+'" y="'+(ri*ch+1).toFixed(1)+'" width="'+Math.max(1,cw-2).toFixed(1)+'" height="'+Math.max(1,ch-2).toFixed(1)+'" rx="2" fill="'+spdCol(m)+'"'+(m==null?' opacity=".35"':'')+'><title>'+DOW[d]+' '+h+':00 · '+(m==null?'no data':m.toFixed(1)+' km/h')+'</title></rect>'}});
+  for(let h=h0;h<=h1;h+=3)s+='<text x="'+(lw+(h-h0)*cw+cw/2).toFixed(1)+'" y="'+(Hh-3)+'" font-size="10.5" text-anchor="middle" fill="currentColor" opacity=".6">'+h+'</text>';
+  svg.innerHTML=s;
+}
+function drawProfile(runs){
+  const svg=$('hProf'),W=svg.clientWidth,Hh=svg.clientHeight;if(!W)return;
+  const by=(f)=>{const o=[];for(let h=5;h<=23;h++){const v=runs.filter(r=>r.h===h&&f(r)&&r.avg!=null).map(r=>r.avg);o.push(v.length?mean(v):null)}return o};
+  const wk=by(r=>r.dow>=1&&r.dow<=5),we=by(r=>r.dow===0||r.dow===6);
+  const mx=Math.max(30,...wk.filter(v=>v!=null),...we.filter(v=>v!=null)),x=i=>30+i*(W-40)/18,y=v=>Hh-20-(v/mx)*(Hh-34);
+  const line=(a,c)=>{let p='',on=false;a.forEach((v,i)=>{if(v==null){on=false;return}p+=(on?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);on=true});return p?'<path d="'+p+'" fill="none" stroke="'+c+'" stroke-width="2.2"/>':''};
+  let s='';for(const v of [0,10,20,30]){if(v>mx)continue;s+='<line x1="30" x2="'+(W-10)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'" stroke="currentColor" opacity=".1"/><text x="24" y="'+(y(v)+4).toFixed(1)+'" font-size="10.5" text-anchor="end" fill="currentColor" opacity=".6">'+v+'</text>'}
+  for(let h=5;h<=23;h+=3)s+='<text x="'+x(h-5).toFixed(1)+'" y="'+(Hh-4)+'" font-size="10.5" text-anchor="middle" fill="currentColor" opacity=".6">'+h+'</text>';
+  svg.innerHTML=s+line(wk,'#2f63f0')+line(we,'#d35ac5');
+}
+function routeAgg(){
+  const R={};
+  for(const d of H.days)for(const[r,hrs]of Object.entries(d.routes||{})){
+    const o=R[r]||(R[r]={route:r,pk:[0,0],op:[0,0],rep:0,mov:0,meas:0});
+    for(const[h,v]of Object.entries(hrs)){const hh=+h,pk=(hh>=7&&hh<=9)||(hh>=17&&hh<=19);
+      o.rep+=v[0];o.mov+=v[3];o.meas+=v[4];const t=pk?o.pk:o.op;if(hh>=6&&hh<=22){t[0]+=v[1];t[1]+=v[2]}}
+  }
+  return Object.values(R).map(o=>({...o,pks:o.pk[1]>=8?o.pk[0]/o.pk[1]:null,ops:o.op[1]>=8?o.op[0]/o.op[1]:null,movp:o.meas?o.mov/o.meas:null}));
+}
+function drawHRoutes(){
+  const rows=routeAgg().filter(r=>r.pks!=null||r.ops!=null);
+  rows.forEach(r=>r.drop=r.pks!=null&&r.ops!=null?(r.pks-r.ops)/r.ops:null);
+  rows.sort((a,b)=>(a.pks??a.ops??99)-(b.pks??b.ops??99));
+  H.routes=rows;
+  $('hRoutes').innerHTML=rows.length?rows.slice(0,15).map(r=>'<tr class="click" data-r="'+esc(r.route)+'"><td class="rid">'+esc(r.route)+'</td><td class="num">'+(r.pks==null?'–':r.pks.toFixed(1))+'</td><td class="num">'+(r.ops==null?'–':r.ops.toFixed(1))+'</td><td class="num">'+(r.drop==null?'–':(r.drop>0?'+':'')+Math.round(r.drop*100)+'%')+'</td></tr>').join('')
+    :'<tr><td colspan="4" class="hint">Routes need a few hours of records first.</td></tr>';
+}
+function drawCells(){
+  const band=BANDS[$('hBand').value],deg=H.idx?.cell_deg||CELL,C={};
+  for(const d of H.days)for(const[key,hrs]of Object.entries(d.cells||{}))for(const[h,v]of Object.entries(hrs)){
+    const hh=+h;if(hh<band[0]||hh>band[1])continue;const o=C[key]||(C[key]=[0,0]);o[0]+=v[0];o[1]+=v[1]}
+  const minN=Math.max(5,Math.round(H.days.length*2));
+  H.cells=Object.entries(C).filter(([,v])=>v[1]>=minN).map(([key,v])=>{const[i,j]=key.split('_').map(Number);return{i,j,lat:(i+.5)*deg,lon:(j+.5)*deg,deg,m:v[0]/v[1],n:v[1]}});
+  const slow=[...H.cells].sort((a,b)=>a.m-b.m).slice(0,10);H.slow=slow;
+  $('hSlow').innerHTML=slow.length?slow.map((c,ix)=>'<tr class="click" data-c="'+ix+'"><td><span class="chip" style="--c:'+spdCol(c.m)+'"><i></i>'+c.m.toFixed(1)+' km/h</span></td><td>'+esc(c.lat.toFixed(4)+', '+c.lon.toFixed(4))+'</td><td class="num">'+c.n+'</td></tr>').join('')
+    :'<tr><td colspan="3" class="hint">Slow spots need more records in this time band (at least '+minN+' speed readings per cell).</td></tr>';
+  histLayer.clearLayers();
+  if($('hMap').checked)for(const c of H.cells)L.rectangle([[c.i*c.deg,c.j*c.deg],[(c.i+1)*c.deg,(c.j+1)*c.deg]],{pane:'hist',stroke:true,weight:.5,color:spdCol(c.m),fillColor:spdCol(c.m),fillOpacity:.5})
+    .bindTooltip('Usual speed '+band[2]+': '+c.m.toFixed(1)+' km/h · '+c.n+' readings').addTo(histLayer);
+  $('hBandTxt').textContent='Usual bus speed per ~500 m cell, '+band[2]+', over the period.';
+}
+function drawHFlood(){
+  const S2={},tl=[];
+  for(const f of H.flood){for(const r of f.runs||[])tl.push({d:f.date,t:r[0],dg:r[1],w:r[2],a:r[3]});
+    for(const[id,s]of Object.entries(f.stations||{})){const o=S2[id]||(S2[id]={...s,id,days:0,worst:0,peak:null});o.days++;o.worst=Math.max(o.worst,s.worst);if(s.peak!=null&&(o.peak==null||s.peak>o.peak))o.peak=s.peak;o.hits=(o.hits||0)+s.hits.WARNING+s.hits.DANGER}}
+  const list=Object.values(S2).sort((a,b)=>b.worst-a.worst||b.days-a.days||b.hits-a.hits);H.hst=list;
+  const nm=['','','Alert','Warning','Danger'],cl=['','','#f2c200','#f57c00','#d50000'];
+  $('hFlood').innerHTML=list.length?list.slice(0,12).map((s,ix)=>'<tr class="click" data-f="'+ix+'"><td><span class="chip" style="--c:'+cl[s.worst]+'"><i></i>'+nm[s.worst]+'</span></td><td>'+esc(s.name)+'<br><span class="hint">'+esc([s.river,s.district,s.state].filter(Boolean).join(' · '))+'</span></td><td class="num">'+s.days+' d</td></tr>').join('')
+    :'<tr><td colspan="3" class="hint">'+(H.flood.length?'No river station went above normal in this period.':'No river records yet.')+'</td></tr>';
+  const mxD=Math.max(0,...tl.map(x=>x.dg)),mxW=Math.max(0,...tl.map(x=>x.w));
+  $('hFloodTxt').textContent=tl.length?'Highest at any one time in the period: '+mxD+' station'+(mxD===1?'':'s')+' at danger and '+mxW+' at warning, Malaysia-wide.':'';
+  histFloodLayer.clearLayers();
+  if($('hFmap').checked)for(const s of list)L.circleMarker([s.lat,s.lon],{pane:'hist',radius:5+Math.min(8,s.days),color:'#fff',weight:1.5,fillColor:cl[s.worst],fillOpacity:.85})
+    .bindTooltip(s.name+': '+nm[s.worst].toLowerCase()+' at worst, above normal on '+s.days+' day'+(s.days>1?'s':'')+(s.peak!=null?', peak '+s.peak.toFixed(2)+' m':'')).addTo(histFloodLayer);
+}
+$('hPeriod').onchange=loadHist;$('hReload').onclick=()=>{H.cache.clear();loadHist()};
+$('hBand').onchange=drawCells;
+$('hMap').onchange=()=>{if($('hMap').checked)histLayer.addTo(map);else map.removeLayer(histLayer);drawCells()};
+$('hFmap').onchange=()=>{if($('hFmap').checked)histFloodLayer.addTo(map);else map.removeLayer(histFloodLayer);drawHFlood()};
+$('hSlow').onclick=e=>{const tr=e.target.closest('tr[data-c]');if(!tr)return;const c=H.slow[+tr.dataset.c];map.setView([c.lat,c.lon],16)};
+$('hFlood').onclick=e=>{const tr=e.target.closest('tr[data-f]');if(!tr)return;const s=H.hst[+tr.dataset.f];map.setView([s.lat,s.lon],13)};
+$('hRoutes').onclick=e=>{const tr=e.target.closest('tr[data-r]');if(tr)selectRoute(tr.dataset.r===selRoute?null:tr.dataset.r)};
+new ResizeObserver(()=>{if(curTab==='hist'&&H.days.length){const r=histStats();drawWeek(r);drawProfile(r)}}).observe($('hWeekFig'));
+$('hCsv').onclick=()=>{
+  const hd='network,date,time_myt,vehicles_reporting,vehicles_measured,share_moving,avg_running_kmh,avg_rain_mm_h,vehicles_in_rain,avg_kmh_in_rain';
+  dl('transit-history_'+feed.k+'_'+stamp()+'.csv',hd+'\n'+histStats().map(r=>[feed.k,r.date,r.t,r.act,r.meas,r.mov,r.avg,r.rain,r.wetn,r.weta].map(csvq).join(',')).join('\n'),'text/csv');
+};
+$('hRcsv').onclick=()=>{
+  const hd='network,route_id,peak_avg_kmh,offpeak_avg_kmh,peak_vs_offpeak,share_moving,vehicle_reports';
+  dl('route-speeds_'+feed.k+'_'+stamp()+'.csv',hd+'\n'+(H.routes||routeAgg()).map(r=>[feed.k,r.route,r.pks==null?'':r.pks.toFixed(1),r.ops==null?'':r.ops.toFixed(1),r.drop==null?'':r.drop.toFixed(3),r.movp==null?'':r.movp.toFixed(3),r.rep].map(csvq).join(',')).join('\n'),'text/csv');
+};
+$('hGeo').onclick=()=>{
+  const band=$('hBand').value;
+  dl('usual-slow-spots_'+feed.k+'_'+band+'_'+stamp()+'.geojson',JSON.stringify({type:'FeatureCollection',properties:{network:feed.k,time_band:BANDS[band][2],days:H.days.map(d=>d.date)},
+    features:H.cells.map(c=>({type:'Feature',geometry:{type:'Polygon',coordinates:[[[c.j*c.deg,c.i*c.deg],[(c.j+1)*c.deg,c.i*c.deg],[(c.j+1)*c.deg,(c.i+1)*c.deg],[c.j*c.deg,(c.i+1)*c.deg],[c.j*c.deg,c.i*c.deg]].map(p=>p.map(x=>+x.toFixed(6)))]},properties:{usual_kmh:+c.m.toFixed(1),readings:c.n}}))}),'application/geo+json');
+};
+setInterval(()=>{if(curTab==='hist'&&!H.loading)loadHist()},600000);
 
 setFeed(S.feed);
 setInterval(tick,1000);tick();

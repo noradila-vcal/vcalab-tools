@@ -14,6 +14,7 @@ Free, browser-based urban analytics tools from the GRiSP Research Group, Univers
 | Gerik 2030 Flood adaptation digital twin | `gerik-flood-twin/` | `https://noradila-vcal.github.io/vcalab-tools/gerik-flood-twin/` |
 | Sultanahmet Crowd Twin (Istanbul) | `istanbul-crowd-twin/` | `https://noradila-vcal.github.io/vcalab-tools/istanbul-crowd-twin/` |
 | Live Transit Pulse | `live-transit-pulse/` | `https://noradila-vcal.github.io/vcalab-tools/live-transit-pulse/` |
+| Live Transit Pulse history archive (data, written automatically) | `data` branch, `archive/` | `https://raw.githubusercontent.com/noradila-vcal/vcalab-tools/data/archive/index.json` |
 
 
 
@@ -62,6 +63,14 @@ Open each address in Chrome or Edge, then on a phone, and run one small job from
 | Live Transit Pulse | Choose **Rapid Bus · Kuala Lumpur** › wait for buses to appear › after the second update (30 s) check the network pulse › open **Routes** and click a route › tick **Slow zones** › download **Positions (CSV)**. Open the **Flood** tab › check that river stations, the rain chart and the sources list show "updated" › tick **Rain now** to see the rain grid › download **Report (GeoJSON)**. If no bus data loads, choose **Simulated demo** to check the page itself | data.gov.my APIs (GTFS Realtime vehicle positions, JPS flood-warning river levels, MET Malaysia weather warnings), Open-Meteo (rainfall), RainViewer (radar), corsproxy.io (only if the browser blocks the direct request), Esri and OpenStreetMap basemap tiles, Leaflet (unpkg) |
 
 If a tool loads but shows no data, the outside service is usually the cause (temporarily down, or it changed its rules), not your files. Try again later.
+
+## The history archive (automatic)
+
+A scheduled job (**Actions** tab › **Live Transit Pulse archive**, file `.github/workflows/transit-archive.yml`) runs about every 10 minutes. It records bus speeds for Rapid Bus KL, MRT feeder, Rapid Penang, BAS.MY Johor Bahru and BAS.MY Kuching, plus JPS river levels and rainfall, into the `data` branch. The History tab in Live Transit Pulse reads it. Nothing needs doing day to day.
+
+- **If the History tab says the recorder seems paused:** GitHub pauses scheduled jobs after 60 days without activity in the repository. Open **Actions** › **Live Transit Pulse archive** › **Enable workflow**, or click **Run workflow** to record one snapshot now.
+- **To record other networks,** edit the `NETWORKS` list in `.github/archive/collect.py`. data.gov.my allows only 4 requests a minute, so each extra network adds about 30 seconds to every run; keep the list to about 6.
+- **Size:** about 0.5–1 MB a day across the five networks. The job keeps the data branch as a single commit, so the repository does not grow with every run.
 
 ## Good practice for a public site
 
