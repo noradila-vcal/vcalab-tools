@@ -386,6 +386,7 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
           <li><b>Areas:</b> state seats (DUN) from the 2020 Census by DOSM; Kuala Lumpur, Putrajaya and Labuan, which have no state seats, use their parliamentary seats.</li>
           <li><b>Near any stop:</b> within 400 m of a bus stop or 800 m of a rail station, in a straight line. <b>Near frequent service:</b> a bus stop with 12 or more departures between 7 and 10 am on a weekday (about one every 15 minutes, all routes and directions together), or a rail station with 6 or more.</li>
           <li>Coverage is measured on a grid of points across each area, assuming people are spread evenly inside it. Large areas with a small built-up part will look less covered than they are.</li>
+          <li><b>Compared areas</b> are built-up (500 people per km² or more) and reached by an urban bus or rail network. Rural areas and areas served only by KTMB stations are shown but not ranked.</li>
           <li><b>Need</b> averages four standardised measures: share aged 65+, share aged 0–14, poverty incidence and lower median income. <b>Service</b> combines frequent-service coverage (60%) and weekday departures per 1,000 residents (40%). Both are ranked among areas inside the open-data networks and split into thirds; <b>priority</b> means the top third for need and the bottom third for service.</li>
           <li>Timetables come from the official GTFS files on data.gov.my (Prasarana bus and rail, KTMB, BAS.MY), read weekly. They show planned service; the History tab shows what actually ran. Express, stage and private buses outside these feeds are not included.</li>
         </ul></details>
@@ -1309,6 +1310,7 @@ setInterval(()=>{if(curTab==='hist'&&!H.loading)loadHist()},600000);
    + official timetables, weekday departures per stop)
    ===================================================================== */
 const PP={dun:null,stops:null,meta:null,loading:false,err:'',ready:false,list:[],metric:'gap',sel:null};
+window.vcalPeople=PP; // for inspection from the browser console
 map.createPane('people').style.zIndex=300;
 const pplLayer=L.layerGroup(),stopLayer=L.layerGroup();
 const BIV=[['#e8e8e8','#ace4e4','#5ac8c8'],['#dfb0d6','#a5add3','#5698b9'],['#be64ac','#8c62aa','#3b4994']]; // [need][service]
@@ -1369,7 +1371,11 @@ function computePeople(){
     d.s={n:inS.length,rail:inS.filter(x=>x[3]===1).length,dep,peak,dpk:d.p.pop?dep/d.p.pop*1000:0,ca:tot?ca/tot:0,cf:tot?cf/tot:0,samples:tot};
   }
   // need and service scores among areas inside the networks
-  const net=PP.dun.filter(d=>d.s&&d.s.n>0);
+  // compare built-up areas reached by an urban network (KTMB stations alone do not count)
+  const ktmb=(PP.meta?.feed_keys||[]).indexOf('ktmb');
+  for(const d of PP.dun){const[s,w,n,e]=d.bb,pad=0.008;
+    d.urb=!!d.s&&d.p.area>0&&d.p.pop/d.p.area>=500&&PP.stops.some(x=>x[0]!==ktmb&&x[1]>=s-pad&&x[1]<=n+pad&&x[2]>=w-pad&&x[2]<=e+pad)}
+  const net=PP.dun.filter(d=>d.urb);
   const z=(arr,f)=>{const v=arr.map(f),m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;return v.map(x=>(x-m)/sd)};
   const za=z(net,d=>d.p.a65??0),zc=z(net,d=>d.p.a014??0),zp=z(net,d=>d.p.pov??0),zi=z(net,d=>-Math.log(d.p.inc||1));
   net.forEach((d,i)=>d.needRaw=(za[i]+zc[i]+zp[i]+zi[i])/4);
@@ -1388,7 +1394,7 @@ function ppColor(d){
 function drawPeopleMap(){
   pplLayer.clearLayers();if(!PP.ready||!$('ppMap').checked)return;
   for(const d of PP.dun){
-    const c=ppColor(d),out=PP.metric==='gap'||PP.metric==='freq'||PP.metric==='dep'?!d.s||!d.s.n:false;
+    const c=ppColor(d),out=PP.metric==='gap'?!d.urb:(PP.metric==='freq'||PP.metric==='dep')?!d.s:false;
     L.polygon(d.polys,{pane:'people',color:'#fff',weight:.8,fillColor:out?'#9aa3ad':(c||'#9aa3ad'),fillOpacity:out?.12:.62})
       .on('click',e=>{PP.sel=d;L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(ppPop(d)).openOn(map)}).addTo(pplLayer);
   }
@@ -1404,7 +1410,7 @@ function drawStopsLayer(){
 function ppPop(d){
   const p=d.p,row=(a,b)=>b==null?'':'<tr><td>'+esc(a)+'</td><td>'+esc(b)+'</td></tr>',pc=v=>v==null?null:Math.round(v*100)+'%';
   let live=0;for(const v of V.values())if(nowS()-v.ts<=600&&v.lat>=d.bb[0]&&v.lat<=d.bb[2]&&v.lon>=d.bb[1]&&v.lon<=d.bb[3]&&pip(v.lat,v.lon,d.polys))live++;
-  const cls=d.need==null?'Outside the open-data transit networks':['Low','Medium','High'][d.nT]+' need · '+['low','medium','high'][d.sT]+' service';
+  const cls=d.need==null||!d.urb?(d.s?'Not compared: rural (under 500 people per km²) or served only by KTMB':'Outside the open-data transit networks'):['Low','Medium','High'][d.nT]+' need · '+['low','medium','high'][d.sT]+' service';
   return'<div class="pop"><b>'+esc(ppName(d))+'</b><span class="hint">'+esc(p.par+' · '+p.state)+'</span><table>'+
     row('Population (2020)',Math.round(p.pop).toLocaleString())+row('People per km²',p.area?Math.round(p.pop/p.area).toLocaleString():null)+
     row('Aged 65+ / 0–14',p.a65+'% / '+p.a014+'%')+row('Median household income',p.inc?'RM '+Math.round(p.inc).toLocaleString():null)+row('Poverty incidence',p.pov==null?null:p.pov+'%')+
@@ -1417,7 +1423,7 @@ function drawPeople(){
   if(PP.err){$('ppState').textContent=PP.err;return}
   if(!PP.ready){if(!PP.loading)$('ppState').textContent='Open this tab to load the census areas.';return}
   const m=PP.meta;
-  $('ppState').textContent=m?'Census 2020 for '+PP.dun.length+' areas. Timetables for '+m.reference_day+' (a weekday), '+PP.stops.length.toLocaleString()+' stops, read '+m.generated.slice(0,10)+'.'+(Object.values(m.feeds).some(f=>f.error)?' Some timetables could not be read: '+Object.entries(m.feeds).filter(([,f])=>f.error).map(([k])=>k).join(', ')+'.':''):'Census loaded, but the timetables are not ready yet. The weekly timetable job writes them; try again in a few minutes.';
+  $('ppState').textContent=m?'Census 2020 for '+PP.dun.length+' areas. Timetables for '+m.reference_day+' (a weekday), '+PP.stops.length.toLocaleString()+' stops, read '+m.generated.slice(0,10)+'.'+(Object.values(m.feeds).some(f=>!f.error&&!f.stops)?' No trips are published in the timetables for '+Object.values(m.feeds).filter(f=>!f.error&&!f.stops).map(f=>f.name.replace('BAS.MY ','')).join(', ')+', so those cities are shown as outside the networks.':'')+(Object.values(m.feeds).some(f=>f.error)?' Some timetables could not be read: '+Object.entries(m.feeds).filter(([,f])=>f.error).map(([k])=>k).join(', ')+'.':''):'Census loaded, but the timetables are not ready yet. The weekly timetable job writes them; try again in a few minutes.';
   // legend
   if(PP.metric!=='gap'){const M=METRICS[PP.metric],vals=PP.dun.filter(d=>['freq','dep'].includes(PP.metric)?d.s&&d.s.n>0:true).map(M.v).filter(v=>v!=null).sort((a,b)=>a-b);
     PP.breaks=[.2,.4,.6,.8].map(q=>vals[Math.floor(q*(vals.length-1))])}
@@ -1434,7 +1440,7 @@ function drawPeople(){
   $('ppPop').textContent=pop?Math.round(pop).toLocaleString():'–';
   $('ppAny').textContent=pop?Math.round(pa/pop*100)+'%':'–';$('ppFreq').textContent=pop?Math.round(pf/pop*100)+'%':'–';
   $('ppPri').textContent=pri.length;
-  $('ppSumTxt').textContent=vis.length?'In this view: '+vis.length+' areas served by the open-data networks. Around '+Math.round((pop-pf)).toLocaleString()+' people live more than a short walk from frequent service; '+pri.length+' area'+(pri.length===1?' is':'s are')+' high need with low service, home to '+Math.round(pri.reduce((t,d)=>t+d.p.pop,0)).toLocaleString()+' people.':'Move the map over a city with open-data buses (Klang Valley, Penang, Johor Bahru, Kuching, Melaka, Ipoh, Seremban, Kota Bharu, Kuala Terengganu, Alor Setar, Kangar).';
+  $('ppSumTxt').textContent=vis.length?'In this view: '+vis.length+' built-up areas reached by the open-data bus and rail networks. Around '+Math.round((pop-pf)).toLocaleString()+' people live more than a short walk from frequent service; '+pri.length+' area'+(pri.length===1?' is':'s are')+' high need with low service, home to '+Math.round(pri.reduce((t,d)=>t+d.p.pop,0)).toLocaleString()+' people.':'Move the map over a city with open-data buses (Klang Valley, Penang, Johor Bahru, Kuching, Melaka, Ipoh, Seremban, Kota Bharu, Kuala Terengganu, Alor Setar, Kangar).';
   const list=(pri.length?pri:vis.filter(d=>d.nT>=1).sort((a,b)=>(b.need-b.svc)-(a.need-a.svc))).slice(0,12);PP.list=list;
   $('ppListT').textContent=pri.length?'Priority areas: high need, low service':'Largest gaps between need and service';
   $('ppList').innerHTML=list.length?list.map((d,i)=>'<tr class="click" data-i="'+i+'"><td><span class="chip" style="--c:'+BIV[d.nT][d.sT]+'"><i></i>'+esc(ppName(d))+'</span><br><span class="hint">'+esc(d.p.state)+'</span></td><td class="num">'+Math.round(d.p.pop/1000)+'k</td><td class="num">'+Math.round(d.s.cf*100)+'%</td><td class="num">'+Math.round(d.need*100)+'</td></tr>').join('')
@@ -1449,7 +1455,7 @@ $('ppList').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;co
 map.on('moveend',()=>{if(curTab==='ppl'&&PP.ready){drawPeople()}});
 const ppRows=()=>PP.dun.map(d=>({code:d.p.code,state:d.p.state,parlimen:d.p.par,area_name:d.p.dun,population_2020:d.p.pop,area_km2:d.p.area,people_per_km2:d.p.area?Math.round(d.p.pop/d.p.area):'',aged_65_plus_pct:d.p.a65,aged_0_14_pct:d.p.a014,median_income_rm:d.p.inc,poverty_pct:d.p.pov,household_size:d.p.hhs,
   stops:d.s?d.s.n:0,rail_stations:d.s?d.s.rail:0,weekday_departures:d.s?d.s.dep:0,departures_per_1000:d.s?+d.s.dpk.toFixed(2):0,share_near_any_stop:d.s?+d.s.ca.toFixed(3):0,share_near_frequent:d.s?+d.s.cf.toFixed(3):0,
-  need_rank:d.need==null?'':+d.need.toFixed(3),service_rank:d.svc==null?'':+d.svc.toFixed(3),class:d.need==null?'outside networks':['low','medium','high'][d.nT]+' need / '+['low','medium','high'][d.sT]+' service'}));
+  need_rank:d.need==null?'':+d.need.toFixed(3),service_rank:d.svc==null?'':+d.svc.toFixed(3),class:!d.urb?(d.s?'not compared (rural or KTMB only)':'outside networks'):['low','medium','high'][d.nT]+' need / '+['low','medium','high'][d.sT]+' service'}));
 $('ppCsv').onclick=()=>{if(!PP.ready)return;const R=ppRows(),h=Object.keys(R[0]);dl('who-is-served_'+stamp()+'.csv',h.join(',')+'\n'+R.map(r=>h.map(k=>csvq(r[k])).join(',')).join('\n'),'text/csv')};
 $('ppGeo').onclick=()=>{if(!PP.ready)return;const R=ppRows();
   dl('who-is-served_'+stamp()+'.geojson',JSON.stringify({type:'FeatureCollection',features:PP.dun.map((d,i)=>({type:'Feature',properties:R[i],geometry:{type:'MultiPolygon',coordinates:d.polys.map(P=>P.map(r=>r.map(([la,lo])=>[lo,la])))}}))}),'application/geo+json')};
