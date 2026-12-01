@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sultanahmet Crowd Twin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, precise research tool from a city analytics lab; facts first, every number traceable.
+   IDEA: an Iznik-tiled heritage guide map that comes alive — a living model of the Historic Peninsula.
+   PICTURE: a real 3D OpenStreetMap basemap of the peninsula with glowing crowd columns per site.
+   COLOUR and TYPE: cobalt Iznik blue field, turquoise and coral accents, white ground; Marcellus titles + Inter.
+   LAYOUT: cobalt header band; 3D stage beside controls and live ranking; chart and best-times; sources at the end. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a1628);--ink:light-dark(#0e1a2b,#e9eef7);--mut:light-dark(#566275,#9fb0c8);
+--line:light-dark(#e2e6ee,#1f3050);--card:light-dark(#f5f7fb,#0f2038);--cob:light-dark(#1f4fa3,#86a9ff);
+--tq:#1c9a9a;--co:#d2412f;--band:#16336e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px)}h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:12px}h3{font-size:20px}
+a{color:var(--cob)}
+.hd{background:var(--band);color:#fff;position:relative;overflow:hidden}
+.hd .tile{position:absolute;inset:0;opacity:.13;pointer-events:none}
+.hd p{max-width:68ch;color:#d9e3ff;margin:10px 0 0}
+.hd .lab{font-size:14px;color:#a9c0ff;margin-bottom:10px}
+.hd .facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:18px;font-size:14px;color:#d9e3ff}
+.hd .facts b{display:block;font-size:22px;color:#fff;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;height:clamp(380px,58vh,620px);border-radius:14px;overflow:hidden;background:#0b1f3a}
+#map{position:absolute;inset:0}
+.mtag{background:rgba(8,20,40,.85);color:#fff;border-radius:8px;padding:4px 8px;font-size:13px;line-height:1.25;white-space:nowrap;cursor:pointer;border:1px solid rgba(255,255,255,.25)}
+.mtag i{font-style:normal;display:block;font-size:12px;opacity:.85}
+.mtag.sel{border-color:#fff;box-shadow:0 0 0 2px var(--tq)}
+.legend{z-index:2}.hint{z-index:2}.nowebgl{z-index:3;background:#0b1f3a}
+.tag{position:absolute;transform:translate(-50%,-100%);background:rgba(8,20,40,.82);color:#fff;border-radius:8px;padding:4px 8px;font-size:13px;line-height:1.25;white-space:nowrap;cursor:pointer;border:1px solid rgba(255,255,255,.18)}
+.tag i{font-style:normal;display:block;font-size:12px;opacity:.85}
+.tag.sel{border-color:#fff;box-shadow:0 0 0 2px var(--tq)}
+.tag.plain{cursor:default;background:rgba(8,20,40,.55);font-size:12px}
+.legend{position:absolute;left:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 20px)}
+.legend span,.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 8px;border-radius:99px;background:rgba(8,20,40,.75);color:#fff;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.hint{position:absolute;right:10px;top:10px;font-size:12px;color:#c8d6f0;background:rgba(8,20,40,.6);padding:3px 8px;border-radius:6px}
+.nowebgl{position:absolute;inset:0;display:grid;place-items:center;color:#fff;padding:20px;text-align:center}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ctl{display:grid;gap:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:14px;color:var(--mut);display:block;margin-bottom:4px}
+select,input[type=range]{width:100%;font:inherit;font-size:16px}
+select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+input[type=range]{accent-color:var(--cob);min-height:32px}
+button{font:inherit;font-weight:600;min-height:44px;border-radius:10px;border:0;padding:0 16px;background:var(--cob);color:var(--bg);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,.site:focus-visible{outline:3px solid var(--tq);outline-offset:2px}
+.time{display:flex;align-items:center;gap:12px}
+.time output{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;min-width:4ch}
+.sites{display:grid;gap:8px;margin-top:14px}
+.site{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);cursor:pointer}
+.site.sel{border-color:var(--cob);box-shadow:inset 3px 0 0 var(--cob)}
+.site .nm{font-weight:600}.site .st{font-size:13px;font-weight:600;white-space:nowrap}
+.site .sub{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar b{display:block;height:100%;border-radius:3px}
+.cru{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.cru p{font-size:14px;color:var(--mut);margin:6px 0 0}
+.out{font-size:15px;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;margin-top:20px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kind{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.k-m{background:#d8f1ea;color:#0c5a45}.k-e{background:#fdebc8;color:#7a4a00}.k-a{background:#f9dcd7;color:#8a2416}.k-n{background:#e4e7ee;color:#3c4656}
+.src{font-size:14px;padding-left:18px}.src li{margin:4px 0}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+.warn{border-left:3px solid var(--co);padding:8px 12px;background:var(--card);border-radius:6px;font-size:14px;margin-top:12px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.row2{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hd">
+<svg class="tile" aria-hidden="true" width="100%" height="100%"><defs><pattern id="iz" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M32 4c8 10 8 18 0 28c-8-10-8-18 0-28zM32 60c8-10 8-18 0-28c-8 10-8 18 0 28zM4 32c10-8 18-8 28 0c-10 8-18 8-28 0zM60 32c-10-8-18-8-28 0c10 8 18 8 28 0z" fill="none" stroke="#fff" stroke-width="1.4"/><circle cx="32" cy="32" r="3" fill="#fff"/></pattern></defs><rect width="100%" height="100%" fill="url(#iz)"/></svg>
+<div class="wrap" style="position:relative">
+<div class="lab">Virtual City Analytics Lab · GRiSP, Universiti Teknologi Malaysia</div>
+<h1>Sultanahmet Crowd Twin</h1>
+<p>A digital twin of Istanbul's Historic Peninsula that shows how crowded Hagia Sophia, Topkapı Palace, the Basilica Cistern and the Grand Bazaar are likely to be, hour by hour and month by month, and what an extra cruise-ship day at Galataport adds. Daily volumes, seasonality and cruise figures come from published official sources; the hour-by-hour spread is a model, and is labelled as one.</p>
+<div class="facts">
+<div><b>18.97 M</b>foreign arrivals to Istanbul, 2025</div>
+<div><b>4.68 M</b>Topkapı Palace visitors, 2024</div>
+<div><b>~50,000</b>Hagia Sophia visitors on an average day</div>
+<div><b>3 ships</b>Galataport's daily berth limit</div>
+</div>
+</div>
+</header>
+
+<main>
+<section class="band"><div class="wrap grid">
+<div>
+<div class="stage" id="stage">
+<div id="map"></div>
+<div class="hint">Drag to pan · right-drag or Ctrl-drag to tilt and rotate</div>
+<div class="legend" id="legend"></div>
+</div>
+<p class="note">Basemap and 3D buildings: <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (free, no API key). Column height and colour show each site's crowding against its own typical daily peak; cruise ship positions at Galataport are indicative.</p>
+</div>
+
+<div class="panel">
+<div class="ctl">
+<div class="row2">
+<div><label for="mon">Month</label><select id="mon"></select></div>
+<div><label for="dow">Day of week</label><select id="dow"></select></div>
+</div>
+<div>
+<label for="hr">Time of day</label>
+<div class="time"><output id="hrOut">11:00</output><button id="play" type="button" aria-pressed="false">Play day</button></div>
+<input id="hr" type="range" min="6" max="23.75" step="0.25" value="11">
+</div>
+</div>
+<div class="sites" id="sites"></div>
+
+<div class="cru">
+<h3>What if more cruise ships dock?</h3>
+<p>Extra ships at Galataport on the chosen day, on top of the normal pattern.</p>
+<div class="ctl" style="margin-top:10px">
+<div><label for="ships">Extra ships: <b id="shipsOut">0</b> (berth limit 3)</label><input id="ships" type="range" min="0" max="3" step="1" value="0"></div>
+<div><label for="pax">Passengers per ship: <b id="paxOut">2,454</b></label><input id="pax" type="range" min="500" max="5000" step="50" value="2454"></div>
+<div><label for="shore">Share going ashore to the Historic Peninsula: <b id="shoreOut">70%</b></label><input id="shore" type="range" min="30" max="100" step="5" value="70"></div>
+</div>
+<div class="out" id="cruOut"></div>
+</div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap two">
+<div class="panel">
+<h2 id="chT">Hagia Sophia through the day</h2>
+<div class="fig" id="chart"><svg id="chs" role="img" aria-label="Estimated people on site through the day"></svg></div>
+<p class="note">Solid line: people on site with your cruise scenario. Dashed: the same day without extra ships. Shaded: opening hours. Dotted line: this site's typical daily peak (index 1.0).</p>
+<p class="note" id="chNote"></p>
+</div>
+<div class="panel">
+<h2>Best time to go</h2>
+<p class="note" style="margin-top:0">For the chosen month and day: the entry time with the fewest people around you during a full, typical-length visit that ends before closing.</p>
+<div class="scroll"><table class="stack" id="best"><thead><tr><th>Site</th><th>Quietest entry</th><th>Busiest</th><th>Visits today</th></tr></thead><tbody></tbody></table></div>
+<div class="warn" id="warn"></div>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap">
+<h2>Data and method</h2>
+<p style="max-width:75ch;margin-top:0">Each number below is marked as <span class="kind k-m">Measured</span> (published by the operator or a government body), <span class="kind k-e">Estimate</span> (a published figure given as a range or round number, or a division we did on a published total), <span class="kind k-a">Assumption</span> (our modelling choice, change it if you have better data) or <span class="kind k-n">Not available</span>.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Item</th><th>Value used</th><th>Type</th><th>Source</th></tr></thead>
+<tbody id="dataTbl"></tbody>
+</table></div>
+<h3 style="margin-top:24px">How the model works</h3>
+<p style="max-width:75ch">Visits today = published daily volume × month factor (that month's foreign arrivals to Istanbul ÷ the 2025 monthly average) × day-of-week factor. Visits are spread over opening hours with a bell-shaped arrival curve, and the number of people on site at any moment is everyone who arrived within the last visit length. Crowding index 1.0 equals the site's own peak on an average Wednesday at an average time of year. Extra cruise passengers arrive between 09:30 and 16:00, peaking at 11:00, after ships dock around 08:30–09:00.</p>
+<p style="max-width:75ch">Not modelled: Ramadan and Eid surges (officials reported over 120,000 a day at Hagia Sophia during one bayram, and 2.5–4 million a day at the Grand Bazaar on major holidays), short closures for daily prayers, weather and special events.</p>
+<h3 style="margin-top:24px">Sources</h3>
+<ol class="src" id="srcList"></ol>
+<p class="note">Figures checked 1 December 2026. Hours change by season and should be confirmed with each site before a visit.</p>
+</div></section>
+</main>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+// ---------- Sources ----------
+const SRC=[
+['Daily Sabah / Anadolu Agency (Jul 2024): Hagia Sophia Grand Mosque draws 25 million visitors in 4 years — Istanbul Deputy Mufti Ahmet Aktürkoğlu','https://www.dailysabah.com/turkiye/istanbul/hagia-sophia-grand-mosque-draws-25-million-visitors-in-4-years'],
+['Hürriyet Daily News (Jan 2025): National palaces hosted 8.7 million tourists in 2024 — Presidency of National Palaces','https://hurriyetdailynews.com/national-palaces-hosted-8-7-million-tourists-in-2024-204336'],
+['Africanews / AP (Sep 2024): Underground cistern draws tens of thousands of tourists a day — Istanbul Metropolitan Municipality, Dept. of Cultural Assets Conservation','https://www.africanews.com/2024/09/16/stunning-underground-cistern-draws-tens-of-thousands-of-tourists-a-day-in-istanbul/'],
+['Anadolu Agency: Istanbul\'s Grand Bazaar draws hundreds of thousands of visitors each day — chairman of the Grand Bazaar management board','https://www.aa.com.tr/en/world/istanbuls-grand-bazaar-draws-hundreds-of-thousands-of-visitors-each-day/3968937'],
+['Istanbul Provincial Directorate of Culture and Tourism: Tourism Statistics Report, December 2025 (monthly reports Jan–Dec 2025)','https://istanbul.ktb.gov.tr/Eklenti/144393,aralik-2025-t-rizm-istatistik-rapor-pdf.pdf'],
+['MedCruise: Port of Istanbul (Galataport) member profile — passengers and calls by year, berth capacity','https://www.medcruise.com/member/istanbul'],
+['Hürriyet Daily News: Istanbul eyes 1 million cruise passengers as traffic continues to grow — Galataport port director','https://www.hurriyetdailynews.com/istanbul-eyes-1-million-cruise-passengers-as-traffic-continues-to-grow-225290'],
+['CruiseMapper: Istanbul (Galataport) port page — typical docking times','https://www.cruisemapper.com/ports/istanbul-port-71'],
+['istanbul.com: Hagia Sophia visitor guide (Friday prayer closure), checked Oct 2026','https://istanbul.com/hagia-sophia'],
+['Wego: Hagia Sophia ticket price and hours 2026 (08:00 opening Apr–Sep)','https://blog.wego.com/hagia-sophia-visitor-guide/'],
+['istanbul.com: Topkapı Palace guide — closed Tuesdays, visit length, crowd timing (checked against millisaraylar.gov.tr, Oct 2026)','https://istanbul.com/topkapi-palace'],
+['Advantour: Topkapı Palace opening hours 09:00–18:00','https://www.advantour.com/turkey/istanbul/topkapi-palace.htm'],
+['istanbul.com: Basilica Cistern tickets and hours (09:00–22:00, 45–60 min visit)','https://istanbul.com/top-landmarks/basilica-cistern-tickets-tours'],
+['NTV (Jun 2026): Basilica Cistern reopened under the General Directorate of Foundations','https://www.ntv.com.tr/turkiye/yerebatan-sarnici-yeniden-acildi-1727460'],
+['istanbul.com: Grand Bazaar guide — Mon–Sat about 08:30–19:00, closed Sundays, 1–2 h visit','https://istanbul.com/blog/exploring-grand-bazaar'],
+['istanbul.com: Blue Mosque visiting hours — free entry, closed until 14:30 on Fridays','https://istanbul.com/blog/blue-mosque-tickets-tours'],
+['Daily Sabah (Jul 2022): Hagia Sophia hosts 6.5M visitors in 2nd year — bayram daily figure','https://www.dailysabah.com/turkey/istanbul/hagia-sophia-hosts-65m-visitors-in-2nd-year-of-reopening-as-mosque'],
+['Daily Sabah: Istanbul\'s Grand Bazaar serves as trade hub for over 500 years — holiday peaks, visitor gate times','https://www.dailysabah.com/turkiye/istanbul/istanbuls-grand-bazaar-serves-as-trade-hub-for-over-500-years/amp']
+];
+const S=i=>`<a href="${SRC[i][1]}">[${i+1}]</a>`;
+document.getElementById('srcList').innerHTML=SRC.map(s=>`<li><a href="${s[1]}">${s[0]}</a></li>`).join('');
+
+// ---------- Data ----------
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+// Foreign visitor entries at Istanbul border gates, 2025, by month [5]
+const ARR=[1268660,1255459,1228785,1583204,1668304,1631177,1879266,1852996,1790651,1857314,1462607,1494276];
+const ARRM=ARR.reduce((a,b)=>a+b,0)/12;
+const TOPK_2024=4683250, TOPK_DAYS=313;
+const CRUISE24={pax:402516,calls:164};
+const CR_SPLIT={hs:.30,tp:.25,bc:.20,gb:.25};
+
+const SITES=[
+{id:'hs',name:'Hagia Sophia',lon:28.9802,lat:41.0086,daily:50000,dwell:.75,peak:11.5,spread:2.6,season:1,r:55},
+{id:'tp',name:'Topkapı Palace',lon:28.9834,lat:41.0115,daily:Math.round(TOPK_2024/TOPK_DAYS),dwell:2.5,peak:11.5,spread:2.0,season:1,r:110},
+{id:'bc',name:'Basilica Cistern',lon:28.9779,lat:41.0084,daily:25000,dwell:.75,peak:13,spread:3.2,season:1,r:40},
+{id:'gb',name:'Grand Bazaar',lon:28.9681,lat:41.0106,daily:400000,dwell:1.5,peak:13.5,spread:2.6,season:.5,r:110},
+{id:'bm',name:'Blue Mosque',lon:28.9768,lat:41.0054,daily:null,dwell:.5,peak:12,spread:2.5,season:1,r:55}
+];
+const SID=Object.fromEntries(SITES.map(s=>[s.id,s]));
+
+const ROWS=[
+['Hagia Sophia, daily visitors','~50,000 on an average day; 6–7 million a year','e','Istanbul Deputy Mufti, Jul 2024 '+S(0)],
+['Topkapı Palace, annual visitors','4,683,250 in 2024 → ≈ '+SID.tp.daily.toLocaleString('en')+' a day over 313 open days (closed Tuesdays)','m','Presidency of National Palaces '+S(1)+'; closing day '+S(10)],
+['Basilica Cistern, daily visitors','20,000–30,000 a day; model uses the 25,000 midpoint','e','Istanbul Metropolitan Municipality via AP, Sep 2024 '+S(2)+'. Management moved to the General Directorate of Foundations in June 2026; it reopened on 6 June 2026 '+S(13)],
+['Grand Bazaar, daily visitors','~400,000 on an average day; 700,000–800,000 at weekends → model uses 750,000 on Saturdays (closed Sundays). Includes local shoppers, so only half the tourist seasonality is applied','e','Grand Bazaar board chairman via Anadolu Agency '+S(3)+'; Sunday closure '+S(14)],
+['Blue Mosque, visitors','No published visitor count (free entry, no tickets). Shown grey and left out of crowd figures','n','Free-entry status '+S(15)],
+['Seasonality','Foreign arrivals to Istanbul in 2025: lowest March (1.23 M), highest July (1.88 M); total 18,972,699','m','Istanbul Provincial Directorate of Culture and Tourism '+S(4)],
+['Cruise traffic','402,516 passengers on 164 calls in 2024 → 2,454 per ship on average; berths for 3 ships and 15,000 passengers a day; about 520,000 passengers expected in 2025','m','MedCruise '+S(5)+'; Galataport director '+S(6)],
+['Ship docking time','Usually 08:30–09:00','e','CruiseMapper '+S(7)],
+['Opening hours','Hagia Sophia gallery 09:00–19:30 (08:00 Apr–Sep), Fri closed 12:30–14:30; Topkapı 09:00–18:00 Apr–Oct, 09:00–16:45 otherwise, closed Tue; Cistern 09:00–22:00; Grand Bazaar 08:30–19:00 Mon–Sat; Blue Mosque 08:30–18:30, Fri from 14:30. Last entry 30 min before closing','e',S(8)+' '+S(9)+' '+S(10)+' '+S(11)+' '+S(12)+' '+S(14)+' '+S(15)],
+['Visit length','Topkapı 2.5 h; Grand Bazaar 1.5 h; Cistern 45 min (from published guides); Hagia Sophia 45 min (our assumption)','e',S(10)+' '+S(12)+' '+S(14)],
+['Hourly arrival curve','Bell curve over opening hours, peaking late morning (Topkapı, Hagia Sophia) or early afternoon (Bazaar, Cistern)','a','Our model. Matches the published observation that Topkapı is near-empty before 10:00 and crowded by noon '+S(10)],
+['Cruise passenger split','30% Hagia Sophia, 25% Topkapı, 20% Cistern, 25% Grand Bazaar; share going ashore set by the slider (default 70%)','a','Our model; no published survey found'],
+['Basemap','OpenFreeMap "Liberty" vector tiles with OpenStreetMap buildings in 3D','m','<a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>']
+];
+const KL={m:['k-m','Measured'],e:['k-e','Estimate'],a:['k-a','Assumption'],n:['k-n','Not available']};
+document.getElementById('dataTbl').innerHTML=ROWS.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="kind ${KL[r[2]][0]}">${KL[r[2]][1]}</span></td><td>${r[3]}</td></tr>`).join('');
+
+// ---------- Model ----------
+const STEP=.25,T0=6,T1=24,NB=(T1-T0)/STEP;
+function hoursFor(s,m,d){
+  switch(s.id){
+    case 'hs':return{o:(m>=3&&m<=8)?8:9,c:19.5,g:d===5?[[12.5,14.5]]:[]};
+    case 'tp':return d===2?null:{o:9,c:(m>=3&&m<=9)?18:16.75,g:[]};
+    case 'bc':return{o:9,c:22,g:[]};
+    case 'gb':return d===0?null:{o:8.5,c:19,g:[]};
+    case 'bm':return d===5?{o:14.5,c:18.5,g:[]}:{o:8.5,c:18.5,g:[]};
+  }
+}
+const isOpen=(h,t)=>!!h&&t>=h.o&&t<h.c&&!h.g.some(g=>t>=g[0]&&t<g[1]);
+const canEnter=(h,t)=>isOpen(h,t)&&t<h.c-.5;
+function dayFactor(s,m,d,fo){
+  let f=fo!=null?fo:1+s.season*(ARR[m]/ARRM-1);
+  if(s.id==='gb'&&d===6)f*=750000/400000;
+  return f;
+}
+function simulate(s,m,d,extra,fo){
+  const h=hoursFor(s,m,d),occ=new Float64Array(NB+1),arr=new Float64Array(NB);
+  if(!h||s.daily==null)return{occ,arr,h,total:0};
+  const daily=s.daily*dayFactor(s,m,d,fo);
+  let w=[],sw=0,cw=[],sc=0;
+  for(let i=0;i<NB;i++){
+    const t=T0+i*STEP+STEP/2,ok=canEnter(h,t);
+    const v=ok?Math.exp(-.5*((t-s.peak)/s.spread)**2):0;w.push(v);sw+=v;
+    const c=ok&&t>=9.5&&t<16?Math.exp(-.5*((t-11)/1.3)**2):0;cw.push(c);sc+=c;
+  }
+  for(let i=0;i<NB;i++)arr[i]=(sw?daily*w[i]/sw:0)+(sc?(extra||0)*cw[i]/sc:0);
+  const k=Math.round(s.dwell/STEP);
+  for(let j=0;j<=NB;j++){
+    const t=T0+j*STEP;
+    if(!isOpen(h,t-1e-6)){occ[j]=0;continue}
+    let sum=0;for(let i=Math.max(0,j-k);i<j;i++)sum+=arr[i];occ[j]=sum;
+  }
+  return{occ,arr,h,total:daily+(sc?(extra||0):0)};
+}
+const REF={};SITES.forEach(s=>{if(s.daily!=null)REF[s.id]=Math.max(...simulate(s,5,3,0,1).occ)});
+const at=(occ,t)=>{const x=(t-T0)/STEP,i=Math.floor(x);if(i<0)return occ[0];if(i>=NB)return occ[NB];return occ[i]+(occ[i+1]-occ[i])*(x-i)};
+function state(idx,open){
+  if(!open)return{l:'Closed',c:'#8a94a6'};
+  if(idx<.4)return{l:'Quiet',c:'#2a9d6f'};
+  if(idx<.75)return{l:'Moderate',c:'#d9a521'};
+  if(idx<1.05)return{l:'Busy',c:'#e06a26'};
+  return{l:'Very busy',c:'#c8322b'};
+}
+const fmtT=t=>{t=((t%24)+24)%24;const h=Math.floor(t),m=Math.round((t-h)*60);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')};
+const fmtN=n=>Math.round(n).toLocaleString('en');
+const round=n=>n>=10000?Math.round(n/1000)*1000:n>=1000?Math.round(n/100)*100:Math.round(n/10)*10;
+
+// ---------- UI state ----------
+const $=id=>document.getElementById(id);
+const now=new Date();
+const st={m:now.getMonth(),d:now.getDay(),t:11,ships:0,pax:2454,shore:.7,sel:'hs'};
+$('mon').innerHTML=MON.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+$('dow').innerHTML=DOW.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+$('mon').value=st.m;$('dow').value=st.d;
+$('legend').innerHTML=[['Quiet','#2a9d6f'],['Moderate','#d9a521'],['Busy','#e06a26'],['Very busy','#c8322b'],['Closed / no data','#8a94a6']].map(x=>`<span><i class="dot" style="background:${x[1]}"></i>${x[0]}</span>`).join('');
+
+let SIM={},BASE={};
+function recompute(){
+  const extra=st.ships*st.pax*st.shore;
+  SITES.forEach(s=>{
+    SIM[s.id]=simulate(s,st.m,st.d,extra*(CR_SPLIT[s.id]||0));
+    BASE[s.id]=simulate(s,st.m,st.d,0);
+  });
+}
+function siteNow(s){
+  const r=SIM[s.id],open=isOpen(r.h,st.t);
+  if(s.daily==null)return{open:isOpen(r.h,st.t),n:null,idx:0,stt:{l:open?'Open · no count':'Closed',c:'#8a94a6'}};
+  const n=at(r.occ,st.t),idx=n/REF[s.id];
+  return{open,n,idx,stt:state(idx,open)};
+}
+
+function renderPanel(){
+  $('hrOut').textContent=fmtT(st.t);
+  $('sites').innerHTML=SITES.map(s=>{
+    const x=siteNow(s),r=SIM[s.id];
+    const sub=s.daily==null?'No published visitor count':!r.h?'Closed all day':`≈ ${fmtN(round(x.n||0))} on site now · ≈ ${fmtN(round(r.total))} visits today`;
+    const w=Math.min(100,x.idx/1.5*100);
+    return `<div class="site${st.sel===s.id?' sel':''}" tabindex="0" role="button" data-id="${s.id}"><span class="nm">${s.name}</span><span class="st" style="color:${x.stt.c}">${x.stt.l}${s.daily!=null&&x.open?' · '+x.idx.toFixed(2):''}</span><span class="bar"><b style="width:${w}%;background:${x.stt.c}"></b></span><span class="sub">${sub}</span></div>`;
+  }).join('');
+  // cruise
+  $('shipsOut').textContent=st.ships;$('paxOut').textContent=fmtN(st.pax);$('shoreOut').textContent=Math.round(st.shore*100)+'%';
+  const extra=st.ships*st.pax*st.shore;
+  if(!st.ships){$('cruOut').innerHTML='Move the ship slider to add a cruise day. On an average 2024 day Galataport saw about '+fmtN(CRUISE24.pax/365)+' passengers, already part of the normal pattern.'}
+  else{
+    const parts=['hs','tp','bc','gb'].map(id=>{
+      const s=SID[id],a=Math.max(...BASE[id].occ),b=Math.max(...SIM[id].occ);
+      if(!SIM[id].h)return `${s.name}: closed`;
+      return `${s.name} peak +${fmtN(round(b-a))} (${(a/REF[id]).toFixed(2)} → ${(b/REF[id]).toFixed(2)})`;
+    });
+    $('cruOut').innerHTML=`<b>≈ ${fmtN(round(extra))} extra people ashore.</b><br>${parts.join('<br>')}`;
+  }
+}
+
+function renderBest(){
+  const rows=SITES.map(s=>{
+    const r=SIM[s.id];
+    if(!r.h)return `<tr><td>${s.name}</td><td>Closed today</td><td></td><td class="n">–</td></tr>`;
+    if(s.daily==null)return `<tr><td>${s.name}</td><td>${fmtT(r.h.o)}–${fmtT(r.h.c)} (no count)</td><td></td><td class="n">–</td></tr>`;
+    let best=null,bv=1e18,peakT=0,pv=-1;
+    for(let t=r.h.o;t<r.h.c-.5;t+=STEP){
+      if(!canEnter(r.h,t))continue;
+      let v=0,c=0,fits=true;for(let u=t;u<=t+s.dwell;u+=STEP){if(!isOpen(r.h,u-1e-6)&&u>t){fits=false;break}v+=at(r.occ,u);c++}
+      if(!fits)continue;
+      v/=c;if(v<bv-1){bv=v;best=t}
+    }
+    for(let j=0;j<=NB;j++)if(r.occ[j]>pv){pv=r.occ[j];peakT=T0+j*STEP}
+    return `<tr><td>${s.name}</td><td>${best==null?'–':fmtT(best)}</td><td>${fmtT(peakT)} (≈ ${fmtN(round(pv))})</td><td class="n">≈ ${fmtN(round(r.total))}</td></tr>`;
+  });
+  $('best').tBodies[0].innerHTML=rows.join('');
+  const w=[];
+  if(st.d===2)w.push('Topkapı Palace is closed on Tuesdays.');
+  if(st.d===0)w.push('The Grand Bazaar is closed on Sundays.');
+  if(st.d===5)w.push('Friday prayers: Hagia Sophia\'s visitor route closes about 12:30–14:30 and the Blue Mosque opens to visitors from 14:30.');
+  if(st.d===6)w.push('Saturday: the Grand Bazaar sees about 750,000 visitors, nearly double an average day.');
+  w.push('Ramadan, Eid and public holidays are not modelled and can be far busier.');
+  $('warn').textContent=w.join(' ');
+}
+
+// chart
+const chs=$('chs');
+function drawChart(){
+  const s=SID[st.sel];$('chT').textContent=s.name+' through the day';
+  const W=chs.clientWidth,H=chs.clientHeight;if(!W||!H)return;
+  const narrow=W<520,pl=narrow?42:58,pr=12,pt=14,pb=30;
+  const r=SIM[s.id],b=BASE[s.id];
+  if(s.daily==null){chs.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" font-size="15">No published visitor count for the ${s.name}.</text>`;$('chNote').textContent='';return}
+  const vmax=Math.max(REF[s.id]*1.15,...r.occ)*1.05;
+  const X=t=>pl+(t-T0)/(T1-T0)*(W-pl-pr),Y=v=>H-pb-v/vmax*(H-pt-pb);
+  let g='';
+  if(r.h){
+    const segs=[[r.h.o,r.h.c]];r.h.g.forEach(gp=>{const sgs=segs.pop();segs.push([sgs[0],gp[0]],[gp[1],sgs[1]])});
+    segs.forEach(q=>g+=`<rect x="${X(q[0])}" y="${pt}" width="${X(q[1])-X(q[0])}" height="${H-pt-pb}" fill="var(--cob)" opacity=".07"/>`);
+  }
+  const ticks=narrow?[6,12,18,24]:[6,9,12,15,18,21,24];
+  ticks.forEach(t=>g+=`<line x1="${X(t)}" x2="${X(t)}" y1="${H-pb}" y2="${H-pb+4}" stroke="currentColor" opacity=".4"/><text x="${X(t)}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${String(t%24).padStart(2,'0')}:00</text>`);
+  const yt=[0,.5,1].map(f=>f*vmax);
+  yt.forEach(v=>g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".08"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${v>=1000?Math.round(v/1000)+'k':Math.round(v)}</text>`);
+  g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(REF[s.id])}" y2="${Y(REF[s.id])}" stroke="var(--co)" stroke-dasharray="2 4" stroke-width="1.5"/>`;
+  const path=o=>{let p='';for(let j=0;j<=NB;j++)p+=(j?'L':'M')+X(T0+j*STEP).toFixed(1)+' '+Y(o[j]).toFixed(1);return p};
+  g+=`<path d="${path(b.occ)}" fill="none" stroke="currentColor" opacity=".45" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  g+=`<path d="${path(r.occ)}" fill="none" stroke="var(--tq)" stroke-width="2.5"/>`;
+  const n=at(r.occ,st.t);
+  g+=`<line x1="${X(st.t)}" x2="${X(st.t)}" y1="${pt}" y2="${H-pb}" stroke="currentColor" opacity=".5"/><circle cx="${X(st.t)}" cy="${Y(n)}" r="5" fill="var(--tq)" stroke="var(--bg)" stroke-width="2"/>`;
+  chs.innerHTML=g;
+  $('chNote').textContent=r.h?`At ${fmtT(st.t)}: ≈ ${fmtN(round(n))} people on site (index ${(n/REF[s.id]).toFixed(2)}). Visit length assumed ${s.dwell>=1?s.dwell+' h':Math.round(s.dwell*60)+' min'}.`:'Closed all day.';
+}
+const ro=new ResizeObserver(drawChart);ro.observe(chs);
+
+function update(){recompute();renderPanel();renderBest();drawChart();if(scene3d)scene3d.update()}
+
+// events
+$('mon').addEventListener('change',e=>{st.m=+e.target.value;update()});
+$('dow').addEventListener('change',e=>{st.d=+e.target.value;update()});
+$('hr').addEventListener('input',e=>{st.t=+e.target.value;update()});
+$('ships').addEventListener('input',e=>{st.ships=+e.target.value;update()});
+$('pax').addEventListener('input',e=>{st.pax=+e.target.value;update()});
+$('shore').addEventListener('input',e=>{st.shore=+e.target.value/100;update()});
+const pick=id=>{st.sel=id;update()};
+$('sites').addEventListener('click',e=>{const el=e.target.closest('.site');if(el)pick(el.dataset.id)});
+$('sites').addEventListener('keydown',e=>{const el=e.target.closest('.site');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(el.dataset.id)}});
+let timer=null;
+$('play').addEventListener('click',()=>{
+  const b=$('play');
+  if(timer){clearInterval(timer);timer=null;b.textContent='Play day';b.setAttribute('aria-pressed','false');return}
+  if(st.t>=23.5)st.t=6;
+  b.textContent='Pause';b.setAttribute('aria-pressed','true');
+  timer=setInterval(()=>{st.t+=STEP;if(st.t>23.75){st.t=23.75;clearInterval(timer);timer=null;b.textContent='Play day';b.setAttribute('aria-pressed','false')}$('hr').value=st.t;update()},matchMedia('(prefers-reduced-motion: reduce)').matches?600:220);
+});
+
+// ---------- Map (MapLibre + OpenFreeMap) ----------
+let scene3d=null;
+const KX=Math.cos(41.0135*Math.PI/180)*111320,KY=110574;
+const circle=(lon,lat,rm,n=40)=>{const c=[];for(let i=0;i<=n;i++){const a=i/n*Math.PI*2;c.push([lon+Math.cos(a)*rm/KX,lat+Math.sin(a)*rm/KY])}return[c]};
+const rect=(lon,lat,ang,w,l)=>{const ca=Math.cos(ang),sa=Math.sin(ang),pts=[[-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2],[-w/2,-l/2]];return[pts.map(([x,y])=>[lon+(x*ca+y*sa)/KX,lat+(-x*sa+y*ca)/KY])]};
+function initMap(){
+  const ML=window.maplibregl;if(!ML)throw new Error('lib');
+  const map=new ML.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[28.9768,41.0128],zoom:15.2,pitch:58,bearing:-25,maxPitch:75,attributionControl:{compact:true}});
+  map.addControl(new ML.NavigationControl({visualizePitch:true}),'top-left');
+  const MK={};
+  SITES.forEach(s=>{const el=document.createElement('div');el.className='mtag';el.addEventListener('click',()=>pick(s.id));MK[s.id]=el;new ML.Marker({element:el,anchor:'bottom',offset:[0,-6]}).setLngLat([s.lon,s.lat]).addTo(map)});
+  // Galataport quay line (approx.) and ship footprints in the water
+  const qa=[28.9772,41.0228],qb=[28.9852,41.0280];
+  const dx=(qb[0]-qa[0])*KX,dy=(qb[1]-qa[1])*KY,L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L,ang=Math.atan2(dx,dy);
+  const shipPos=[.2,.5,.8].map(f=>[qa[0]+(qb[0]-qa[0])*f+nx*70/KX,qa[1]+(qb[1]-qa[1])*f+ny*70/KY]);
+  let loaded=false;
+  map.on('load',()=>{
+    loaded=true;
+    // make sure OSM buildings are extruded in 3D, whatever the style version provides
+    if(!map.getStyle().layers.some(l=>l.type==='fill-extrusion')&&map.getSource('openmaptiles'))
+      map.addLayer({id:'bld3d',type:'fill-extrusion',source:'openmaptiles','source-layer':'building',minzoom:14,paint:{'fill-extrusion-color':'#ddd3c2','fill-extrusion-height':['coalesce',['get','render_height'],10],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.85}});
+    map.addSource('halo',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addSource('cols',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addSource('ships',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addLayer({id:'halo',type:'fill',source:'halo',paint:{'fill-color':['get','c'],'fill-opacity':.28}});
+    map.addLayer({id:'halo-line',type:'line',source:'halo',paint:{'line-color':['get','c'],'line-width':2.5}});
+    map.addLayer({id:'cols',type:'fill-extrusion',source:'cols',paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.85}});
+    map.addLayer({id:'ships',type:'fill-extrusion',source:'ships',paint:{'fill-extrusion-color':'#f7f9fb','fill-extrusion-height':45,'fill-extrusion-opacity':.95}});
+    update();
+  });
+  function update(){
+    const halo=[],cols=[];
+    SITES.forEach(s=>{
+      const x=siteNow(s),c=x.stt.c;
+      halo.push({type:'Feature',properties:{c},geometry:{type:'Polygon',coordinates:circle(s.lon,s.lat,s.r)}});
+      const h=s.daily==null||!x.open?3:40+Math.min(x.idx,1.8)*160;
+      cols.push({type:'Feature',properties:{c,h},geometry:{type:'Polygon',coordinates:circle(s.lon,s.lat,16,24)}});
+      const el=MK[s.id];el.className='mtag'+(st.sel===s.id?' sel':'');
+      el.innerHTML=`${s.name}<i>${x.stt.l}${x.n!=null&&x.open?' · ≈ '+fmtN(round(x.n)):''}</i>`;
+    });
+    if(!loaded)return;
+    map.getSource('halo').setData({type:'FeatureCollection',features:halo});
+    map.getSource('cols').setData({type:'FeatureCollection',features:cols});
+    map.getSource('ships').setData({type:'FeatureCollection',features:shipPos.slice(0,Math.min(3,st.ships)).map(p=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:rect(p[0],p[1],ang,36,250)}}))});
+  }
+  return{update};
+}
+try{scene3d=initMap()}catch(e){const d=document.createElement('div');d.className='nowebgl';d.textContent='The map could not start in this browser (it needs WebGL). The figures, chart and table below still work.';$('stage').appendChild(d)}
+update();
+}
+</script>
+</body>
+</html>

@@ -12,6 +12,7 @@ Free, browser-based urban analytics tools from the GRiSP Research Group, Univers
 | Urban Heat & Shade Mapper | `heat-shade-mapper/` | `https://noradila-vcal.github.io/vcalab-tools/heat-shade-mapper/` |
 | UTM Campus Digital Twin | `utm-digital-twin/` | `https://noradila-vcal.github.io/vcalab-tools/utm-digital-twin/` |
 | Gerik 2030 Flood adaptation digital twin | `gerik-flood-twin/` | `https://noradila-vcal.github.io/vcalab-tools/gerik-flood-twin/` |
+| Sultanahmet Crowd Twin (Istanbul) | `istanbul-crowd-twin/` | `https://noradila-vcal.github.io/vcalab-tools/istanbul-crowd-twin/` |
 
 
 
@@ -56,6 +57,7 @@ Open each address in Chrome or Edge, then on a phone, and run one small job from
 | Urban Heat & Shade Mapper | Choose **Plant trees** › drag across the red hot spot › check the green outline and the cooling figure; then load a GeoTIFF exported with the built-in Earth Engine script | Esri map tiles, Leaflet (cdnjs), geotiff.js (jsDelivr, only when a GeoTIFF is loaded) |
 | UTM Campus Digital Twin | Wait for the 3D campus to load › press **Play day** › click a path for its sun timeline › **Plant trees** and click a few spots › load a Landsat GeoTIFF from the built-in Earth Engine script and check the comparison | OpenStreetMap via the Overpass API (cached in the browser for 30 days), Esri map tiles, MapLibre GL JS (unpkg), geotiff.js (jsDelivr, only when a GeoTIFF is loaded) |
 | Gerik 2030 Flood adaptation digital twin | Wait for the land-use map to load › choose **1-in-50 yr** › tick **Riverside bund** in step 3 › open **Methods & Data** | MapLibre GL JS (unpkg), basemap tiles from OpenFreeMap, CARTO, Esri or OpenStreetMap, geotiff.js (jsDelivr, only when a GeoTIFF is imported) |
+| Sultanahmet Crowd Twin | Wait for the 3D map › set **July**, **Saturday** › press **Play day** › set **Extra ships** to 3 and check the cruise summary › open **Data and method** | MapLibre GL JS (unpkg), basemap and 3D buildings from OpenFreeMap (OpenStreetMap data), Google Fonts |
 
 If a tool loads but shows no data, the outside service is usually the cause (temporarily down, or it changed its rules), not your files. Try again later.
 
