@@ -11,6 +11,7 @@ Free, browser-based urban analytics tools from the GRiSP Research Group, Univers
 | GeoLens Studio | `geolens-studio/` | `https://noradila-vcal.github.io/vcalab-tools/geolens-studio/` |
 | Urban Heat & Shade Mapper | `heat-shade-mapper/` | `https://noradila-vcal.github.io/vcalab-tools/heat-shade-mapper/` |
 | UTM Campus Digital Twin | `utm-digital-twin/` | `https://noradila-vcal.github.io/vcalab-tools/utm-digital-twin/` |
+| Gerik 2030 Flood adaptation digital twin | `gerik-flood-twin/` | `https://noradila-vcal.github.io/vcalab-tools/gerik-flood-twin/` |
 
 
 
@@ -54,6 +55,7 @@ Open each address in Chrome or Edge, then on a phone, and run one small job from
 | GeoLens Studio | Upload a small GeoJSON or CSV with coordinates › try **Analysis › Buffer zones** | Esri and OpenStreetMap map tiles. Optional: Gemini, Groq or OpenRouter for the Geo Agent |
 | Urban Heat & Shade Mapper | Choose **Plant trees** › drag across the red hot spot › check the green outline and the cooling figure; then load a GeoTIFF exported with the built-in Earth Engine script | Esri map tiles, Leaflet (cdnjs), geotiff.js (jsDelivr, only when a GeoTIFF is loaded) |
 | UTM Campus Digital Twin | Wait for the 3D campus to load › press **Play day** › click a path for its sun timeline › **Plant trees** and click a few spots › load a Landsat GeoTIFF from the built-in Earth Engine script and check the comparison | OpenStreetMap via the Overpass API (cached in the browser for 30 days), Esri map tiles, MapLibre GL JS (unpkg), geotiff.js (jsDelivr, only when a GeoTIFF is loaded) |
+| Gerik 2030 Flood adaptation digital twin | Wait for the land-use map to load › choose **1-in-50 yr** › tick **Riverside bund** in step 3 › open **Methods & Data** | MapLibre GL JS (unpkg), basemap tiles from OpenFreeMap, CARTO, Esri or OpenStreetMap, geotiff.js (jsDelivr, only when a GeoTIFF is imported) |
 
 If a tool loads but shows no data, the outside service is usually the cause (temporarily down, or it changed its rules), not your files. Try again later.
 
@@ -66,6 +68,6 @@ If a tool loads but shows no data, the outside service is usually the cause (tem
 
 ## Credits and data
 
-Contains modified Copernicus Sentinel data (Element84 Earth Search). ESA WorldCover 10 m 2021 © ESA, CC BY 4.0, via Microsoft Planetary Computer. Landsat 8/9 Collection 2 courtesy of the U.S. Geological Survey (via Google Earth Engine, in the Heat & Shade Mapper export script). Basemaps © Esri and OpenStreetMap contributors. Campus buildings, trees and land cover © OpenStreetMap contributors (ODbL). Sun position after SunCalc (V. Agafonkin). VADER: Hutto & Gilbert (2014). DeepLab models: TensorFlow.js and VainF/DeepLabV3Plus-Pytorch (Cityscapes).
+Contains modified Copernicus Sentinel data (Element84 Earth Search). ESA WorldCover 10 m 2021 © ESA, CC BY 4.0, via Microsoft Planetary Computer. Landsat 8/9 Collection 2 courtesy of the U.S. Geological Survey (via Google Earth Engine, in the Heat & Shade Mapper export script). Basemaps © Esri and OpenStreetMap contributors. Campus buildings, trees and land cover © OpenStreetMap contributors (ODbL). Sun position after SunCalc (V. Agafonkin). Gerik 2030 Flood Twin: land use © PLANMalaysia; population © DOSM; Copernicus DEM GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; flood damage functions after Huizinga et al. (2017), JRC. VADER: Hutto & Gilbert (2014). DeepLab models: TensorFlow.js and VainF/DeepLabV3Plus-Pytorch (Cityscapes).
 
 © Virtual City Analytics Lab · GRiSP Research Group, Universiti Teknologi Malaysia
