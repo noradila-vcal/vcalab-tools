@@ -142,6 +142,13 @@ footer{padding:28px 0 40px;color:var(--mut);font-size:14px;border-top:1px solid 
       <div class="tags"><span>3D OSM basemap</span><span>Visitor crowding</span><span>Cruise scenario</span></div>
       <a class="btn" href="istanbul-crowd-twin/">Open Sultanahmet Crowd Twin</a>
     </article>
+    <article class="tool">
+      <div class="tool-h"><div class="ic" style="background:#e6ecfe"><svg viewBox="0 0 24 24" fill="none" stroke="#2148c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14"/><path d="M8 20l1.5-3"/><path d="M16 20l-1.5-3"/><circle cx="8.5" cy="14" r=".6"/><circle cx="15.5" cy="14" r=".6"/><path d="M2 8c.7-.7 1.3-.7 2 0"/><path d="M20 8c.7-.7 1.3-.7 2 0"/></svg></div>
+        <div><h2>Live Transit Pulse</h2><p class="one">Buses and trains moving across Malaysian cities, live</p></div></div>
+      <p class="d">A live map of public buses and trains from the official data.gov.my GTFS Realtime feeds, refreshed every 30 seconds, for Rapid Bus KL, MRT feeder, Rapid Penang, KTMB and BAS.MY in ten cities. It measures each vehicle's speed from its GPS track, scores how much of the network is moving, ranks routes, maps slow zones on a 500 m grid, and records positions for download.</p>
+      <div class="tags"><span>GTFS Realtime</span><span>Live every 30 s</span><span>CSV, GeoJSON</span></div>
+      <a class="btn" href="live-transit-pulse/">Open Live Transit Pulse</a>
+    </article>
   </section>
 </main>
 
@@ -149,7 +156,7 @@ footer{padding:28px 0 40px;color:var(--mut);font-size:14px;border-top:1px solid 
   <div class="wrap two">
     <h2>Good to know</h2>
     <ul class="notes">
-      <li><b>Your data stays with you</b><span>All the tools do their processing inside your own browser, and your files are never uploaded to a server of ours. Only what a step needs goes out: Mangrove Carbon Hub sends your area's outline box to the satellite data catalogues, 15-Minute City Explorer asks OpenStreetMap for the streets around the point you click, UTM Campus Digital Twin asks OpenStreetMap for the campus buildings and trees, and ReviewLens and GeoLens Studio send data only to the review or AI service you choose.</span></li>
+      <li><b>Your data stays with you</b><span>All the tools do their processing inside your own browser, and your files are never uploaded to a server of ours. Only what a step needs goes out: Mangrove Carbon Hub sends your area's outline box to the satellite data catalogues, 15-Minute City Explorer asks OpenStreetMap for the streets around the point you click, UTM Campus Digital Twin asks OpenStreetMap for the campus buildings and trees, Live Transit Pulse asks data.gov.my for the latest vehicle positions (through a public relay only if your browser blocks the direct request), and ReviewLens and GeoLens Studio send data only to the review or AI service you choose.</span></li>
       <li><b>An internet connection is needed</b><span>The tools load free map, satellite and model libraries when they open. Mangrove Carbon Hub also reads Sentinel-2 and ESA WorldCover data live, and Urban Heat &amp; Shade Mapper loads Esri background maps. The demo district in the Heat &amp; Shade Mapper uses simulated values; load your own raster for real results. Temperatures in the UTM Campus Digital Twin are modelled from land cover and sun position, not measured. Flood depths in the Gerik 2030 Flood Twin are a fast terrain-based estimate (HAND) with assumed water levels; import a SFINCS flood map for real results.</span></li>
       <li><b>Use a recent desktop browser for big jobs</b><span>Chrome, Edge, Firefox or Safari all work. Large study areas and many photos need a computer rather than a phone.</span></li>
       <li><b>Your own API keys</b><span>Keys for Google, Apify or AI providers stay in your browser and are sent only to that provider. Do not use these tools on a shared computer with your keys saved.</span></li>
