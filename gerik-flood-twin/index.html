@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerik 2030 Flood adaptation digital twin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm planning instrument for officers and researchers — exact, guided, no jargon left unexplained
+   IDEA: a FloodAdapt-style scenario desk: build a scenario step by step on the left, see the town and its impacts on the right
+   PICTURE: the 3D land-use model of Gerik, coloured by flood depth, with relief centres marked
+   COLOUR and TYPE: survey cream and deep ink, planning land-use colours, flood blues, magenta for relief centres and actions; Overpass
+   LAYOUT: app bar; stepper panel left; map with results dashboard right; stacked on phones */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5ee,#0b1820);--ink:light-dark(#13242e,#e4edf0);--mute:light-dark(#566870,#97abb4);
+--panel:light-dark(#ffffff,#11242d);--soft:light-dark(#eef0e8,#162e39);--line:light-dark(#dcdccf,#25414d);
+--acc:#d6127e;--flood:#2f7fd0;--good:#2f8a46;--bad:#c4422b;--warn:#c98a12}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 14px;min-height:44px;cursor:pointer;font-weight:600;font-size:14px}
+button.on,button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input[type=text],input[type=number]{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px;font-size:16px;width:100%}
+input[type=range]{width:100%;height:32px;accent-color:var(--flood)}
+input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:var(--acc)}
+a{color:inherit}
+/* app bar */
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px max(2vw,14px);background:var(--ink);color:var(--bg)}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.brand b{font:800 26px/1.05 Overpass,sans-serif}.brand span{font-size:14px;opacity:.75}
+.bar .tools{display:flex;gap:8px;align-items:center}
+.bar button{background:transparent;color:var(--bg);border-color:#ffffff40}.bar button.on{background:var(--bg);color:var(--ink)}
+.lang{display:flex}.lang button{border-radius:0;min-width:48px}.lang button:first-child{border-radius:8px 0 0 8px}.lang button:last-child{border-radius:0 8px 8px 0}
+.notice{margin:0;padding:8px max(2vw,14px);font-size:13px;background:light-dark(#fde9f3,#3a1428);color:light-dark(#8a0c50,#ffb3d6);font-weight:600}
+/* layout */
+.app{display:grid;grid-template-columns:380px minmax(0,1fr);gap:16px;padding:16px max(2vw,14px) 40px;align-items:start}
+@media(max-width:980px){.app{grid-template-columns:minmax(0,1fr)}.main{display:contents}.side{position:static!important;max-height:none!important;order:3}.mapbox{order:1}.legend{order:2}.kpis{order:4}.dash{order:5}.main>.box{order:6}}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+.steps button{border:0;border-radius:0;min-height:64px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;line-height:1.15;background:transparent;border-bottom:3px solid transparent}
+.steps button i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--soft);font-weight:800;font-size:13px}
+.steps button.on{color:var(--acc);border-bottom-color:var(--acc);background:transparent}.steps button.on i{background:var(--acc);color:#fff}
+.pane{padding:16px}.pane h2{font:800 20px/1.2 Overpass,sans-serif;margin:0 0 4px}.pane .lead{margin:0 0 14px;color:var(--mute);font-size:14px}
+.pane h3{font:800 15px Overpass,sans-serif;margin:16px 0 8px}
+.cur{margin:0;padding:10px 16px;background:var(--soft);font-size:13px;border-bottom:1px solid var(--line)}.cur b{font-size:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--panel)}
+.card.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.opt{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.opt input[type=radio]{width:20px;height:20px;margin:2px 0 0;accent-color:var(--acc);flex:none}
+.opt b{display:block}.opt small,.hint{display:block;color:var(--mute);font-size:13px;line-height:1.4}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 4px}.seg button{padding:4px;font-size:13px;line-height:1.2}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.row>*{flex:1 1 auto}
+.lv{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:10px}.lv b{white-space:nowrap}
+.tag{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:10px;margin-left:6px;vertical-align:2px}
+.tag.hz{background:light-dark(#dcebfa,#1a3550);color:light-dark(#1d5d9c,#9ccaf3)}.tag.im{background:light-dark(#f6e7d0,#3d2e14);color:light-dark(#8a5a0c,#f0c987)}
+.meas{display:flex;gap:10px;align-items:flex-start}.meas .body{flex:1}
+.file{display:block;border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;cursor:pointer;font-size:14px}.file input{display:block;margin:8px auto 0;max-width:100%}
+.msg{font-size:13px;color:var(--mute);margin:8px 0 0}.msg.err{color:var(--bad)}.msg.ok{color:var(--good)}
+.next{display:flex;justify-content:space-between;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.dl{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:3px 10px;font-size:14px;margin:0}.dl dt{color:var(--mute)}.dl dd{margin:0;overflow-wrap:anywhere}
+.tb{width:100%;border-collapse:collapse;font-size:14px}.tb th,.tb td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.tb th:first-child,.tb td:first-child{text-align:left;white-space:normal}.tb th{font-weight:600;color:var(--mute);font-size:13px}
+.scroll{overflow-x:auto}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}summary{font-weight:800;cursor:pointer;min-height:28px}details[open] summary{margin-bottom:8px}
+.meth p{font-size:14px;margin:0 0 8px}
+/* main */
+.main{display:flex;flex-direction:column;gap:16px}
+.mapbox{position:relative;height:clamp(420px,62vh,720px);border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#e9ebe3}
+#map{position:absolute;inset:0}
+.ctl{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:3}.ctl button,.ctl select{box-shadow:0 1px 3px #0003;min-width:44px;width:auto}
+.ctl select{font-size:14px;font-weight:600}
+.lyr{position:absolute;left:10px;top:10px;z-index:3;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;box-shadow:0 1px 3px #0002}
+.lyr label{display:flex;gap:8px;align-items:center;min-height:30px;cursor:pointer}.lyr input{width:18px;height:18px}
+.attr{position:absolute;right:6px;bottom:4px;z-index:3;font-size:11px;background:#ffffffcc;color:#333;padding:1px 6px;border-radius:4px}
+.mapmsg{position:absolute;left:10px;right:70px;bottom:28px;z-index:3;font-size:13px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-shadow:0 1px 3px #0002}
+.loading{position:absolute;inset:0;display:grid;place-items:center;z-index:4;font-weight:600;background:#e9ebe3e6;color:#13242e}
+.insp{position:absolute;left:10px;bottom:28px;z-index:4;width:min(320px,calc(100% - 80px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 4px 16px #0003;max-height:70%;overflow:auto}
+.insp h4{margin:0 30px 8px 0;font-size:16px}.insp .x{position:absolute;right:6px;top:6px;min-height:34px;min-width:34px;padding:0;border:0;font-size:20px;background:transparent}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);padding:0 4px}
+.lg{display:flex;align-items:center;gap:6px;white-space:nowrap}.lg i{width:18px;height:10px;border-radius:2px;display:inline-block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kl{margin:0;font-size:13px;color:var(--mute);line-height:1.3}.kv{margin:4px 0 2px;font:800 clamp(22px,2.4vw,30px)/1.1 Overpass,sans-serif;overflow-wrap:anywhere}.ks{margin:0;font-size:13px;color:var(--mute);line-height:1.35}
+.kpi.hi{background:var(--ink);border-color:var(--ink);color:var(--bg)}.kpi.hi .kl,.kpi.hi .ks{color:inherit;opacity:.8}
+.okc{color:var(--good)}.badc{color:var(--bad)}.warnc{color:var(--warn)}.kpi.hi .okc,.kpi.hi .badc{color:inherit}
+.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.box h3{margin:0 0 10px;font:800 16px Overpass,sans-serif}
+.hb{display:grid;grid-template-columns:9.5em minmax(0,1fr) 6.2em;gap:8px;align-items:center;font-size:13px;padding:3px 0}.hb i{height:12px;background:var(--soft);border-radius:3px;overflow:hidden}.hb em{display:block;height:100%}.hb b{text-align:right;white-space:nowrap}
+.pp{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.pp:last-child{border:0}
+.st{display:inline-block;margin-left:6px;padding:0 7px;border-radius:4px;font-size:12px;font-weight:700}
+.ok{background:light-dark(#dff1e2,#173a22);color:light-dark(#1f6b31,#9be0ab)}.bad{background:light-dark(#fde0dc,#4a1d18);color:light-dark(#a52a1c,#ffb4a8)}.na{background:var(--soft);color:var(--mute)}
+.fac{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}.fac li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}.fac li:last-child{border:0}.fac b{white-space:nowrap;color:var(--flood)}
+.cmp td.d{font-size:12px}
+.modal{position:fixed;inset:0;background:#0009;z-index:20;display:grid;place-items:center;padding:16px}
+.modal .in{background:var(--panel);color:var(--ink);border-radius:14px;max-width:620px;width:100%;max-height:88vh;overflow:auto;padding:20px 22px}
+.modal .in.wide{max-width:900px}.modal .tb td{white-space:normal;text-align:left;vertical-align:top}.modal .tb th{text-align:left}.modal h3{margin:16px 0 6px;font:800 17px Overpass,sans-serif}.modal ol li,.modal ul li{font-size:14px;margin-bottom:6px}
+.modal h2{margin:0 0 6px;font:800 24px/1.1 Overpass,sans-serif}.modal ol{padding-left:20px}.modal li{margin-bottom:8px}
+/* minimal map-library styles */
+.maplibregl-map{position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.maplibregl-canvas{position:absolute;left:0;top:0}.maplibregl-canvas-container.maplibregl-interactive{cursor:grab}
+.maplibregl-ctrl-top-left,.maplibregl-ctrl-top-right,.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{position:absolute;pointer-events:none;z-index:2}
+@media(max-width:600px){.mapbox{height:58vh}.brand b{font-size:22px}.hb{grid-template-columns:7.5em minmax(0,1fr) 5.5em}}
+</style>
+</head>
+<body>
+<header class="bar">
+ <div class="brand"><b>Gerik 2030 Flood adaptation digital twin</b><span data-i="tagline"></span></div>
+ <div class="tools"><button id="mdb" data-i="mdBtn"></button><button id="help" data-i="helpBtn"></button><div class="lang" role="group" aria-label="Language"><button id="bm" class="on">BM</button><button id="en">EN</button></div></div>
+</header>
+<p class="notice" data-i="notice"></p>
+<div class="app">
+ <aside class="side" aria-label="Scenario builder">
+  <nav class="steps" id="steps"></nav>
+  <p class="cur" id="cur"></p>
+  <div class="pane" id="pane-event">
+   <h2 data-i="evH"></h2><p class="lead" data-i="evLead"></p>
+   <div class="card" id="cSyn"><label class="opt"><input type="radio" name="ev" value="syn" checked><span><b data-i="evSyn"></b><small data-i="evSynD"></small></span></label>
+    <div class="seg" id="rp"></div>
+    <label class="lv" for="lvl"><span data-i="level"></span><b id="lvlv"></b></label><input type="range" id="lvl" min="0" max="6" step="0.1" value="1.5"></div>
+   <div class="card" id="cMap"><label class="opt"><input type="radio" name="ev" value="map"><span><b data-i="evMap"></b><small data-i="evMapD"></small></span></label>
+    <label class="file"><span data-i="pickFile"></span><input type="file" id="fmap" accept=".tif,.tiff,.geojson,.json"></label>
+    <label class="lv" for="pdep"><span data-i="polyDepth"></span><b id="pdepv"></b></label><input type="range" id="pdep" min="0.1" max="3" step="0.1" value="0.5">
+    <p class="msg" id="fmsg"></p></div>
+   <div class="next"><span></span><button class="pri" data-go="proj" data-i="nextProj"></button></div>
+  </div>
+  <div class="pane" id="pane-proj" hidden>
+   <h2 data-i="pjH"></h2><p class="lead" data-i="pjLead"></p>
+   <div class="card"><b data-i="pjYear"></b><div class="seg" id="yrs"></div><small class="hint" data-i="pjYearD"></small></div>
+   <div class="card"><label for="grow"><b data-i="pjGrow"></b></label><input type="number" id="grow" min="-3" max="5" step="0.1" value="0.6"><small class="hint" data-i="pjGrowD"></small></div>
+   <div class="card"><label class="lv" for="rain" style="margin:0"><b data-i="pjRain"></b><b id="rainv"></b></label><input type="range" id="rain" min="0" max="50" step="5" value="0"><small class="hint" data-i="pjRainD"></small></div>
+   <div class="next"><button data-go="event" data-i="back"></button><button class="pri" data-go="meas" data-i="nextMeas"></button></div>
+  </div>
+  <div class="pane" id="pane-meas" hidden>
+   <h2 data-i="msH"></h2><p class="lead" data-i="msLead"></p>
+   <div id="mlist"></div>
+   <p class="msg" id="mnote"></p>
+   <div class="next"><button data-go="proj" data-i="back"></button><button class="pri" data-go="scen" data-i="nextScen"></button></div>
+  </div>
+  <div class="pane" id="pane-scen" hidden>
+   <h2 data-i="scH"></h2><p class="lead" data-i="scLead"></p>
+   <label for="sname"><b data-i="scName"></b></label><input type="text" id="sname" maxlength="40">
+   <div class="row"><button class="acc" id="save" data-i="scSave"></button></div><p class="msg" id="smsg"></p>
+   <h3 data-i="scSaved"></h3><div id="slist"></div>
+   <div class="next"><button data-go="meas" data-i="back"></button><button class="pri" data-go="data" data-i="nextData"></button></div>
+  </div>
+  <div class="pane" id="pane-data" hidden>
+   <h2 data-i="dtH"></h2><p class="lead" data-i="dtLead"></p>
+   <details open><summary data-i="dtPop"></summary><div class="scroll" id="popt"></div></details>
+   <details><summary data-i="dtFiat"></summary><p class="hint" data-i="dtFiatD"></p><label class="file"><span data-i="pickCsv"></span><input type="file" id="fcsv" accept=".csv"></label><p class="msg" id="cmsg"></p></details>
+   <details><summary data-i="dtExp"></summary><div class="meth" id="expl"></div></details>
+   <details><summary data-i="dtSet"></summary>
+    <label for="fx"><b data-i="setFx"></b></label><input type="number" id="fx" step="0.05" value="4.3">
+    <div id="setmax"></div><small class="hint" data-i="setD"></small></details>
+   <details><summary data-i="method"></summary><div class="meth" id="meth"></div></details>
+   <div class="next"><button data-go="scen" data-i="back"></button><span></span></div>
+  </div>
+ </aside>
+ <main class="main">
+  <div class="mapbox">
+   <div id="map" role="region" aria-label="3D map of Gerik"></div>
+   <div class="loading" id="loading">…</div>
+   <div class="lyr" id="lyr"></div>
+   <div class="ctl"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="d3" class="on">2D</button><button id="zre" aria-label="Reset view">⟲</button>
+    <select id="base" aria-label="Basemap"><option value="ofm">OpenFreeMap</option><option value="pos">Positron</option><option value="carto">CARTO</option><option value="sat">Satelit / Satellite</option><option value="osm">OSM</option><option value="none">—</option></select></div>
+   <div class="insp" id="insp" hidden><button class="x" id="ix" aria-label="Close">×</button><h4 id="ih"></h4><div id="ib"></div></div>
+   <p class="mapmsg" id="mapmsg" hidden></p>
+   <div class="attr"><span id="attrb"></span> · PLANMalaysia GTN · DOSM · JRC</div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <section class="kpis" id="kpis" aria-live="polite"></section>
+  <div class="dash">
+   <section class="box"><h3 data-i="dmgH"></h3><div id="dmg"></div><p class="msg" id="dmgsrc"></p></section>
+   <section class="box"><h3 data-i="ppsH"></h3><div id="pps"></div>
+    <label class="lv" for="share"><span data-i="share"></span><b id="sharev"></b></label><input type="range" id="share" min="5" max="100" step="5" value="30" style="accent-color:var(--acc)"><small class="hint" data-i="shareD"></small></section>
+   <section class="box"><h3 data-i="facH"></h3><ul class="fac" id="fac"></ul></section>
+  </div>
+  <section class="box"><h3 data-i="cmpH"></h3><div class="scroll" id="cmp"></div></section>
+ </main>
+</div>
+<div class="modal" id="md" hidden role="dialog" aria-modal="true" aria-labelledby="mdh"><div class="in wide"><h2 id="mdh" data-i="mdH"></h2><div id="mdc"></div><div class="row"><button class="pri" id="mdclose">OK</button></div></div></div>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mh"><div class="in"><h2 id="mh" data-i="helpH"></h2><div id="mb"></div><div class="row"><button class="pri" id="mclose" data-i="helpGo"></button></div></div></div>
+<script>const EMBED=/*EMBED*/null;</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),fmt=n=>Math.round(n).toLocaleString('en-US'),r10=n=>Math.round(n/10)*10,rng=(a,b)=>fmt(r10(a))+'–'+fmt(r10(b));
+const money=v=>v>=1e6?'RM '+(v/1e6).toFixed(v>=1e8?0:1)+(S.lang=='bm'?' juta':' m'):'RM '+fmt(v);
+const CENTER=[101.1267,5.4291],VIEW={center:CENTER,zoom:15,pitch:55,bearing:-17};
+/* land use -> colour, block height, FIAT class, building cover */
+const LU={'Perumahan':{en:'Residential',bm:'Perumahan',col:'#f2c94c',h:5,fc:'res'},'Komersial':{en:'Commercial',bm:'Komersial',col:'#e0452f',h:10,fc:'com'},
+ 'Industri':{en:'Industrial',bm:'Industri',col:'#8e5ea2',h:8,fc:'ind'},'Institusi dan Kemudahan Masyarakat':{en:'Institutional & community',bm:'Institusi & kemudahan',col:'#6c7fd8',h:8,fc:'inst'},
+ 'Infrastruktur dan Utiliti':{en:'Infrastructure & utilities',bm:'Infrastruktur & utiliti',col:'#f0a04b',h:3,fc:'util'},'Pengangkutan':{en:'Transport',bm:'Pengangkutan',col:'#9a9a9a',h:.2,fc:'road'},
+ 'Tanah Lapang dan Rekreasi':{en:'Open space',bm:'Tanah lapang & rekreasi',col:'#3f9b4f',h:.3,fc:'open'},'Pertanian':{en:'Agriculture',bm:'Pertanian',col:'#b9d98c',h:.3,fc:'agri'},
+ 'Tanah Kosong':{en:'Vacant land',bm:'Tanah kosong',col:'#ddd7c6',h:.2,fc:'open'},'Badan Air':{en:'Water body',bm:'Badan air',col:'#8fd0ea',h:0,fc:'water'},'Hutan':{en:'Forest',bm:'Hutan',col:'#2e7d32',h:.3,fc:'open'}};
+const BUILT=['res','com','ind','inst'];
+/* JRC global depth-damage functions, Asia (Huizinga et al. 2017) */
+const DEP=[0,.5,1,1.5,2,3,4,5,6];
+const CURVE={res:[0,.33,.49,.62,.72,.87,.93,.98,1],com:[0,.38,.54,.66,.76,.88,.94,.98,1],ind:[0,.28,.48,.63,.72,.86,.91,.96,1],inst:[0,.38,.54,.66,.76,.88,.94,.98,1]};
+const CNAME={res:'JRC_ASIA_RES',com:'JRC_ASIA_COM',ind:'JRC_ASIA_IND',inst:'JRC_ASIA_COM'};
+const dfac=(c,d)=>{const k=CURVE[c];if(!k||d<=0)return 0;if(d>=6)return 1;let i=1;while(DEP[i]<d)i++;return k[i-1]+(k[i]-k[i-1])*(d-DEP[i-1])/(DEP[i]-DEP[i-1])};
+const SET={fx:4.3,max:{res:111,com:138,ind:114,inst:138},cov:{res:.35,com:.7,ind:.5,inst:.3}};
+const DEEP=[[1.5,'#0b4f9c','> 1.5 m'],[0.5,'#2f7fd0','0.5–1.5 m'],[0,'#7fc0f0','< 0.5 m']];
+const RP=[['rp10',1.5],['rp50',3],['rp100',4]];
+const PPS=[{name:'SMK Gerik',lo:430,hi:590,lot:null,ll:null},{name:'SK Basia Lama',lo:165,hi:230,lot:null,ll:[101.20642,5.44488],out:true}];
+const S={lang:'bm',step:'event',ev:{type:'syn',level:1.5},pj:{year:2030,grow:0.6,rain:0},
+ ms:{bund:{on:false,v:1},ret:{on:false,v:.3},elev:{on:false,v:.5},fp:{on:false,v:1}},
+ show:{flood:true,pps:true,dun:true,relief:true},d3:true,base:'ofm',sel:null,share:30,imp:null,impName:'',impPoly:null,pdep:.5,fiat:null,saved:[]};
+let LOTS=[],DATA=null,map=null,ready=false,RATE={lo:4.14,hi:5.01},DUNP=[];
+
+const I18N={
+bm:{tagline:'Kembar digital adaptasi banjir · Gerik, Hulu Perak',mdH:'Kaedah dan data',methExtra:'<b>Aliran kerja</b>: peristiwa → unjuran → langkah → senario → impak, mengikut struktur Deltares FloodAdapt. Aplikasi ini ialah pelaksanaan bebas dalam JavaScript; ia tidak menjalankan kod FloodAdapt, SFINCS atau Delft-FIAT. Ia mengeksport fail input Delft-FIAT dan HydroMT-SFINCS serta mengimport outputnya (GeoTIFF kedalaman banjir, output.csv FIAT).',lims:['Pemetaan banjir HAND ialah kaedah saringan pantas: ia tidak mengambil kira isipadu dan masa banjir, jambatan, pembetung dan longkang. Gunakan SFINCS untuk keputusan.','Paras air tempoh ulangan ialah andaian sehingga dikalibrasi dengan rekod aras air dan luahan JPS.','DEM Copernicus ialah model permukaan (termasuk pokok dan bumbung); penapis minimum 3×3 mengurangkan tetapi tidak menghapuskan bias ini.','Nilai kerugian menggunakan purata JRC Asia pada harga 2010, bukan kos binaan tempatan.','Penduduk diagihkan daripada jumlah DUN dan mukim, bukan dikira bagi setiap lot.','Kapasiti PPS ialah anggaran; sahkan dengan JKM.'],mdLead:'Semua yang dipaparkan dalam aplikasi ini datang daripada set data dan kaedah di bawah. Data sebenar dan andaian dilabel supaya keputusan dibaca dengan keyakinan yang betul.',mdData:'Data yang digunakan',mdMeth:'Kaedah',mdLim:'Had',mdCols:['Set data','Pembekal · tahun','Resolusi / unit','Kegunaan','Jenis'],mdReal:'Data sebenar',mdAssum:'Andaian',mdEst:'Anggaran',helpBtn:'Panduan',mdBtn:'Kaedah & Data',
+notice:'Prototaip penyelidikan — lihat “Kaedah & Data”. Guna tanah (PLANMalaysia) dan penduduk (DOSM 2020) adalah data sebenar. Banjir sintetik dikira daripada DEM Copernicus GLO-30 (30 m) dengan kaedah HAND — anggaran pantas; untuk keputusan, import peta banjir SFINCS. Kerugian guna lengkung JRC (Asia) dengan nilai andaian.',
+st_event:'Peristiwa',st_proj:'Unjuran',st_meas:'Langkah',st_scen:'Senario',st_data:'Data',
+cur:'Senario semasa',noMs:'tiada langkah',nMs:'{n} langkah',
+evH:'1. Pilih peristiwa banjir',evLead:'Mulakan dengan banjir yang hendak diuji: banjir sintetik mengikut tempoh ulangan, atau peta banjir sebenar daripada model (SFINCS) atau satelit (Copernicus GFM).',
+evSyn:'Banjir sintetik',evSynD:'Paras air sungai melebihi biasa. Kawasan dinaiki air dikira daripada ketinggian tanah di atas sungai terdekat (HAND, DEM Copernicus 30 m). Paras tempoh ulangan ialah andaian — kalibrasi dengan data aras air JPS.',rp10:'1-dalam-10 thn',rp50:'1-dalam-50 thn',rp100:'1-dalam-100 thn',level:'Paras air melebihi biasa',
+evMap:'Import peta banjir',evMapD:'GeoTIFF kedalaman (m) daripada SFINCS (EPSG:4326 atau UTM), atau GeoJSON kawasan banjir daripada Copernicus GFM.',pickFile:'Pilih fail .tif atau .geojson',polyDepth:'Kedalaman andaian bagi poligon GeoJSON',
+nextProj:'Seterusnya: Unjuran →',back:'← Kembali',
+pjH:'2. Tetapkan unjuran masa depan',pjLead:'Bagaimana Gerik berubah menjelang tahun sasaran: pertumbuhan penduduk dan hujan lebih lebat akibat perubahan iklim.',
+pjYear:'Tahun sasaran',pjYearD:'2020 ialah tahun banci (asas).',pjGrow:'Pertumbuhan penduduk setahun (%)',pjGrowD:'Lalai 0.6% ialah kadar Hulu Perak 2010–2020 daripada fail DOSM anda.',
+pjRain:'Peningkatan hujan lebat',pjRainD:'Andaian mudah: paras banjir meningkat sekadar peratus yang sama. Untuk kesan sebenar, jalankan semula SFINCS.',
+nextMeas:'Seterusnya: Langkah →',
+msH:'3. Pilih langkah adaptasi',msLead:'Gabungkan langkah yang mengurangkan bahaya (air) dan langkah yang mengurangkan impak (kerosakan). Kesan dikemas kini serta-merta.',
+hz:'Bahaya',im:'Impak',
+m_bund:'Benteng tebing sungai',m_bundD:'Melindungi lot lebih 30 m dari badan air.',m_bundV:'Ketinggian benteng',
+m_ret:'Kolam takungan / infrastruktur hijau',m_retD:'Menyerap sebahagian air dan menurunkan paras banjir di seluruh kawasan.',m_retV:'Penurunan paras air',
+m_elev:'Tinggikan rumah',m_elevD:'Lantai rumah dinaikkan; air di bawah paras lantai tidak merosakkan.',m_elevV:'Ketinggian lantai',
+m_fp:'Kalis banjir premis komersial',m_fpD:'Penghadang pintu dan dinding kalis air; tiada kerosakan selagi air di bawah paras ini.',m_fpV:'Paras perlindungan',
+mNote:'Peta banjir import: langkah “Bahaya” memerlukan larian SFINCS baharu dan tidak diguna di sini. Langkah “Impak” masih diguna.',
+nextScen:'Seterusnya: Simpan senario →',
+scH:'4. Simpan dan bandingkan senario',scLead:'Beri nama dan simpan senario semasa. Senario tersimpan dibandingkan dalam jadual di bawah peta, termasuk asas “tiada langkah”.',
+scName:'Nama senario',scSave:'Simpan senario',scSaved:'Senario tersimpan',scNone:'Belum ada senario disimpan.',scOk:'Disimpan.',scLoad:'Muat',scDel:'Padam',
+nextData:'Seterusnya: Data & eksport →',
+dtH:'5. Data, integrasi & eksport',dtLead:'Sumber data, profil penduduk, dan pautan ke modul percuma FloodAdapt (HydroMT, SFINCS, Delft-FIAT).',
+dtPop:'Penduduk (Banci DOSM 2020)',dtFiat:'Import keputusan Delft-FIAT',dtFiatD:'Selepas menjalankan Delft-FIAT dengan pakej eksport, muat naik output.csv. Kerugian setiap lot akan menggantikan anggaran dalam aplikasi.',pickCsv:'Pilih output.csv',
+dtExp:'Eksport ke HydroMT, SFINCS & Delft-FIAT',dtSet:'Tetapan kerugian (andaian)',setFx:'Kadar tukaran (RM bagi 1 €)',setD:'Nilai maksimum JRC purata Asia (€/m² bangunan, harga 2010) × keluasan lot × liputan bangunan. Ubah mengikut kos binaan tempatan.',
+setMax:'Maks €/m²',setCov:'Liputan bangunan',method:'Kaedah',
+evRp:'paras {l} m',evImp:'peta import: {n}',yr:'tahun {y}',
+kPeople:'Penduduk terjejas',kPeopleS:'daripada ~{t} penduduk kawasan kajian',kVul:'Kanak-kanak & warga emas',kVulS:'0–14: {c} · 65+: {e}',kDmg:'Kerugian langsung',kDmgS:'bangunan & isi · harga 2010',kDmgF:'daripada Delft-FIAT',
+kHomes:'Rumah dinaiki air',kHomesS:'daripada {t} lot perumahan',kFac:'Kemudahan terjejas',kFacS:'daripada {t} lot institusi',kPps:'Ruang PPS',kPpsS:'perlu {n} · ada {c}',kRoad:'Lot jalan dinaiki air',kRoadS:'daripada {t}',
+enough:'Mencukupi',maybe:'Hampir penuh',short:'Tidak cukup',
+dmgH:'Kerugian mengikut guna tanah',dmgSrc:'Lengkung kedalaman-kerosakan JRC (Asia). Kerugian = faktor × nilai maksimum × keluasan bangunan.',dmgFiat:'Jumlah daripada Delft-FIAT output.csv ({n} objek dipadankan).',
+ppsH:'Pusat pemindahan (PPS)',share:'Peratus mangsa ke PPS',shareD:'Ramai menumpang saudara. Ogos 2024: ~105 orang di dua PPS Gerik.',cap:'kapasiti',ppl:'orang',ppsOk:'Kering',ppsWet:'Dinaiki air',ppsOut:'Di luar kawasan — tidak dinilai',
+facH:'Kemudahan bernama berisiko',noFac:'Tiada kemudahan bernama dinaiki air.',
+cmpH:'Bandingkan senario',cmpNow:'Semasa',cmpBase:'Asas (tiada langkah)',cmpEmpty:'Simpan senario di langkah 4 untuk membandingkannya di sini.',
+cPeople:'Penduduk terjejas',cHomes:'Rumah',cFac:'Kemudahan',cDmg:'Kerugian',cPps:'PPS',
+lyFlood:'Banjir',lyRelief:'Relief (DEM)',elev:'Aras tanah (DEM)',lyPps:'PPS',lyDun:'Sempadan DUN',
+lot:'No. lot',cls:'Guna tanah',cls2:'Subkelas',name:'Nama',area:'Keluasan',dist:'Ke badan air',ground:'Tinggi atas sungai (HAND)',depth:'Kedalaman air',dmg:'Kerugian anggaran',res:'Penghuni (anggaran)',dry:'Kering',
+rPop:'Penduduk',rHh:'Isi rumah',rHs:'Saiz isi rumah',rKid:'Umur 0–14',rOld:'Umur 65+',rInc:'Pendapatan penengah',rPov:'Insiden kemiskinan',popNote:'Penduduk diagihkan kepada lot perumahan: {lo}–{hi} orang setiap lot (rumah kedai separuh).',
+tileMsg:'Peta dasar tidak dapat dimuat di sini — paparan Claude menyekat imej peta dari luar atas sebab keselamatan. Buka versi tempatan (fail HTML) dalam Chrome/Edge: peta dasar percuma OpenFreeMap, CARTO atau satelit Esri akan dipaparkan.',baseFail:'{n} tidak dapat dimuat. Cuba peta dasar lain.',libMsg:'Pustaka peta 3D gagal dimuat. Semak internet dan muat semula.',loading:'Memuatkan lot guna tanah…',
+fLoading:'Membaca fail…',fOkT:'Peta dimuat: {n} lot berada dalam peta, kedalaman maks {m} m.',fOkG:'Poligon dimuat: {n} lot dalam kawasan banjir.',fErr:'Tidak dapat membaca fail: {e}',fCrs:'Sistem koordinat EPSG:{c} tidak disokong. Tukar ke EPSG:4326 atau UTM (cth. EPSG:32647) dalam QGIS.',fNoLib:'Pustaka GeoTIFF tidak dimuat (perlu internet).',
+cOk:'{n} objek dipadankan daripada {t} baris.',cErr:'Lajur object_id dan total_damage tidak ditemui.',
+helpH:'Selamat datang ke Gerik 2030 Flood adaptation digital twin',helpGo:'Mula',
+help:['<b>Peristiwa</b> — pilih banjir: tempoh ulangan sintetik, atau import peta banjir SFINCS / Copernicus GFM.','<b>Unjuran</b> — tahun sasaran, pertumbuhan penduduk (DOSM) dan peningkatan hujan.','<b>Langkah</b> — benteng, kolam takungan, tinggikan rumah, kalis banjir. Lihat kesannya serta-merta pada peta dan kad keputusan.','<b>Senario</b> — simpan gabungan anda dan bandingkan dengan asas.','<b>Data</b> — profil penduduk, import keputusan Delft-FIAT, dan cara mengeksport model ke HydroMT/SFINCS/Delft-FIAT.','Klik mana-mana lot pada peta untuk melihat butirannya. Seret untuk menggerakkan, klik kanan + seret untuk memutar.'],
+exp:['Aplikasi ini mengikut aliran kerja FloodAdapt (Deltares): <b>peristiwa → unjuran → langkah → senario → impak</b>. Model fizik sebenar (SFINCS, Delft-FIAT) dijalankan di komputer anda; aplikasi ini menyediakan input dan memaparkan output.','<b>Pakej eksport</b> (fail ZIP yang dihantar bersama aplikasi) mengandungi: <code>exposure.csv</code> + <code>exposure.geojson</code> (8,755 lot, format Delft-FIAT), <code>vulnerability.csv</code> (lengkung JRC Asia), <code>settings.toml</code>, <code>region.geojson</code> dan <code>sfincs_build.yml</code> (templat HydroMT-SFINCS), serta README langkah demi langkah.','<b>Aliran</b>: (1) <code>pip install hydromt_sfincs delft_fiat</code>; (2) bina model SFINCS untuk region.geojson dan jalankan peristiwa; (3) eksport kedalaman maksimum sebagai GeoTIFF → import di langkah 1; (4) jalankan Delft-FIAT dengan peta itu → import output.csv di sini.','Modul FloodAdapt: <a href="https://github.com/Deltares/hydromt">HydroMT</a> · <a href="https://www.deltares.nl/en/software-and-data/products/sfincs">SFINCS</a> · <a href="https://github.com/Deltares/Delft-FIAT">Delft-FIAT</a> (MIT) · <a href="https://github.com/Deltares/ra2ce">RA2CE</a> · <a href="https://www.deltares.nl/en/software-and-data/products/floodadapt">FloodAdapt</a> · <a href="https://www.intertwin.eu/intertwin-use-case-deploying-floodadapt-a-digital-twin-for-flood-impact-modelling-anywhere-on-earth">interTwin</a>.'],
+meth:['<b>Guna tanah</b>: shapefile GT GERIK (PLANMalaysia, 2022–23), 8,755 lot dalam 7.5 × 7 km sekitar Gerik. Blok 3D ditinggikan mengikut kelas, bukan ukuran bangunan.','<b>Rupa bumi</b>: DEM Copernicus GLO-30 (ESA, 1 saat lengkok ≈ 30 m), dipotong 317 × 286 sel. Penapis minimum 3×3 + purata 3×3 mengurangkan kesan pokok dan bumbung (DEM ini model permukaan).','<b>Banjir sintetik (HAND)</b>: DEM diisi (priority-flood), arah aliran D8, sungai = badan air GTN + alur dengan kawasan tadahan > 5 km². Setiap sel/lot dinaiki air jika tingginya di atas sungai terdekat (mengikut aliran) kurang daripada paras air. Tempoh ulangan 1-dalam-10/50/100 = 1.5/3/4 m ialah andaian ilustrasi; kalibrasi dengan rekod JPS. HAND tidak mengambil kira isipadu air, jambatan atau longkang.','<b>Kerugian</b>: lengkung kedalaman-kerosakan JRC Asia (Huizinga et al., 2017) × nilai maksimum × keluasan lot × liputan bangunan.','<b>Penduduk</b>: Banci DOSM 2020 diagihkan kepada lot perumahan (4.1 orang/lot daripada Mukim + Bandar Gerik; 5.0 daripada DUN Temengor). Kanak-kanak dan warga emas ikut peratusan umur DUN.','<b>PPS</b>: kapasiti ialah anggaran (3.5 m² seorang, bilik darjah + dewan); sahkan dengan JKM.']},
+en:{tagline:'Gerik, Hulu Perak, Malaysia',mdH:'Methods and data',methExtra:'<b>Workflow</b>: event → projection → measures → scenario → impacts, following the structure of Deltares FloodAdapt. This app is an independent implementation in JavaScript; it does not run FloodAdapt, SFINCS or Delft-FIAT code. It exports Delft-FIAT and HydroMT-SFINCS input files and imports their outputs (flood-depth GeoTIFF, FIAT output.csv).',lims:['HAND flood mapping is a fast screening method: it ignores flood volume, timing, bridges, culverts and drains. Use SFINCS for decisions.','Return-period water levels are assumptions until calibrated with JPS water-level and discharge records.','The Copernicus DEM is a surface model (includes trees and roofs); a 3×3 minimum filter reduces but does not remove this bias.','Damage values use JRC Asia averages at 2010 prices, not local construction costs.','Population is allocated from DUN and mukim totals, not counted per lot.','PPS capacities are estimates; confirm with JKM.'],mdLead:'Everything this app shows comes from the datasets and methods below. Real data and assumptions are labelled so results can be read with the right confidence.',mdData:'Data used',mdMeth:'Methods',mdLim:'Limitations',mdCols:['Dataset','Provider · year','Resolution / unit','Used for','Type'],mdReal:'Real data',mdAssum:'Assumption',mdEst:'Estimate',helpBtn:'Guide',mdBtn:'Methods & Data',
+notice:'Research prototype — see “Methods & Data”. Land use (PLANMalaysia) and population (DOSM 2020) are real data. Synthetic floods use the Copernicus GLO-30 DEM (30 m) with the HAND method — a fast estimate; for decisions, import a SFINCS flood map. Damage uses JRC (Asia) curves with assumed values.',
+st_event:'Event',st_proj:'Projection',st_meas:'Measures',st_scen:'Scenarios',st_data:'Data',
+cur:'Current scenario',noMs:'no measures',nMs:'{n} measures',
+evH:'1. Choose a flood event',evLead:'Start with the flood to test: a synthetic flood by return period, or a real flood map from a model (SFINCS) or satellite (Copernicus GFM).',
+evSyn:'Synthetic flood',evSynD:'River water level above normal. Flooded areas come from height above the nearest river (HAND, Copernicus 30 m DEM). Return-period levels are assumptions — calibrate with JPS water-level data.',rp10:'1-in-10 yr',rp50:'1-in-50 yr',rp100:'1-in-100 yr',level:'Water level above normal',
+evMap:'Import a flood map',evMapD:'Depth GeoTIFF (m) from SFINCS (EPSG:4326 or UTM), or a flood-extent GeoJSON from Copernicus GFM.',pickFile:'Choose a .tif or .geojson file',polyDepth:'Assumed depth for GeoJSON polygons',
+nextProj:'Next: Projection →',back:'← Back',
+pjH:'2. Set future projections',pjLead:'How Gerik changes by the target year: population growth and heavier rainfall from climate change.',
+pjYear:'Target year',pjYearD:'2020 is the census (baseline) year.',pjGrow:'Population growth per year (%)',pjGrowD:'Default 0.6% is Hulu Perak’s 2010–2020 rate from your DOSM file.',
+pjRain:'Increase in heavy rainfall',pjRainD:'Simple assumption: flood level rises by the same percentage. For real effects, rerun SFINCS.',
+nextMeas:'Next: Measures →',
+msH:'3. Choose adaptation measures',msLead:'Combine measures that reduce the hazard (water) and measures that reduce the impact (damage). Effects update instantly.',
+hz:'Hazard',im:'Impact',
+m_bund:'Riverside bund',m_bundD:'Protects lots more than 30 m from water.',m_bundV:'Bund height',
+m_ret:'Retention pond / green infrastructure',m_retD:'Stores some water and lowers the flood level everywhere.',m_retV:'Water level reduction',
+m_elev:'Elevate homes',m_elevD:'Raise house floors; water below floor level causes no damage.',m_elevV:'Floor height',
+m_fp:'Floodproof commercial premises',m_fpD:'Door barriers and waterproof walls; no damage while water stays below this level.',m_fpV:'Protection level',
+mNote:'Imported flood map: “Hazard” measures need a new SFINCS run and are not applied here. “Impact” measures still apply.',
+nextScen:'Next: Save scenario →',
+scH:'4. Save and compare scenarios',scLead:'Name and save the current scenario. Saved scenarios are compared in the table below the map, together with a “no measures” baseline.',
+scName:'Scenario name',scSave:'Save scenario',scSaved:'Saved scenarios',scNone:'No scenarios saved yet.',scOk:'Saved.',scLoad:'Load',scDel:'Delete',
+nextData:'Next: Data & export →',
+dtH:'5. Data, integration & export',dtLead:'Data sources, population profile, and the link to the free FloodAdapt modules (HydroMT, SFINCS, Delft-FIAT).',
+dtPop:'Population (DOSM census 2020)',dtFiat:'Import Delft-FIAT results',dtFiatD:'After running Delft-FIAT with the export package, upload output.csv. Each lot’s damage replaces the in-app estimate.',pickCsv:'Choose output.csv',
+dtExp:'Export to HydroMT, SFINCS & Delft-FIAT',dtSet:'Damage settings (assumptions)',setFx:'Exchange rate (RM per €1)',setD:'JRC Asia average maximum values (€/m² of building, 2010 prices) × lot area × building cover. Adjust to local building costs.',
+setMax:'Max €/m²',setCov:'Building cover',method:'Methods',
+evRp:'level {l} m',evImp:'imported map: {n}',yr:'year {y}',
+kPeople:'People affected',kPeopleS:'of ~{t} living in the study area',kVul:'Children & elderly',kVulS:'0–14: {c} · 65+: {e}',kDmg:'Direct damage',kDmgS:'buildings & contents · 2010 prices',kDmgF:'from Delft-FIAT',
+kHomes:'Homes flooded',kHomesS:'of {t} residential lots',kFac:'Facilities affected',kFacS:'of {t} institutional lots',kPps:'PPS space',kPpsS:'need {n} · have {c}',kRoad:'Road lots flooded',kRoadS:'of {t}',
+enough:'Enough',maybe:'Tight',short:'Not enough',
+dmgH:'Damage by land use',dmgSrc:'JRC depth-damage curves (Asia). Damage = factor × maximum value × building area.',dmgFiat:'Totals from Delft-FIAT output.csv ({n} objects matched).',
+ppsH:'Relief centres (PPS)',share:'Share of affected going to PPS',shareD:'Many stay with relatives. August 2024: ~105 people in Gerik’s two PPS.',cap:'capacity',ppl:'people',ppsOk:'Dry',ppsWet:'Flooded',ppsOut:'Outside area — not assessed',
+facH:'Named facilities at risk',noFac:'No named facilities flooded.',
+cmpH:'Compare scenarios',cmpNow:'Current',cmpBase:'Baseline (no measures)',cmpEmpty:'Save scenarios in step 4 to compare them here.',
+cPeople:'People affected',cHomes:'Homes',cFac:'Facilities',cDmg:'Damage',cPps:'PPS',
+lyFlood:'Flood',lyRelief:'Relief (DEM)',elev:'Elevation (DEM)',lyPps:'PPS',lyDun:'DUN boundary',
+lot:'Lot no.',cls:'Land use',cls2:'Sub-class',name:'Name',area:'Area',dist:'To water',ground:'Height above river (HAND)',depth:'Water depth',dmg:'Estimated damage',res:'Residents (est.)',dry:'Dry',
+rPop:'Population',rHh:'Households',rHs:'Household size',rKid:'Aged 0–14',rOld:'Aged 65+',rInc:'Median income',rPov:'Poverty incidence',popNote:'Population is spread over residential lots: {lo}–{hi} people per lot (shop-houses half).',
+tileMsg:'The basemap can’t load here — the Claude viewer blocks outside map images for security. Open the local version (HTML file) in Chrome/Edge: free OpenFreeMap, CARTO or Esri satellite basemaps will show.',baseFail:'{n} could not be loaded. Try another basemap.',libMsg:'The 3D map library could not load. Check your internet and reload.',loading:'Loading land-use lots…',
+fLoading:'Reading file…',fOkT:'Map loaded: {n} lots inside the map, max depth {m} m.',fOkG:'Polygons loaded: {n} lots inside the flood extent.',fErr:'Could not read the file: {e}',fCrs:'Coordinate system EPSG:{c} is not supported. Reproject to EPSG:4326 or UTM (e.g. EPSG:32647) in QGIS.',fNoLib:'GeoTIFF library not loaded (needs internet).',
+cOk:'{n} objects matched from {t} rows.',cErr:'Columns object_id and total_damage not found.',
+helpH:'Welcome to Gerik 2030 Flood adaptation digital twin',helpGo:'Start',
+help:['<b>Event</b> — choose a flood: synthetic return period, or import a SFINCS / Copernicus GFM flood map.','<b>Projection</b> — target year, population growth (DOSM) and rainfall increase.','<b>Measures</b> — bund, retention pond, elevate homes, floodproofing. See the effect instantly on the map and result cards.','<b>Scenarios</b> — save your combination and compare it with the baseline.','<b>Data</b> — population profile, import Delft-FIAT results, and how to export the model to HydroMT/SFINCS/Delft-FIAT.','Click any lot on the map for details. Drag to pan, right-click + drag to rotate.'],
+exp:['This app follows the FloodAdapt workflow (Deltares): <b>event → projection → measures → scenario → impacts</b>. The physics models (SFINCS, Delft-FIAT) run on your computer; this app prepares their inputs and shows their outputs.','<b>Export package</b> (the ZIP file sent with the app) contains: <code>exposure.csv</code> + <code>exposure.geojson</code> (8,755 lots, Delft-FIAT format), <code>vulnerability.csv</code> (JRC Asia curves), <code>settings.toml</code>, <code>region.geojson</code> and <code>sfincs_build.yml</code> (HydroMT-SFINCS template), plus a step-by-step README.','<b>Workflow</b>: (1) <code>pip install hydromt_sfincs delft_fiat</code>; (2) build a SFINCS model for region.geojson and run an event; (3) export maximum depth as GeoTIFF → import in step 1; (4) run Delft-FIAT with that map → import output.csv here.','FloodAdapt modules: <a href="https://github.com/Deltares/hydromt">HydroMT</a> · <a href="https://www.deltares.nl/en/software-and-data/products/sfincs">SFINCS</a> · <a href="https://github.com/Deltares/Delft-FIAT">Delft-FIAT</a> (MIT) · <a href="https://github.com/Deltares/ra2ce">RA2CE</a> · <a href="https://www.deltares.nl/en/software-and-data/products/floodadapt">FloodAdapt</a> · <a href="https://www.intertwin.eu/intertwin-use-case-deploying-floodadapt-a-digital-twin-for-flood-impact-modelling-anywhere-on-earth">interTwin</a>.'],
+meth:['<b>Land use</b>: GT GERIK shapefile (PLANMalaysia, 2022–23), 8,755 lots in 7.5 × 7 km around Gerik. 3D blocks are raised by class, not surveyed buildings.','<b>Terrain</b>: Copernicus GLO-30 DEM (ESA, 1 arc-second ≈ 30 m), cropped to 317 × 286 cells. A 3×3 minimum + 3×3 mean filter reduces tree and roof effects (the DEM is a surface model).','<b>Synthetic flood (HAND)</b>: DEM filled (priority-flood), D8 flow directions, rivers = GTN water bodies + channels draining more than 5 km². A cell/lot floods when its height above the nearest river (along the flow path) is below the water level. Return periods 1-in-10/50/100 = 1.5/3/4 m are illustrative; calibrate with JPS records. HAND ignores water volume, bridges and drains.','<b>Damage</b>: JRC Asia depth-damage curves (Huizinga et al., 2017) × maximum value × lot area × building cover.','<b>Population</b>: DOSM census 2020 spread over residential lots (4.1 people/lot from Mukim + Bandar Gerik; 5.0 from DUN Temengor). Children and elderly use DUN age shares.','<b>PPS</b>: capacities are estimates (3.5 m² per person, classrooms + hall); confirm with JKM.']}};
+const t=(k,o)=>{let s=I18N[S.lang][k]??I18N.en[k]??k;if(o&&typeof s==='string')for(const q in o)s=s.split('{'+q+'}').join(o[q]);return s};
+const luName=c=>(LU[c]||{})[S.lang]||c||'—';
+
+/* ---------- data ---------- */
+function decode(D){const [lo0,la0]=D.o;
+ LOTS=D.f.map((f,i)=>{const [c1,c2,c3,n,lot,luas,z,d,polys,wg,dn]=f,cls=D.c1[c1],g2=D.c2[c2],lu=LU[cls]||{col:'#ccc',h:0,fc:'open'};
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  const coords=polys.map(p=>p.map(r=>{let x=0,y=0;const out=[];for(let k=0;k<r.length;k+=2){x+=r[k];y+=r[k+1];const lo=lo0+x/1e6,la=la0+y/1e6;out.push([lo,la]);if(lo<x0)x0=lo;if(lo>x1)x1=lo;if(la<y0)y0=la;if(la>y1)y1=la}return out}));
+  let h=lu.h;if(g2==='Perumahan Strata'||g2==='Bangunan Sesebuah')h=12;
+  return {i,cls,g2,g3:D.c3[c3],name:n>=0?D.nm[n]:'',lot,ha:luas/100,z:(D.ter?D.ter.lot_hand[i]:z/10),el:(D.ter?D.ter.lot_el[i]:null),d,wg:(wg||0)/100,dn,fc:lu.fc,water:cls==='Badan Air',h,col:lu.col,coords,c:[(x0+x1)/2,(y0+y1)/2]}});
+ if(D.pop)RATE=D.pop;DUNP=D.dunp||[];if(D.ter)decodeTer(D.ter);
+ const smk=LOTS.filter(l=>l.name==='SMK Gerik').sort((a,b)=>b.ha-a.ha)[0];if(smk){PPS[0].lot=smk.i;PPS[0].ll=smk.c}}
+const geo=()=>({type:'FeatureCollection',features:LOTS.map(l=>({type:'Feature',id:l.i,properties:{col:l.col,h:l.h,w:l.water?1:0},geometry:{type:'MultiPolygon',coordinates:l.coords}}))});
+
+let TER=null;
+function decodeTer(T){const b=s=>{const u=Uint8Array.from(atob(s),c=>c.charCodeAt(0));return new Int16Array(u.buffer)};
+ const m=T.meta;TER={...m,dem:b(T.dem),hand:b(T.hand),wd:b(T.wd),drain:b(T.drain),east:m.west+m.W*m.dx,south:m.north-m.H*m.dy};
+ TER.coords=[[TER.west,TER.north],[TER.east,TER.north],[TER.east,TER.south],[TER.west,TER.south]];
+ const W=m.W,H=m.H,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d'),im=g.createImageData(W,H);
+ const cx=m.dx*111320*Math.cos(5.43*Math.PI/180),cy=m.dy*110570,az=315*Math.PI/180,al=45*Math.PI/180,z=i=>TER.dem[i]/10;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,l=z(y*W+Math.max(0,x-1)),r=z(y*W+Math.min(W-1,x+1)),u=z(Math.max(0,y-1)*W+x),d=z(Math.min(H-1,y+1)*W+x);
+  const sx=(r-l)/(2*cx),sy=(d-u)/(2*cy),sl=Math.atan(Math.hypot(sx,sy)),as=Math.atan2(sy,-sx);
+  let hs=Math.cos(al)*Math.cos(sl)+Math.sin(al)*Math.sin(sl)*Math.cos(az-as);hs=clamp(hs,0,1);
+  const e=clamp((z(i)-105)/120,0,1),R=200+40*e-30*(1-e),G2=215-20*e,B=170-40*e,k=.55+.45*hs;
+  im.data[i*4]=R*k;im.data[i*4+1]=G2*k;im.data[i*4+2]=B*k;im.data[i*4+3]=255}
+ g.putImageData(im,0,0);TER.relief=cv;const fc=document.createElement('canvas');fc.width=W;fc.height=H;TER.fcv=fc}
+function drawFlood(){if(!TER)return;const W=TER.W,H=TER.H,g=TER.fcv.getContext('2d'),im=g.createImageData(W,H);
+ if(S.show.flood&&S.ev.type==='syn'){const rf=1+S.pj.rain/100;let L=S.ev.level*rf;if(S.ms.ret.on)L-=S.ms.ret.v;
+  for(let i=0;i<W*H;i++){let Li=L;if(S.ms.bund.on&&TER.wd[i]>30)Li-=S.ms.bund.v;const dp=Li-TER.hand[i]/10;if(dp<=0)continue;
+   const c=dp>1.5?[11,79,156]:dp>.5?[47,127,208]:[127,192,240];im.data[i*4]=c[0];im.data[i*4+1]=c[1];im.data[i*4+2]=c[2];im.data[i*4+3]=170}}
+ g.putImageData(im,0,0);if(ready&&map.getSource('floodc')){const s=map.getSource('floodc');if(s.play){s.play();setTimeout(()=>s.pause&&s.pause(),120)}}}
+/* ---------- models ---------- */
+const imported=()=>S.ev.type==='map'&&S.imp;
+function hazard(l){if(l.water)return 0;const rf=1+S.pj.rain/100;
+ if(S.ev.type==='map')return S.imp?(S.imp[l.i]||0)*rf:0;
+ let L=S.ev.level*rf;if(S.ms.ret.on)L-=S.ms.ret.v;if(S.ms.bund.on&&l.d>30)L-=S.ms.bund.v;return Math.max(0,L-l.z)}
+function inside(h,l){if(h<=0)return 0;if(S.ms.elev.on&&l.fc==='res')return Math.max(0,h-S.ms.elev.v);if(S.ms.fp.on&&l.fc==='com'&&h<=S.ms.fp.v)return 0;return h}
+const maxVal=l=>BUILT.includes(l.fc)?SET.max[l.fc]*SET.fx*l.ha*1e4*SET.cov[l.fc]:0;
+const popF=()=>Math.pow(1+S.pj.grow/100,S.pj.year-2020);
+const ageOf=l=>{const d=DUNP[l.dn>=0?l.dn:0]||{};return [(+d.age_proportion_0_14||0)/100,(+d.age_proportion_65_above||0)/100]};
+function compute(){const pf=popF(),H=new Float32Array(LOTS.length);
+ const r={pLo:0,pHi:0,aLo:0,aHi:0,kid:0,old:0,dmg:0,by:{res:0,com:0,ind:0,inst:0},homes:0,homesT:0,fac:0,facT:0,road:0,roadT:0,fiatN:0,facList:[]};
+ for(const l of LOTS){const h=hazard(l),di=inside(h,l);H[l.i]=h;
+  if(l.fc==='res'){r.homesT++;if(di>0)r.homes++}if(l.fc==='inst'){r.facT++;if(h>0){r.fac++;if(l.name)r.facList.push([l.name,h,l.i])}}if(l.fc==='road'){r.roadT++;if(h>0)r.road++}
+  if(l.wg){const lo=l.wg*RATE.lo*pf,hi=l.wg*RATE.hi*pf;r.pLo+=lo;r.pHi+=hi;if(di>0){r.aLo+=lo;r.aHi+=hi;const [k,e]=ageOf(l),m=(lo+hi)/2;r.kid+=m*k;r.old+=m*e}}
+  let dm=0;if(S.fiat&&S.fiat.has(l.i+1)){dm=S.fiat.get(l.i+1);r.fiatN++}else dm=dfac(l.fc,di)*maxVal(l);
+  if(dm&&r.by[l.fc]!=null)r.by[l.fc]+=dm;r.dmg+=dm}
+ r.cLo=0;r.cHi=0;for(const p of PPS)if(p.lot==null||H[p.lot]<=0){r.cLo+=p.lo;r.cHi+=p.hi}
+ r.nLo=r.aLo*S.share/100;r.nHi=r.aHi*S.share/100;r.pps=r.nHi<=r.cLo?'enough':r.nLo>r.cHi?'short':'maybe';r.H=H;return r}
+function baseline(){const keep=JSON.stringify(S.ms);for(const k in S.ms)S.ms[k].on=false;const r=compute();Object.assign(S.ms,JSON.parse(keep));return r}
+
+/* ---------- UI render ---------- */
+const STEPS=['event','proj','meas','scen','data'];
+function rSteps(){$('steps').innerHTML=STEPS.map((s,i)=>`<button data-s="${s}" class="${S.step===s?'on':''}" aria-current="${S.step===s?'step':'false'}"><i>${i+1}</i>${t('st_'+s)}</button>`).join('');
+ for(const s of STEPS)$('pane-'+s).hidden=S.step!==s}
+function go(s){S.step=s;rSteps();$('steps').scrollIntoView({block:'nearest'});const sd=document.querySelector('.side');if(sd)sd.scrollTop=0}
+function curText(){const n=Object.values(S.ms).filter(m=>m.on).length;
+ const ev=S.ev.type==='map'?t('evImp',{n:esc(S.impName||'—')}):(RP.find(r=>Math.abs(r[1]-S.ev.level)<.01)?t(RP.find(r=>Math.abs(r[1]-S.ev.level)<.01)[0])+' · ':'')+t('evRp',{l:S.ev.level.toFixed(1)});
+ return `${ev} · ${t('yr',{y:S.pj.year})}${S.pj.rain?' · +'+S.pj.rain+'% ':''} · ${n?t('nMs',{n}):t('noMs')}`}
+function rEvent(){$('rp').innerHTML=RP.map(([k,v])=>`<button data-v="${v}" class="${S.ev.type==='syn'&&Math.abs(S.ev.level-v)<.01?'on':''}">${t(k)}</button>`).join('');
+ $('lvlv').textContent=S.ev.level.toFixed(1)+' m';$('lvl').value=S.ev.level;$('pdepv').textContent=S.pdep.toFixed(1)+' m';
+ document.querySelectorAll('input[name=ev]').forEach(r=>r.checked=r.value===S.ev.type);$('cSyn').classList.toggle('sel',S.ev.type==='syn');$('cMap').classList.toggle('sel',S.ev.type==='map')}
+function rProj(){$('yrs').innerHTML=[2020,2030,2040,2050].map(y=>`<button data-y="${y}" class="${S.pj.year===y?'on':''}">${y}</button>`).join('');$('rainv').textContent='+'+S.pj.rain+'%'}
+const MS=[['bund','hz',.5,3,.1],['ret','hz',.1,1.5,.1],['elev','im',.2,2,.1],['fp','im',.3,1.5,.1]];
+function rMeas(){$('mlist').innerHTML=MS.map(([k,ty,mn,mx,st])=>{const m=S.ms[k],off=ty==='hz'&&imported();
+ return `<div class="card${m.on?' sel':''}"><div class="meas"><input type="checkbox" id="m_${k}" data-m="${k}" ${m.on?'checked':''} ${off?'disabled':''}><div class="body"><label for="m_${k}"><b>${t('m_'+k)}</b><span class="tag ${ty}">${t(ty)}</span></label><small class="hint">${t('m_'+k+'D')}</small>
+ <label class="lv" for="v_${k}"><span>${t('m_'+k+'V')}</span><b>${m.v.toFixed(1)} m</b></label><input type="range" id="v_${k}" data-v="${k}" min="${mn}" max="${mx}" step="${st}" value="${m.v}" ${m.on&&!off?'':'disabled'}></div></div></div>`}).join('');
+ $('mnote').textContent=imported()?t('mNote'):''}
+function rSaved(){$('slist').innerHTML=S.saved.length?S.saved.map((s,i)=>`<div class="card"><b>${esc(s.name)}</b><small class="hint">${esc(s.desc)}</small><div class="row"><button data-load="${i}">${t('scLoad')}</button><button data-del="${i}">${t('scDel')}</button></div></div>`).join(''):`<p class="msg">${t('scNone')}</p>`}
+function rLayers(){$('lyr').innerHTML=[['flood','lyFlood'],['relief','lyRelief'],['pps','lyPps'],['dun','lyDun']].map(([k,l])=>`<label><input type="checkbox" data-l="${k}" ${S.show[k]?'checked':''}>${t(l)}</label>`).join('')}
+function rLegend(){const cl=[...new Set(LOTS.map(l=>l.cls))];
+ $('legend').innerHTML=cl.map(c=>`<span class="lg"><i style="background:${LU[c]?.col||'#ccc'}"></i>${esc(luName(c))}</span>`).join('')+DEEP.slice().reverse().map(d=>`<span class="lg"><i style="background:${d[1]}"></i>${d[2]}</span>`).join('')+`<span class="lg"><i style="background:var(--acc);width:12px;height:12px;border-radius:50%"></i>PPS</span>`}
+function rKpi(r){const card=(k,v,sub,cls='',vc='')=>`<div class="kpi ${cls}"><p class="kl">${t(k)}</p><p class="kv ${vc}">${v}</p><p class="ks">${sub}</p></div>`;
+ $('kpis').innerHTML=card('kPeople',rng(r.aLo,r.aHi),t('kPeopleS',{t:rng(r.pLo,r.pHi)}),'hi')+card('kVul',fmt(r10(r.kid+r.old)),t('kVulS',{c:fmt(r10(r.kid)),e:fmt(r10(r.old))}))+
+  card('kDmg',money(r.dmg),r.fiatN?t('kDmgF'):t('kDmgS'))+card('kHomes',fmt(r.homes),t('kHomesS',{t:fmt(r.homesT)}))+card('kFac',fmt(r.fac),t('kFacS',{t:fmt(r.facT)}))+
+  card('kRoad',fmt(r.road),t('kRoadS',{t:fmt(r.roadT)}))+card('kPps',t(r.pps),t('kPpsS',{n:rng(r.nLo,r.nHi),c:r.cLo+'–'+r.cHi}),'',r.pps==='enough'?'okc':r.pps==='short'?'badc':'warnc')}
+function rDmg(r){const rows=Object.entries(r.by),mx=Math.max(1,...rows.map(x=>x[1])),nm={res:'Perumahan',com:'Komersial',ind:'Industri',inst:'Institusi dan Kemudahan Masyarakat'};
+ $('dmg').innerHTML=rows.map(([k,v])=>`<div class="hb"><span>${esc(luName(nm[k]))}</span><i><em style="width:${(100*v/mx).toFixed(1)}%;background:${LU[nm[k]].col}"></em></i><b>${money(v)}</b></div>`).join('');
+ $('dmgsrc').textContent=r.fiatN?t('dmgFiat',{n:fmt(r.fiatN)}):t('dmgSrc')}
+function rPps(r){$('sharev').textContent=S.share+'%';
+ $('pps').innerHTML=PPS.map((p,i)=>{const w=p.lot!=null&&r.H[p.lot]>0,cls=p.out?'na':w?'bad':'ok',lab=p.out?t('ppsOut'):w?t('ppsWet'):t('ppsOk');
+  return `<div class="pp"><b>${esc(p.name)}</b><span class="st ${cls}">${lab}</span><br><span class="msg" style="margin:0">${t('cap')} ${p.lo}–${p.hi} ${t('ppl')}</span></div>`}).join('')}
+function rFac(r){const m=new Map();for(const [n,h,i] of r.facList)if(!m.has(n)||m.get(n)[0]<h)m.set(n,[h,i]);
+ const L=[...m.entries()].sort((a,b)=>b[1][0]-a[1][0]).slice(0,20);
+ $('fac').innerHTML=L.length?L.map(([n,[h,i]])=>`<li data-i="${i}" tabindex="0"><span>${esc(n)}</span><b>${h.toFixed(1)} m</b></li>`).join(''):`<li class="msg" style="cursor:default">${t('noFac')}</li>`}
+function metrics(r){return {aLo:r.aLo,aHi:r.aHi,homes:r.homes,fac:r.fac,dmg:r.dmg,pps:r.pps}}
+function rCmp(r){const b=metrics(baseline()),rows=[[t('cmpBase'),b],[t('cmpNow'),metrics(r)],...S.saved.map(s=>[s.name,s.m])];
+ const dlt=(v,bv,f)=>{const d=v-bv;return Math.abs(d)<.5?'':`<br><span class="d ${d<0?'okc':'badc'}">${d<0?'−':'+'}${f(Math.abs(d))}</span>`};
+ $('cmp').innerHTML=`<table class="tb cmp"><thead><tr><th></th><th>${t('cPeople')}</th><th>${t('cHomes')}</th><th>${t('cFac')}</th><th>${t('cDmg')}</th><th>${t('cPps')}</th></tr></thead><tbody>${rows.map(([n,m],i)=>`<tr><td>${i==1?'<b>':''}${esc(n)}${i==1?'</b>':''}</td><td>${rng(m.aLo,m.aHi)}${i?dlt((m.aLo+m.aHi)/2,(b.aLo+b.aHi)/2,v=>fmt(r10(v))):''}</td><td>${fmt(m.homes)}${i?dlt(m.homes,b.homes,fmt):''}</td><td>${fmt(m.fac)}${i?dlt(m.fac,b.fac,fmt):''}</td><td>${money(m.dmg)}${i?dlt(m.dmg,b.dmg,money):''}</td><td><span class="st ${m.pps==='enough'?'ok':m.pps==='short'?'bad':'na'}">${t(m.pps)}</span></td></tr>`).join('')}</tbody></table>${S.saved.length?'':`<p class="msg">${t('cmpEmpty')}</p>`}`}
+function rPop(){if(!DUNP.length)return;const rows=[['rPop',d=>fmt(+d.population_total)],['rHh',d=>fmt(+d.household_total)],['rHs',d=>d.household_size_avg],['rKid',d=>d.age_proportion_0_14+'%'],['rOld',d=>d.age_proportion_65_above+'%'],['rInc',d=>'RM '+fmt(+d.income_median)],['rPov',d=>d.poverty_incidence+'%']];
+ $('popt').innerHTML=`<table class="tb"><thead><tr><th></th>${DUNP.map(d=>`<th>${esc(d.dun)}</th>`).join('')}</tr></thead><tbody>${rows.map(([k,f])=>`<tr><td>${t(k)}</td>${DUNP.map(d=>`<td>${esc(f(d))}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="msg">${t('popNote',{lo:RATE.lo.toFixed(1),hi:RATE.hi.toFixed(1)})}</p>`}
+function rSet(){$('setmax').innerHTML=`<table class="tb"><thead><tr><th></th><th>${t('setMax')}</th><th>${t('setCov')}</th></tr></thead><tbody>${BUILT.map(k=>{const nm={res:'Perumahan',com:'Komersial',ind:'Industri',inst:'Institusi dan Kemudahan Masyarakat'}[k];
+ return `<tr><td>${esc(luName(nm))}</td><td><input type="number" data-max="${k}" value="${SET.max[k]}" step="1" min="0" aria-label="max ${k}" style="width:5.5em"></td><td><input type="number" data-cov="${k}" value="${SET.cov[k]}" step="0.05" min="0" max="1" aria-label="cover ${k}" style="width:5em"></td></tr>`}).join('')}</tbody></table>`}
+function rInsp(r){const l=LOTS[S.sel];if(!l){$('insp').hidden=true;return}$('insp').hidden=false;
+ const h=r.H[l.i],di=inside(h,l),pf=popF(),dm=S.fiat&&S.fiat.has(l.i+1)?S.fiat.get(l.i+1):dfac(l.fc,di)*maxVal(l);
+ $('ih').textContent=l.name||luName(l.cls);
+ const rows=[['cls',luName(l.cls)],['cls2',l.g2],['lot',l.lot],['area',l.ha.toFixed(2)+' ha'],['dist',l.water?'':fmt(l.d)+' m'],['elev',l.el!=null?l.el.toFixed(1)+' m':''],['ground',l.water?'':l.z.toFixed(1)+' m'],['depth',l.water?'':h>0?h.toFixed(2)+' m':t('dry')],['dmg',dm?money(dm):''],['res',l.wg?(l.wg*RATE.lo*pf).toFixed(1)+'–'+(l.wg*RATE.hi*pf).toFixed(1):'']];
+ $('ib').innerHTML=`<dl class="dl">${rows.filter(x=>x[1]).map(([k,v])=>`<dt>${t(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`}
+const MDDATA=[
+ ['GT GERIK — Guna Tanah Semasa (current land use)','PLANMalaysia · 2022–2023','8,755 lots (polygons) in a 7.5 × 7 km study area; GDM2000 Perak Cassini → WGS84','3D blocks, exposure (homes, shops, facilities, roads), damage, population allocation','r'],
+ ['Population and Housing Census 2020 — DUN statistics and boundaries','DOSM (OpenDOSM) · 2020','DUN N.02 Temengor, N.03 Kenering: population, households, age, income, poverty','People affected, children and elderly, DUN profile and boundary layer','r'],
+ ['Census 2020 — Mukim Gerik and Bandar Gerik totals','DOSM (via citypopulation.de) · 2020','20,746 + 10,122 persons','Lower bound of people per residential lot (4.1)','r'],
+ ['Copernicus DEM GLO-30 (tile N05E101)','ESA / Copernicus (AWS Open Data)','1 arc-second ≈ 30 m, metres above EGM2008','Ground elevation, flow directions, HAND flood model, relief map','r'],
+ ['Global flood depth-damage functions (Asia)','JRC — Huizinga et al. · 2017','Damage factor 0–1 vs depth 0–6 m; max. damage €/m² (2010)','Direct damage to residential, commercial, industrial, institutional lots','r'],
+ ['Relief centre (PPS) locations','News reports (Bernama, RTM, The Star) · Aug 2024','SMK Gerik, SK Basia Lama','PPS markers and flood status','r'],
+ ['PPS capacity','This study · 2026','3.5 m² per person (Sphere), assumed classrooms + hall','PPS space check','a'],
+ ['Return-period water levels (1-in-10/50/100 = 1.5/3/4 m)','This study · 2026','m above normal river level','Synthetic flood events','a'],
+ ['Building cover, exchange rate (4.3 RM/€)','This study · 2026','0.35 / 0.7 / 0.5 / 0.3 of lot area','Maximum damage per lot','a'],
+ ['Basemaps','OpenFreeMap, CARTO, Esri World Imagery, OpenStreetMap','Map tiles','Background map only','r']];
+function rMD(){const c=I18N[S.lang].mdCols||I18N.en.mdCols,tag=k=>k==='r'?`<span class="st ok">${t('mdReal')}</span>`:k==='a'?`<span class="st na">${t('mdAssum')}</span>`:`<span class="st na">${t('mdEst')}</span>`;
+ $('mdc').innerHTML=`<p class="msg">${t('mdLead')}</p><h3>${t('mdData')}</h3><div class="scroll"><table class="tb"><thead><tr>${c.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${MDDATA.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${tag(r[4])}</td></tr>`).join('')}</tbody></table></div>
+ <h3>${t('mdMeth')}</h3><ol>${t('meth').map(p=>`<li>${p}</li>`).join('')}<li>${t('methExtra')}</li></ol><h3>${t('mdLim')}</h3><ul>${t('lims').map(p=>`<li>${p}</li>`).join('')}</ul>`}
+function rStatic(){document.documentElement.lang=S.lang=='bm'?'ms':'en';
+ document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+ $('bm').classList.toggle('on',S.lang=='bm');$('en').classList.toggle('on',S.lang=='en');$('d3').textContent=S.d3?'2D':'3D';
+ $('meth').innerHTML=t('meth').map(p=>`<p>${p}</p>`).join('');$('expl').innerHTML=t('exp').map(p=>`<p>${p}</p>`).join('');
+ $('mb').innerHTML=`<ol>${t('help').slice(0,5).map(p=>`<li>${p}</li>`).join('')}</ol><p class="msg">${t('help')[5]}</p>`;
+ $('loading').textContent=t('loading');if(!$('mapmsg').hidden)msg(t(window.maplibregl?'tileMsg':'libMsg'));
+ rSteps();rLayers();rLegend();rPop();rSet();rSaved()}
+let LAST=null;
+function update(){const r=compute();LAST=r;$('cur').innerHTML=`<b>${t('cur')}:</b> ${curText()}`;
+ drawFlood();rEvent();rProj();rMeas();rKpi(r);rDmg(r);rPps(r);rFac(r);rCmp(r);rInsp(r);paint(r)}
+
+/* ---------- map ---------- */
+/* free basemaps, no API key. Probed before use; falls back in order. */
+const BASES={ofm:{n:'OpenFreeMap Liberty',url:'https://tiles.openfreemap.org/styles/liberty',a:'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors'},
+ pos:{n:'OpenFreeMap Positron',url:'https://tiles.openfreemap.org/styles/positron',a:'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors'},
+ carto:{n:'CARTO Voyager',t:['a','b','c','d'].map(c=>`https://${c}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png`),a:'© OpenStreetMap contributors © CARTO'},
+ sat:{n:'Esri World Imagery',t:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],a:'Imagery © Esri, Maxar, Earthstar Geographics'},
+ osm:{n:'OpenStreetMap',t:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],a:'© OpenStreetMap contributors'},
+ none:{n:'—',a:''}};
+const ORDER=['ofm','carto','sat','osm'];
+const plain=(tiles,attr)=>({version:8,sources:tiles?{base:{type:'raster',tiles,tileSize:256,maxzoom:19,attribution:attr}}:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#e9ebe3'}}].concat(tiles?[{id:'base',type:'raster',source:'base'}]:[])});
+async function probe(k){const b=BASES[k],ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),6000);
+ try{if(b.url){const r=await fetch(b.url,{signal:ctl.signal});if(!r.ok)return null;return await r.json()}
+  const r=await fetch(b.t[0].replace('{z}','12').replace('{x}','3198').replace('{y}','1986'),{mode:'cors',signal:ctl.signal});if(!r.ok)return null;await r.blob();return plain(b.t,b.a)}
+ catch(e){return null}finally{clearTimeout(to)}}
+let baseReq=0;
+async function setBase(k,auto){const my=++baseReq;S.base=k;$('base').value=k;
+ if(k==='none'){map.setStyle(plain(null),{diff:false});$('attrb').textContent='';return}
+ $('attrb').textContent='…';const st=await probe(k);if(my!==baseReq)return;
+ if(st){map.setStyle(st,{diff:false});$('attrb').textContent=BASES[k].a;msg('');return}
+ const i=ORDER.indexOf(k);
+ if(auto&&i>=0&&i<ORDER.length-1)return setBase(ORDER[i+1],true);
+ S.base='none';$('base').value='none';$('attrb').textContent='';map.setStyle(plain(null),{diff:false});msg(auto?t('tileMsg'):t('baseFail',{n:BASES[k].n}))}
+const ppsGeo=r=>({type:'FeatureCollection',features:PPS.filter(p=>p.ll).map(p=>({type:'Feature',properties:{col:(p.lot!=null&&r&&r.H[p.lot]>0)?'#7a7a7a':'#d6127e'},geometry:{type:'Point',coordinates:p.ll}}))});
+function msg(s){const m=$('mapmsg');m.textContent=s;m.hidden=!s}
+function addMine(){
+ const lay=(map.getStyle()&&map.getStyle().layers)||[];
+ for(const l of lay)if(l.type==='fill-extrusion'&&!['lots','sel'].includes(l.id))map.setLayoutProperty(l.id,'visibility','none');
+ const sym=(lay.find(l=>l.type==='symbol')||{}).id;
+ if(TER){if(!map.getSource('relief'))map.addSource('relief',{type:'canvas',canvas:TER.relief,coordinates:TER.coords,animate:false});
+  map.addLayer({id:'relief',type:'raster',source:'relief',paint:{'raster-opacity':S.base==='none'?1:.45}},sym);
+  if(!map.getSource('floodc'))map.addSource('floodc',{type:'canvas',canvas:TER.fcv,coordinates:TER.coords,animate:false});
+  map.addLayer({id:'floodc',type:'raster',source:'floodc',paint:{'raster-opacity':.85,'raster-resampling':'nearest'}},sym)}
+ if(!map.getSource('lots'))map.addSource('lots',{type:'geojson',data:geo()});
+ const hs=['coalesce',['feature-state','h'],0];
+ map.addLayer({id:'lots',type:'fill-extrusion',source:'lots',paint:{'fill-extrusion-color':['case',['==',['get','w'],1],['get','col'],['==',['coalesce',['feature-state','f'],0],0],['get','col'],['>',hs,1.5],DEEP[0][1],['>',hs,.5],DEEP[1][1],['>',hs,0],DEEP[2][1],['get','col']],'fill-extrusion-height':['get','h'],'fill-extrusion-opacity':.82}},sym);
+ map.addLayer({id:'edge',type:'line',source:'lots',minzoom:15,paint:{'line-color':'#13242e','line-opacity':.22,'line-width':.6}},sym);
+ map.addLayer({id:'sel',type:'fill-extrusion',source:'lots',filter:['==',['id'],-1],paint:{'fill-extrusion-color':'#d6127e','fill-extrusion-height':['+',['get','h'],1.5],'fill-extrusion-opacity':.95}},sym);
+ if(!map.getSource('dun'))map.addSource('dun',{type:'geojson',data:{type:'FeatureCollection',features:(DATA.dunl||[]).map(d=>({type:'Feature',properties:{},geometry:{type:'MultiLineString',coordinates:d.rings}}))}});
+ map.addLayer({id:'dun',type:'line',source:'dun',paint:{'line-color':'#13242e','line-width':2.5,'line-dasharray':[3,2],'line-opacity':.7}});
+ if(!map.getSource('pps'))map.addSource('pps',{type:'geojson',data:ppsGeo(LAST)});
+ map.addLayer({id:'pps',type:'circle',source:'pps',paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,7,17,14],'circle-color':['get','col'],'circle-stroke-color':'#fff','circle-stroke-width':3}});
+ ready=true;$('loading').hidden=true;PREV=null;paint(LAST)}
+function initMap(){if(!window.maplibregl){$('loading').hidden=true;msg(t('libMsg'));return}
+ map=new maplibregl.Map({container:'map',attributionControl:false,maxPitch:70,...VIEW,style:plain(null)});
+ map.on('style.load',()=>{ready=false;try{addMine()}catch(e){console.error(e)}});
+ map.on('click','lots',e=>{const f=e.features&&e.features[0];if(f)select(f.id,false)});
+ map.on('mouseenter','lots',()=>{map.getCanvas().style.cursor='pointer'});map.on('mouseleave','lots',()=>{map.getCanvas().style.cursor=''});
+ map.once('load',()=>setBase(ORDER[0],true))}
+let PREV=null;
+function paint(r){if(!ready||!r||!map.getLayer('lots'))return;const f=S.show.flood?1:0;
+ for(let i=0;i<LOTS.length;i++){const h=Math.round(r.H[i]*100)/100,p=PREV&&PREV[i];if(!p||p[0]!==h||p[1]!==f)map.setFeatureState({source:'lots',id:i},{h,f})}
+ PREV=Array.from(r.H,h=>[Math.round(h*100)/100,f]);
+ map.setPaintProperty('lots','fill-extrusion-height',S.d3?['get','h']:0);map.setPaintProperty('sel','fill-extrusion-height',S.d3?['+',['get','h'],1.5]:.5);
+ map.setFilter('sel',['==',['id'],S.sel==null?-1:S.sel]);
+ map.setLayoutProperty('dun','visibility',S.show.dun?'visible':'none');if(map.getLayer('relief')){map.setLayoutProperty('relief','visibility',S.show.relief?'visible':'none');map.setPaintProperty('relief','raster-opacity',S.base==='none'?1:.45)}map.setLayoutProperty('pps','visibility',S.show.pps?'visible':'none');
+ map.getSource('pps').setData(ppsGeo(r))}
+function select(i,fly){S.sel=i;rInsp(LAST);if(ready)map.setFilter('sel',['==',['id'],i==null?-1:i]);if(fly&&map&&LOTS[i])map.flyTo({center:LOTS[i].c,zoom:17,pitch:S.d3?55:0})}
+
+/* ---------- imports ---------- */
+function utm(lon,lat,zone,south){const a=6378137,f=1/298.257223563,e2=f*(2-f),ep=e2/(1-e2),k0=.9996,p=lat*Math.PI/180,l0=((zone-1)*6-180+3)*Math.PI/180,l=lon*Math.PI/180;
+ const N=a/Math.sqrt(1-e2*Math.sin(p)**2),T=Math.tan(p)**2,C=ep*Math.cos(p)**2,A=Math.cos(p)*(l-l0);
+ const M=a*((1-e2/4-3*e2*e2/64-5*e2**3/256)*p-(3*e2/8+3*e2*e2/32+45*e2**3/1024)*Math.sin(2*p)+(15*e2*e2/256+45*e2**3/1024)*Math.sin(4*p)-(35*e2**3/3072)*Math.sin(6*p));
+ const x=k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep)*A**5/120)+500000;
+ let y=k0*(M+N*Math.tan(p)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep)*A**6/720));if(south)y+=1e7;return [x,y]}
+async function loadTiff(buf){if(!window.GeoTIFF)throw new Error(t('fNoLib'));
+ const tf=await GeoTIFF.fromArrayBuffer(buf),im=await tf.getImage(),bb=im.getBoundingBox(),W=im.getWidth(),Hh=im.getHeight(),gk=im.getGeoKeys()||{};
+ const code=gk.ProjectedCSTypeGeoKey||gk.GeographicTypeGeoKey||4326;let tr;
+ if(code===4326||code===4258||code===4742)tr=(lo,la)=>[lo,la];else if(code>=32601&&code<=32660)tr=(lo,la)=>utm(lo,la,code-32600,false);else if(code>=32701&&code<=32760)tr=(lo,la)=>utm(lo,la,code-32700,true);else throw new Error(t('fCrs',{c:code}));
+ const nd=im.getGDALNoData(),ras=(await im.readRasters({samples:[0]}))[0],out=new Float32Array(LOTS.length);let n=0,mx=0;
+ for(const l of LOTS){const [x,y]=tr(l.c[0],l.c[1]),px=Math.floor((x-bb[0])/(bb[2]-bb[0])*W),py=Math.floor((bb[3]-y)/(bb[3]-bb[1])*Hh);
+  if(px<0||py<0||px>=W||py>=Hh)continue;n++;let v=ras[py*W+px];if(!isFinite(v)||(nd!=null&&v===nd)||v<0||v>50)v=0;out[l.i]=v;if(v>mx)mx=v}
+ return {out,msg:t('fOkT',{n:fmt(n),m:mx.toFixed(2)})}}
+function pip(x,y,ring){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function loadGeo(txt){const g=JSON.parse(txt),polys=[];const add=gm=>{if(!gm)return;if(gm.type==='Polygon')polys.push(gm.coordinates);else if(gm.type==='MultiPolygon')gm.coordinates.forEach(p=>polys.push(p))};
+ (g.features||[g]).forEach(f=>add(f.geometry||f));S.impPoly=polys;return applyPoly()}
+function applyPoly(){const out=new Float32Array(LOTS.length);let n=0;
+ const bx=S.impPoly.map(p=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,y] of p[0]){if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>d)d=y}return [a,b,c,d]});
+ for(const l of LOTS){const [x,y]=l.c;for(let k=0;k<S.impPoly.length;k++){const b=bx[k];if(x<b[0]||x>b[2]||y<b[1]||y>b[3])continue;const p=S.impPoly[k];if(pip(x,y,p[0])&&!p.slice(1).some(h=>pip(x,y,h))){out[l.i]=S.pdep;n++;break}}}
+ return {out,msg:t('fOkG',{n:fmt(n)})}}
+$('fmap').onchange=async e=>{const f=e.target.files[0];if(!f)return;const m=$('fmsg');m.className='msg';m.textContent=t('fLoading');
+ try{let r;if(/\.tiff?$/i.test(f.name))r=await loadTiff(await f.arrayBuffer());else r=loadGeo(await f.text());
+  S.imp=r.out;S.impName=f.name;S.ev.type='map';m.className='msg ok';m.textContent=r.msg;update()}
+ catch(err){m.className='msg err';m.textContent=t('fErr',{e:err.message||String(err)})}};
+$('fcsv').onchange=async e=>{const f=e.target.files[0];if(!f)return;const m=$('cmsg');
+ try{const lines=(await f.text()).trim().split(/\r?\n/),h=lines[0].split(',').map(s=>s.trim().replace(/^"|"$/g,'').toLowerCase());
+  const io=h.findIndex(x=>x==='object_id'||x==='object id'),id=h.findIndex(x=>x==='total_damage'||x==='total damage');
+  if(io<0||id<0){m.className='msg err';m.textContent=t('cErr');return}
+  const mp=new Map();for(const ln of lines.slice(1)){const c=ln.split(','),k=parseInt(c[io]),v=parseFloat(c[id]);if(k>0&&k<=LOTS.length&&isFinite(v))mp.set(k,v)}
+  S.fiat=mp;m.className='msg ok';m.textContent=t('cOk',{n:fmt(mp.size),t:fmt(lines.length-1)});update()}catch(err){m.className='msg err';m.textContent=String(err.message||err)}};
+
+/* ---------- events ---------- */
+$('steps').onclick=e=>{const b=e.target.closest('button[data-s]');if(b)go(b.dataset.s)};
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+$('rp').onclick=e=>{const b=e.target.closest('button');if(b){S.ev={type:'syn',level:+b.dataset.v};update()}};
+$('lvl').oninput=e=>{S.ev={type:'syn',level:+e.target.value};update()};
+document.querySelectorAll('input[name=ev]').forEach(r=>r.onchange=()=>{S.ev.type=r.value;if(r.value==='syn'&&S.ev.level==null)S.ev.level=2.5;update()});
+$('pdep').oninput=e=>{S.pdep=+e.target.value;if(S.impPoly&&S.ev.type==='map'){S.imp=applyPoly().out}update()};
+$('yrs').onclick=e=>{const b=e.target.closest('button');if(b){S.pj.year=+b.dataset.y;update()}};
+$('grow').oninput=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){S.pj.grow=clamp(v,-3,5);update()}};
+$('rain').oninput=e=>{S.pj.rain=+e.target.value;update()};
+$('mlist').onchange=e=>{const k=e.target.dataset.m;if(k){S.ms[k].on=e.target.checked;update()}};
+$('mlist').oninput=e=>{const k=e.target.dataset.v;if(k){S.ms[k].v=+e.target.value;update()}};
+$('share').oninput=e=>{S.share=+e.target.value;update()};
+$('lyr').onchange=e=>{const k=e.target.dataset.l;if(k){S.show[k]=e.target.checked;PREV=null;update()}};
+$('fac').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)select(+li.dataset.i,true)};
+$('fac').onkeydown=e=>{const li=e.target.closest('li[data-i]');if(li&&e.key==='Enter')select(+li.dataset.i,true)};
+$('ix').onclick=()=>select(null);
+$('zin').onclick=()=>map&&map.zoomIn();$('zout').onclick=()=>map&&map.zoomOut();$('zre').onclick=()=>map&&map.flyTo({...VIEW,pitch:S.d3?55:0,bearing:S.d3?-17:0});
+$('d3').onclick=()=>{S.d3=!S.d3;$('d3').textContent=S.d3?'2D':'3D';$('d3').classList.toggle('on',S.d3);if(map)map.easeTo({pitch:S.d3?55:0,bearing:S.d3?-17:0,duration:700});update()};
+$('base').onchange=e=>{msg('');if(map)setBase(e.target.value,false)};
+$('bm').onclick=()=>{S.lang='bm';rStatic();update()};$('en').onclick=()=>{S.lang='en';rStatic();update()};
+$('help').onclick=()=>{$('modal').hidden=false;$('mclose').focus()};$('mclose').onclick=()=>{$('modal').hidden=true};
+$('modal').onclick=e=>{if(e.target.id==='modal')$('modal').hidden=true};document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('modal').hidden=true;$('md').hidden=true}});
+$('mdb').onclick=()=>{rMD();$('md').hidden=false;$('mdclose').focus()};$('mdclose').onclick=()=>{$('md').hidden=true};$('md').onclick=e=>{if(e.target.id==='md')$('md').hidden=true};
+$('fx').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){SET.fx=v;update()}};
+$('setmax').oninput=e=>{const k=e.target.dataset.max||e.target.dataset.cov,v=parseFloat(e.target.value);if(!k||!isFinite(v))return;if(e.target.dataset.max)SET.max[k]=v;else SET.cov[k]=clamp(v,0,1);update()};
+const store=()=>{try{localStorage.setItem('gerik2030-scen',JSON.stringify(S.saved))}catch(e){}};
+$('save').onclick=()=>{if(!LAST)return;const name=$('sname').value.trim()||('Senario '+(S.saved.length+1));
+ S.saved.push({name,desc:curText().replace(/<[^>]+>/g,''),m:metrics(LAST),st:{ev:S.ev.type==='syn'?{...S.ev}:{type:'syn',level:2.5},pj:{...S.pj},ms:JSON.parse(JSON.stringify(S.ms))}});
+ store();$('sname').value='';$('smsg').textContent=t('scOk');rSaved();update()};
+$('slist').onclick=e=>{const l=e.target.dataset.load,d=e.target.dataset.del;
+ if(l!=null){const s=S.saved[+l].st;S.ev={...s.ev};S.pj={...s.pj};S.ms=JSON.parse(JSON.stringify(s.ms));$('grow').value=S.pj.grow;$('rain').value=S.pj.rain;update()}
+ if(d!=null){S.saved.splice(+d,1);store();rSaved();update()}};
+
+/* ---------- start ---------- */
+let dataDone=false,mlDone=false,inited=false;const tryInit=()=>{if(dataDone&&mlDone&&!inited){inited=true;initMap()}};
+window.addEventListener('ml-ready',()=>{mlDone=true;tryInit()});
+try{const s=JSON.parse(localStorage.getItem('gerik2030-scen')||'[]');if(Array.isArray(s))S.saved=s}catch(e){}
+rStatic();
+try{if(!localStorage.getItem('gerik2030-seen')){$('modal').hidden=false;localStorage.setItem('gerik2030-seen','1')}}catch(e){$('modal').hidden=false}
+(async()=>{try{
+ if(EMBED)DATA=EMBED;else{const r=await fetch('lots.json');if(!r.ok)throw new Error(r.status);const rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('loading').textContent=t('loading')+' '+(got/1e6).toFixed(1)+' MB'}
+  DATA=JSON.parse(await new Blob(parts).text())}
+ decode(DATA);rStatic();update();dataDone=true;tryInit()}catch(err){$('loading').textContent='Error: '+esc(err.message)}})();
+}
+</script>
+<script>
+(function(){function go(){window.dispatchEvent(new Event('ml-ready'))}
+ function load(src,alt,cb){var s=document.createElement('script');s.src=src;s.onload=cb;s.onerror=function(){if(!alt){cb();return}var b=document.createElement('script');b.src=alt;b.onload=cb;b.onerror=cb;document.head.appendChild(b)};document.head.appendChild(s)}
+ load('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js','https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js',go);
+ load('https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js','https://unpkg.com/geotiff@2.1.3/dist-browser/geotiff.js',function(){});
+})();
+</script>
+</body>
+</html>
