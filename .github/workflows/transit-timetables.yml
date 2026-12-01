@@ -1,0 +1,47 @@
+# Timetable stops for Live Transit Pulse's People tab.
+# Every Monday at 04:13 Malaysia time (and on demand): downloads the official
+# GTFS timetables from data.gov.my and saves weekday departures per stop to
+# archive/stops.json in the "data" branch.
+name: Live Transit Pulse timetables
+
+on:
+  schedule:
+    - cron: '13 20 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: transit-archive
+  cancel-in-progress: false
+
+jobs:
+  timetables:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the script
+        uses: actions/checkout@v5
+        with:
+          path: code
+          sparse-checkout: .github/archive
+
+      - name: Get the archive
+        uses: actions/checkout@v5
+        with:
+          ref: data
+          path: data
+
+      - name: Read the timetables
+        run: python3 code/.github/archive/timetables.py data/archive
+
+      - name: Save to the data branch
+        working-directory: data
+        run: |
+          git config user.name "vcal-archive-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan snapshot
+          git add -A
+          git commit -q -m "Timetables $(TZ=Asia/Kuala_Lumpur date '+%Y-%m-%d %H:%M')"
+          git push -q --force origin snapshot:data
