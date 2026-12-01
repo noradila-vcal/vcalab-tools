@@ -107,6 +107,17 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
 .legend i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .legend .zl{display:none;margin-top:4px;padding-top:6px;border-top:1px solid var(--rule)}
 .legend.zones .zl{display:block}
+.legend .fl2{display:none;margin-top:4px;padding-top:6px;border-top:1px solid var(--rule);flex-direction:column;gap:3px}
+.legend.fl .fl2{display:flex}
+.legend i.sq{border-radius:2px;background:rgba(245,124,0,.1);border:2px dashed #f57c00}
+.fcard{border-left:5px solid var(--stale)}
+.fcard .v{font-size:24px}
+.cats.c4{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cats.c4 .cat{padding:8px}
+.cats.c4 .cat b{font-size:19px;gap:5px}
+.cats.c4 .cat b::before{width:8px;height:8px}
+.warn{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.tabs button{font-size:14px;padding:0 4px}
 .zramp{height:8px;width:140px;border-radius:9px;background:linear-gradient(90deg,#d7301f,#fc8d59,#fee08b,#91cf60,#1a9850);margin:3px 0}
 .zlab{display:flex;justify-content:space-between;width:140px;color:var(--mut)}
 .banner{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:600;max-width:min(560px,calc(100% - 24px));background:var(--card);border:1px solid var(--rule);border-left:4px solid var(--stop);border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:8px}
@@ -156,6 +167,7 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
       <button role="tab" id="t-pulse" aria-selected="true" data-tab="pulse">Pulse</button>
       <button role="tab" id="t-routes" aria-selected="false" data-tab="routes">Routes</button>
       <button role="tab" id="t-veh" aria-selected="false" data-tab="veh">Vehicles</button>
+      <button role="tab" id="t-flood" aria-selected="false" data-tab="flood">Flood</button>
       <button role="tab" id="t-about" aria-selected="false" data-tab="about">About</button>
     </div>
 
@@ -225,6 +237,59 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
       </table>
     </div>
 
+    <div class="pane" id="p-flood" role="tabpanel" hidden>
+      <div class="score fcard" id="fCard">
+        <div class="row"><span class="sub">Flood status in this map view</span><span class="v" id="fLvl">–</span></div>
+        <p id="fTxt">Loading river levels and rainfall…</p>
+      </div>
+      <div class="cats c4">
+        <div class="cat" style="--c:#d50000"><b id="fD">–</b><span>Danger</span></div>
+        <div class="cat" style="--c:#f57c00"><b id="fW">–</b><span>Warning</span></div>
+        <div class="cat" style="--c:#f2c200"><b id="fA">–</b><span>Alert</span></div>
+        <div class="cat" style="--c:#2e9d5b"><b id="fN">–</b><span>Normal</span></div>
+      </div>
+      <p class="hint" id="fNat"></p>
+      <div>
+        <p class="sub">Weather at the map centre</p>
+        <p style="font:600 20px/1.3 'Space Grotesk',sans-serif;margin:4px 0 8px" id="wNow">–</p>
+        <dl class="kv" id="wKv"></dl>
+      </div>
+      <div>
+        <p class="sub">Rain per hour, mm · past 3 h (dark) and next 6 h (light)</p>
+        <div class="fig" id="rainFig"><svg id="rainSvg" role="img" aria-label="Hourly rainfall, past and forecast"></svg></div>
+      </div>
+      <div>
+        <p class="sub" style="margin-bottom:6px">Potential flood areas</p>
+        <table><tbody id="fAreas"></tbody></table>
+      </div>
+      <div>
+        <p class="sub" style="margin-bottom:6px">River stations above normal in this view</p>
+        <table><tbody id="fSt"></tbody></table>
+      </div>
+      <div>
+        <p class="sub" style="margin-bottom:6px">MET Malaysia warnings in force</p>
+        <ul class="warn" id="fWarn"></ul>
+      </div>
+      <div>
+        <p class="sub">Transit in the rain</p>
+        <p id="fBus" style="font-size:14px;margin-top:4px">–</p>
+      </div>
+      <div class="tog">
+        <p class="sub">Map layers</p>
+        <label><input type="checkbox" id="oRadar" checked> Rain radar</label>
+        <label><input type="checkbox" id="oRain"> Rain now (5 × 5 grid)</label>
+        <label><input type="checkbox" id="oStn" checked> River level stations (JPS)</label>
+        <label><input type="checkbox" id="oWatch" checked> Potential flood areas</label>
+        <p class="hint" id="fRadarT"></p>
+      </div>
+      <div>
+        <p class="sub" style="margin-bottom:8px">Download flood report</p>
+        <div class="btns"><button class="btn" id="fDl" type="button">Report (GeoJSON)</button><button class="btn" id="fCsv" type="button">River levels (CSV)</button></div>
+      </div>
+      <dl class="kv" id="fSrc"></dl>
+      <p class="hint">This is a monitoring aid, not an official warning. For official flood warnings and evacuation centres, see <a href="https://publicinfobanjir.water.gov.my" target="_blank" rel="noopener">Public Infobanjir (JPS)</a> and <a href="https://www.met.gov.my" target="_blank" rel="noopener">MET Malaysia</a>.</p>
+    </div>
+
     <div class="pane about" id="p-about" role="tabpanel" hidden>
       <section>
         <h3>What this shows</h3>
@@ -236,7 +301,26 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
           <li>Vehicle positions come from the official <a href="https://developer.data.gov.my/realtime-api/gtfs-realtime" target="_blank" rel="noopener">GTFS Realtime API on data.gov.my</a>, which publishes feeds from Prasarana (Rapid Bus KL, MRT feeder, Rapid Penang), KTMB and BAS.MY. The feeds refresh every 30 seconds.</li>
           <li>Rapid Rail KL (LRT, MRT, monorail) has no stable live feed yet, so rail lines in the Klang Valley are not shown. KTMB trains are.</li>
           <li>Timetable updates (delays and arrival predictions) are not yet published, so this tool measures movement, not lateness.</li>
-          <li>Background map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>.</li>
+          <li>Background maps © Esri and its partners, and © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Switch between street, light, dark and satellite maps with the layer button on the map.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Rain and flood data</h3>
+        <ul>
+          <li><b>River levels</b> come from the JPS (Department of Irrigation and Drainage) telemetry stations through the <a href="https://developer.data.gov.my/realtime-api/flood-warning" target="_blank" rel="noopener">data.gov.my flood warning API</a>, updated every 15 minutes. Each station is marked normal, alert, warning or danger against its own thresholds set by JPS.</li>
+          <li><b>Rainfall now, in the past 3 hours and in the next 6 hours</b> comes from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> for a 5 × 5 grid over the map view. These are weather-model values at a few kilometres' resolution, not rain-gauge readings.</li>
+          <li><b>Rain radar</b> is the latest image from <a href="https://www.rainviewer.com" target="_blank" rel="noopener">Weather data by RainViewer</a>. Its free service only gives regional detail, so the radar looks soft when you zoom into a street.</li>
+          <li><b>Warnings</b> are MET Malaysia weather warnings through data.gov.my.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>How flood potential is worked out</h3>
+        <ul>
+          <li>Each grid cell adds the rain of the past 3 hours to the rain expected in the next 3 hours, and looks for JPS stations above normal nearby.</li>
+          <li><b>Low:</b> 5 mm or more, or a station at alert. <b>Moderate:</b> 20 mm or more, a station at warning, or a rising station at alert with rain. <b>High:</b> 50 mm or more, a station at danger with rain, or a station at warning with 20 mm or more.</li>
+          <li>These are lab thresholds for screening, not official ones. They do not know about drainage, terrain or local flood history, so check flagged areas against JPS and local reports.</li>
+          <li><b>Flood status</b> for the map view takes the worst signal: <b>Danger</b> if any station is above danger level, <b>Warning</b> for warning-level stations or high potential, <b>Watch</b> for alert-level stations or moderate potential.</li>
+          <li><b>Transit in the rain</b> compares the measured speed of buses in cells where it is raining now (0.5 mm/h or more) with buses in dry cells.</li>
         </ul>
       </section>
       <section>
@@ -268,7 +352,7 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
       </section>
       <section>
         <h3>Credits</h3>
-        <p>Built by the Virtual City Analytics Lab, GRiSP Research Group, Universiti Teknologi Malaysia. Data: Government of Malaysia open data (data.gov.my), under its open data terms.</p>
+        <p>Built by the Virtual City Analytics Lab, GRiSP Research Group, Universiti Teknologi Malaysia. Data: Government of Malaysia open data (data.gov.my), from Prasarana, KTMB, BAS.MY, JPS and MET Malaysia; weather from Open-Meteo (CC BY 4.0); radar: Weather data by RainViewer.</p>
       </section>
     </div>
   </aside>
@@ -281,6 +365,9 @@ pre{background:var(--alt);border:1px solid var(--rule);border-radius:10px;paddin
       <span style="--c:var(--slow)"><i></i>Crawling 2–10</span>
       <span style="--c:var(--stop)"><i></i>Stopped</span>
       <span style="--c:var(--stale)"><i></i>No speed yet / silent</span>
+      <div class="fl2"><b>Rain &amp; flood</b>
+        <span style="--c:#d50000"><i></i>River at danger</span><span style="--c:#f57c00"><i></i>Warning</span><span style="--c:#f2c200"><i></i>Alert</span><span style="--c:#2e9d5b"><i></i>Normal</span>
+        <span><i class="sq"></i>Potential flood area</span></div>
       <div class="zl"><b>Slow zones, avg km/h</b><div class="zramp"></div><div class="zlab"><span>0</span><span>15</span><span>30+</span></div></div>
     </div>
     <div class="banner" id="banner" hidden></div>
@@ -312,7 +399,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const COL={fast:'#2f63f0',mov:'#14a39a',slow:'#ef9a2e',stop:'#e0483f',stale:'#98a1ab',unk:'#98a1ab'};
 
 /* ---------- settings ---------- */
-const S={feed:'rapid-bus-kl',mode:'auto',custom:'',every:30};
+const S={feed:'rapid-bus-kl',mode:'auto',custom:'',every:30,base:'Streets'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ltp-settings')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('ltp-settings',JSON.stringify(S))}catch(e){}};
 const hashFeed=location.hash.slice(1);
@@ -373,7 +460,7 @@ function decodeFeed(buf){
 
 /* ---------- fetching ---------- */
 let connUsed='–';
-async function get(url){
+async function get(url,json){
   const tries=[];
   if(S.mode==='custom'&&S.custom.includes('{url}'))tries.push(['your relay',S.custom.replace('{url}',encodeURIComponent(url))]);
   else{tries.push(['direct',url]);if(S.mode==='auto')tries.push(['public relay','https://corsproxy.io/?url='+encodeURIComponent(url)])}
@@ -386,7 +473,7 @@ async function get(url){
       if(!r.ok)throw new Error('The feed answered with an error ('+r.status+').');
       const buf=await r.arrayBuffer();
       const head=new Uint8Array(buf.slice(0,1))[0];
-      if(head===60||head===123)throw new Error('The feed sent a web page instead of transit data.');
+      if(head===60||(!json&&head===123))throw new Error('The feed sent a web page instead of data.');
       connUsed=name;return buf;
     }catch(e){last=e}
   }
@@ -399,9 +486,19 @@ const OBS_MAX=300000;
 
 /* ---------- map ---------- */
 const map=L.map('map',{zoomControl:true,preferCanvas:true}).setView([3.139,101.687],11);
-const dark=matchMedia('(prefers-color-scheme: dark)').matches;
-L.tileLayer('https://{s}.basemaps.cartocdn.com/'+(dark?'dark_all':'light_all')+'/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',
-  attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a> · Transit data: <a href="https://data.gov.my">data.gov.my</a>'}).addTo(map);
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/',eA='Tiles © <a href="https://www.esri.com">Esri</a> — Esri, HERE, Garmin, © OpenStreetMap contributors';
+const BASE={
+ 'Streets':L.tileLayer(ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:eA}),
+ 'Light grey':L.layerGroup([L.tileLayer(ESRI+'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:19,attribution:eA}),L.tileLayer(ESRI+'Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:19})]),
+ 'Dark grey':L.layerGroup([L.tileLayer(ESRI+'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:19,attribution:eA}),L.tileLayer(ESRI+'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:19})]),
+ 'Satellite':L.layerGroup([L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]),
+ 'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'})
+};
+if(!BASE[S.base])S.base='Streets';
+BASE[S.base].addTo(map);
+L.control.layers(BASE,null,{position:'topright'}).addTo(map);
+map.on('baselayerchange',e=>{S.base=e.name;save()});
+map.attributionControl.addAttribution('Transit, river levels &amp; warnings: <a href="https://data.gov.my">data.gov.my</a> · Weather: <a href="https://open-meteo.com">Open-Meteo</a>');
 const trailLayer=L.layerGroup().addTo(map),zoneLayer=L.layerGroup(),vehLayer=L.layerGroup().addTo(map);
 
 /* ---------- helpers ---------- */
@@ -575,7 +672,7 @@ function drawVeh(){
   $('vBody').innerHTML=shown.map(v=>{const k=cls(v,now);return'<tr class="click" data-v="'+esc(v.id)+'"><td><span class="chip" style="--c:'+COL[k]+'"><i></i>'+esc(v.plate||v.label||v.id)+'</span></td><td class="rid">'+esc(v.route||'–')+'</td><td class="num">'+(v.meas==null?'–':Math.round(v.meas))+'</td><td class="num">'+ago(now-v.ts)+'</td></tr>'}).join('');
 }
 let curTab='pulse';
-function redraw(){drawMap();drawStats();if(curTab==='routes')drawRoutes();if(curTab==='veh')drawVeh()}
+function redraw(){drawMap();drawStats();if(curTab==='routes')drawRoutes();if(curTab==='veh')drawVeh();if(curTab==='flood'&&typeof drawFlood==='function')drawFlood()}
 
 /* ---------- polling ---------- */
 function status(kind,txt){const s=$('status');s.className='status '+kind;$('stTxt').textContent=txt}
@@ -691,7 +788,8 @@ $('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'Resu
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   curTab=b.dataset.tab;
   document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
-  ['pulse','routes','veh','about'].forEach(t=>$('p-'+t).hidden=t!==curTab);
+  ['pulse','routes','veh','flood','about'].forEach(t=>$('p-'+t).hidden=t!==curTab);
+  if(curTab==='flood')drawFlood();
   if(curTab==='routes')drawRoutes();if(curTab==='veh')drawVeh();if(curTab==='pulse')drawSpark();
 });
 function selectRoute(r){
@@ -714,6 +812,231 @@ $('sApply').onclick=()=>{
 };
 $('sDemo').onclick=startDemo;
 addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(FEEDS.some(f=>f.k===k)&&k!==feed.k){$('feed').value=k;setFeed(k)}});
+
+/* =====================================================================
+   RAIN & FLOOD
+   Open-Meteo (rain now, past 3 h, next 6 h on a 5 x 5 grid over the view),
+   RainViewer radar, JPS river levels (data.gov.my flood-warning), MET Malaysia warnings
+   ===================================================================== */
+const FW={grid:[],gb:null,gz:null,st:[],warn:[],radar:null,at:{grid:0,flood:0,radar:0,warn:0},err:{grid:'',flood:'',radar:'',warn:''},cells:[]};
+map.createPane('rain').style.zIndex=350;map.createPane('flood').style.zIndex=450;
+const rainLayer=L.layerGroup(),stnLayer=L.layerGroup(),watchLayer=L.layerGroup();let radarLayer=null;
+const IND={DANGER:{c:'#d50000',t:'Danger',r:4},WARNING:{c:'#f57c00',t:'Warning',r:3},ALERT:{c:'#f2c200',t:'Alert',r:2},NORMAL:{c:'#2e9d5b',t:'Normal',r:1}};
+const indOf=s=>IND[s]||{c:'#98a1ab',t:'No reading',r:0};
+const rainCol=p=>p>=30?'#6a0f8e':p>=10?'#08519c':p>=2?'#3182bd':p>=0.2?'#9ecae1':null;
+const rainTxt=p=>p==null?'–':p>=30?'very heavy':p>=10?'heavy':p>=2?'moderate':p>=0.2?'light':'none';
+const WMO={0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',80:'Light showers',81:'Showers',82:'Violent showers',95:'Thunderstorm',96:'Thunderstorm, hail',99:'Thunderstorm, hail'};
+const num=v=>v==null||v===''||+v===-9999||!isFinite(+v)?null:+v;
+const myt=s=>{if(!s)return null;const d=new Date(String(s).replace(' ','T')+(/[zZ]|[+-]\d\d:?\d\d$/.test(s)?'':'+08:00'));return isNaN(d)?null:d.getTime()/1000};
+
+async function loadGrid(){
+  const b=map.getBounds().pad(.05),n=5,S0=b.getSouth(),N0=b.getNorth(),W0=b.getWest(),E0=b.getEast(),dl=(N0-S0)/n,dg=(E0-W0)/n,la=[],lo=[];
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){la.push((S0+dl*(i+.5)).toFixed(3));lo.push((W0+dg*(j+.5)).toFixed(3))}
+  const url='https://api.open-meteo.com/v1/forecast?latitude='+la.join(',')+'&longitude='+lo.join(',')+
+    '&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&hourly=precipitation,precipitation_probability&past_hours=3&forecast_hours=6&timezone=Asia%2FKuala_Lumpur';
+  try{
+    const r=await fetch(url);if(!r.ok)throw new Error('Weather service error '+r.status);
+    let j=await r.json();if(!Array.isArray(j))j=[j];
+    FW.grid=j.map((d,k)=>{
+      const cur=d.current||{},h=d.hourly||{},T=h.time||[],P=h.precipitation||[],PR=h.precipitation_probability||[],ch=String(cur.time||'').slice(0,13);
+      const hours=T.map((t,i)=>({t,p:P[i]??0,prob:PR[i],past:t.slice(0,13)<ch}));
+      const past=hours.filter(x=>x.past),fut=hours.filter(x=>!x.past);
+      return{lat:+la[k],lon:+lo[k],dlat:dl,dlon:dg,now:cur.precipitation??0,code:cur.weather_code,temp:cur.temperature_2m,rh:cur.relative_humidity_2m,wind:cur.wind_speed_10m,
+        past3:past.slice(-3).reduce((a,x)=>a+x.p,0),next3:fut.slice(0,3).reduce((a,x)=>a+x.p,0),prob3:Math.max(0,...fut.slice(0,3).map(x=>x.prob||0)),hours,time:cur.time};
+    });
+    FW.gb=b;FW.gz=map.getZoom();FW.at.grid=nowS();FW.err.grid='';
+  }catch(e){FW.err.grid=e instanceof TypeError?'Could not reach the weather service (Open-Meteo).':e.message}
+  afterFlood();
+}
+async function loadFlood(){
+  try{
+    const buf=await get('https://api.data.gov.my/flood-warning?limit=5000',true);
+    let j=JSON.parse(new TextDecoder().decode(buf));if(!Array.isArray(j))j=j.data||[];
+    FW.st=j.map(d=>({id:d.station_id||d.station_code,name:d.station_name||'Station',lat:num(d.latitude),lon:num(d.longitude),district:d.district||'',state:d.state||'',
+      basin:d.main_basin||'',river:d.sub_basin||'',type:d.station_type||'',level:num(d.water_level_current),ind:String(d.water_level_indicator||'').toUpperCase(),
+      trend:String(d.water_level_trend||'').toUpperCase(),inc:num(d.water_level_increment),n:num(d.water_level_normal_level),a:num(d.water_level_alert_level),w:num(d.water_level_warning_level),dg:num(d.water_level_danger_level),
+      upd:myt(d.water_level_update_datetime),rf1:num(d.rainfall_latest_1hr),rfd:num(d.rainfall_total_today),rfu:myt(d.rainfall_update_datetime),on:d.station_status!=='OFF'}))
+      .filter(s=>s.lat!=null&&s.lon!=null&&Math.abs(s.lat)>.5);
+    FW.at.flood=nowS();FW.err.flood='';
+  }catch(e){FW.err.flood=e instanceof TypeError?'Could not reach the river-level feed (data.gov.my).':String(e.message||e)}
+  afterFlood();
+}
+async function loadWarn(){
+  try{
+    const buf=await get('https://api.data.gov.my/weather/warning?limit=60',true);
+    let j=JSON.parse(new TextDecoder().decode(buf));if(!Array.isArray(j))j=j.data||[];
+    const now=nowS();
+    FW.warn=j.map(w=>({title:w.warning_issue?.title_en||w.heading_en||w.warning_issue?.title_bm||'Weather warning',head:w.heading_en||'',text:w.text_en||w.text_bm||'',
+      from:myt(w.valid_from),to:myt(w.valid_to),issued:myt(w.warning_issue?.issued)}))
+      .filter(w=>!w.to||w.to>now).sort((a,b)=>(b.issued||0)-(a.issued||0));
+    FW.at.warn=now;FW.err.warn='';
+  }catch(e){FW.err.warn=e instanceof TypeError?'Could not reach MET Malaysia warnings (data.gov.my).':String(e.message||e)}
+  drawFlood();
+}
+async function loadRadar(){
+  try{
+    const r=await fetch('https://api.rainviewer.com/public/weather-maps.json');if(!r.ok)throw new Error('Radar service error '+r.status);
+    const j=await r.json(),fr=(j.radar?.past||[]).slice(-1)[0];if(!fr)throw new Error('No radar frame available');
+    FW.radar={host:j.host||'https://tilecache.rainviewer.com',path:fr.path,time:fr.time};FW.at.radar=nowS();FW.err.radar='';
+    const url=FW.radar.host+FW.radar.path+'/256/{z}/{x}/{y}/2/1_1.png',on=$('oRadar').checked;
+    if(radarLayer)map.removeLayer(radarLayer);
+    radarLayer=L.tileLayer(url,{pane:'rain',opacity:.6,maxNativeZoom:7,maxZoom:19,attribution:'Radar: <a href="https://www.rainviewer.com/">Weather data by RainViewer</a>'});
+    if(on)radarLayer.addTo(map);
+  }catch(e){FW.err.radar=e instanceof TypeError?'Could not reach the radar service (RainViewer).':e.message}
+  drawFlood();
+}
+
+/* nearest grid cell to a point */
+function cellAt(lat,lon){
+  let best=null,bd=1e9;
+  for(const c of FW.grid){const d=(c.lat-lat)**2+(c.lon-lon)**2;if(d<bd){bd=d;best=c}}
+  if(best&&(Math.abs(best.lat-lat)>best.dlat||Math.abs(best.lon-lon)>best.dlon))return null;
+  return best;
+}
+/* potential-flood score per grid cell */
+function scoreCells(){
+  FW.cells=FW.grid.map(c=>{
+    const rad=Math.max(c.dlat,c.dlon)*111*0.75,near=FW.st.filter(s=>IND[s.ind]&&s.ind!=='NORMAL'&&hav(c.lat,c.lon,s.lat,s.lon)/1000<=rad);
+    const worst=near.reduce((m,s)=>Math.max(m,IND[s.ind].r),0),rising=near.some(s=>s.trend==='RISING'),r3=c.past3+c.next3,why=[];
+    if(c.past3>=1)why.push(c.past3.toFixed(0)+' mm in the past 3 h');
+    if(c.next3>=1)why.push(c.next3.toFixed(0)+' mm expected in the next 3 h');
+    if(near.length)why.push(near.length+' river station'+(near.length>1?'s':'')+' at '+indOf(['','','ALERT','WARNING','DANGER'][worst]).t.toLowerCase()+' level'+(rising?', rising':''));
+    let lvl=0;
+    if(r3>=5||worst>=2)lvl=1;
+    if(r3>=20||worst>=3||(worst>=2&&rising&&r3>=5))lvl=2;
+    if(r3>=50||(worst>=4&&r3>=5)||(worst>=3&&r3>=20))lvl=3;
+    if(worst>=4&&lvl<2)lvl=2;
+    return{...c,r3,lvl,why,near};
+  });
+}
+function inView(lat,lon){return map.getBounds().contains([lat,lon])}
+function afterFlood(){scoreCells();drawFloodMap();drawFlood()}
+
+function drawFloodMap(){
+  rainLayer.clearLayers();stnLayer.clearLayers();watchLayer.clearLayers();
+  for(const c of FW.grid){const col=rainCol(c.now);if(!col)continue;
+    L.rectangle([[c.lat-c.dlat/2,c.lon-c.dlon/2],[c.lat+c.dlat/2,c.lon+c.dlon/2]],{pane:'rain',stroke:false,fillColor:col,fillOpacity:.38})
+      .bindTooltip('Rain now: '+c.now.toFixed(1)+' mm/h ('+rainTxt(c.now)+')').addTo(rainLayer)}
+  const sorted=[...FW.st].sort((a,b)=>indOf(a.ind).r-indOf(b.ind).r);
+  for(const s of sorted){
+    const d=indOf(s.ind),big=d.r>=2;
+    L.circleMarker([s.lat,s.lon],{pane:'flood',radius:big?7+d.r:4,color:'#fff',weight:big?2:1,fillColor:d.c,fillOpacity:big?.95:.75})
+      .bindPopup(()=>stnPop(s),{maxWidth:300}).addTo(stnLayer);
+    if(d.r>=3)L.circleMarker([s.lat,s.lon],{pane:'flood',radius:18,color:d.c,weight:2,fill:false,dashArray:'3 4',interactive:false}).addTo(stnLayer);
+  }
+  for(const c of FW.cells){if(c.lvl<2)continue;
+    const col=c.lvl>=3?'#d50000':'#f57c00';
+    L.rectangle([[c.lat-c.dlat/2,c.lon-c.dlon/2],[c.lat+c.dlat/2,c.lon+c.dlon/2]],{pane:'flood',color:col,weight:2,dashArray:'6 5',fillColor:col,fillOpacity:.08})
+      .bindTooltip((c.lvl>=3?'High':'Moderate')+' flood potential: '+c.why.join('; ')).addTo(watchLayer)}
+}
+function stnPop(s){
+  const d=indOf(s.ind),row=(a,b)=>b==null||b===''?'':'<tr><td>'+esc(a)+'</td><td>'+esc(b)+'</td></tr>',m=v=>v==null?null:v.toFixed(2)+' m';
+  return'<div class="pop"><b>'+esc(s.name)+'</b><span class="chip" style="--c:'+d.c+'"><i></i>'+esc(d.t)+(s.trend?' · '+esc(s.trend.toLowerCase().replace('_',' ')):'')+'</span><table>'+
+    row('River / basin',[s.river,s.basin].filter(Boolean).join(' · '))+row('Place',[s.district,s.state].filter(Boolean).join(', '))+
+    row('Water level',m(s.level))+row('Change',s.inc==null?null:(s.inc>0?'+':'')+s.inc.toFixed(2)+' m')+
+    row('Alert / warning / danger',[s.a,s.w,s.dg].every(v=>v==null)?null:[s.a,s.w,s.dg].map(v=>v==null?'–':v.toFixed(2)).join(' / ')+' m')+
+    row('Rain past hour',s.rf1==null?null:s.rf1+' mm')+row('Rain today',s.rfd==null?null:s.rfd+' mm')+
+    row('Updated',s.upd?fmtT(s.upd)+' · '+ago(nowS()-s.upd)+' ago':null)+'</table><p style="margin-top:6px;color:#6b737c;font-size:12px">JPS river level via data.gov.my</p></div>';
+}
+
+/* ---------- report panel ---------- */
+function floodSummary(){
+  const st=FW.st.filter(s=>inView(s.lat,s.lon)),cnt={DANGER:0,WARNING:0,ALERT:0,NORMAL:0};let rising=0;
+  for(const s of st){if(cnt[s.ind]!=null)cnt[s.ind]++;if(IND[s.ind]&&s.ind!=='NORMAL'&&s.trend==='RISING')rising++}
+  const cells=FW.cells.filter(c=>inView(c.lat,c.lon)),hi=cells.filter(c=>c.lvl>=3).length,mo=cells.filter(c=>c.lvl===2).length;
+  let lvl='Normal',col='#2e9d5b',txt='No river station in this view is above its alert level, and no heavy rain is measured or expected in the next 3 hours.';
+  if(cnt.ALERT||mo){lvl='Watch';col='#c9a100';txt=[cnt.ALERT?cnt.ALERT+' river station'+(cnt.ALERT>1?'s are':' is')+' at alert level':'',mo?mo+' area'+(mo>1?'s have':' has')+' moderate flood potential from rain':''].filter(Boolean).join(', and ')+'. Keep watching; no flooding is indicated yet.'}
+  if(cnt.WARNING||hi){lvl='Warning';col='#f57c00';txt=[cnt.WARNING?cnt.WARNING+' river station'+(cnt.WARNING>1?'s are':' is')+' at warning level':'',hi?hi+' area'+(hi>1?'s have':' has')+' high flood potential':''].filter(Boolean).join(', and ')+'. Flooding is possible in low-lying areas nearby.'}
+  if(cnt.DANGER){lvl='Danger';col='#d50000';txt=cnt.DANGER+' river station'+(cnt.DANGER>1?'s are':' is')+' above danger level'+(rising?' ('+rising+' still rising)':'')+'. Flooding is likely around '+(cnt.DANGER>1?'them':'it')+'. Follow official JPS and NADMA instructions.'}
+  return{st,cnt,rising,cells,hi,mo,lvl,col,txt};
+}
+function drawFlood(){
+  if(!$('p-flood'))return;
+  const now=nowS(),sm=floodSummary();
+  $('fLvl').textContent=sm.lvl;$('fLvl').style.color=sm.col;$('fCard').style.borderLeftColor=sm.col;$('fTxt').textContent=FW.at.flood||FW.at.grid?sm.txt:'Loading river levels and rainfall…';
+  $('fD').textContent=sm.cnt.DANGER;$('fW').textContent=sm.cnt.WARNING;$('fA').textContent=sm.cnt.ALERT;$('fN').textContent=sm.cnt.NORMAL;
+  const all={DANGER:0,WARNING:0,ALERT:0};for(const s of FW.st)if(all[s.ind]!=null)all[s.ind]++;
+  $('fNat').textContent=FW.st.length?'Malaysia-wide: '+all.DANGER+' danger, '+all.WARNING+' warning, '+all.ALERT+' alert, out of '+FW.st.length+' stations.':'';
+  // conditions at map centre
+  const ctr=map.getCenter(),c=cellAt(ctr.lat,ctr.lng)||FW.grid[12];
+  if(c){
+    $('wNow').textContent=(WMO[c.code]||'–')+' · '+(c.temp==null?'–':Math.round(c.temp)+'°C');
+    $('wKv').innerHTML=[['Rain now',c.now.toFixed(1)+' mm/h ('+rainTxt(c.now)+')'],['Past 3 hours',c.past3.toFixed(1)+' mm'],['Next 3 hours',c.next3.toFixed(1)+' mm · up to '+c.prob3+'% chance'],['Humidity',c.rh==null?'–':c.rh+'%'],['Wind',c.wind==null?'–':Math.round(c.wind)+' km/h']]
+      .map(([a,b])=>'<dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd>').join('');
+  }
+  drawRainChart(c);
+  // potential flood areas
+  const seenP=new Set(),areas=sm.cells.filter(x=>x.lvl>=1).sort((a,b)=>b.lvl-a.lvl||b.r3-a.r3).filter(a=>{const k=placeNear(a);if(seenP.has(k))return false;seenP.add(k);return true}).slice(0,8);
+  $('fAreas').innerHTML=areas.length?areas.map((a,i)=>{const L1=['','Low','Moderate','High'][a.lvl],cc=['','#c9a100','#f57c00','#d50000'][a.lvl];
+    return'<tr class="click" data-a="'+i+'"><td><span class="chip" style="--c:'+cc+'"><i></i>'+L1+'</span></td><td>'+esc(placeNear(a))+'<br><span class="hint">'+esc(a.why.join('; '))+'</span></td></tr>'}).join('')
+    :'<tr><td class="hint">'+(FW.grid.length?'No area in this view has flood potential from rain or river levels right now.':'Waiting for rainfall data…')+'</td></tr>';
+  FW.areas=areas;
+  // stations list
+  const list=sm.st.filter(s=>IND[s.ind]&&s.ind!=='NORMAL').sort((a,b)=>indOf(b.ind).r-indOf(a.ind).r||(b.trend==='RISING')-(a.trend==='RISING'));
+  $('fSt').innerHTML=list.length?list.slice(0,40).map(s=>{const d=indOf(s.ind);return'<tr class="click" data-s="'+esc(s.id)+'"><td><span class="chip" style="--c:'+d.c+'"><i></i>'+esc(d.t)+'</span></td><td>'+esc(s.name)+'<br><span class="hint">'+esc([s.river,s.district].filter(Boolean).join(' · '))+'</span></td><td class="num">'+(s.level==null?'–':s.level.toFixed(2)+' m')+'<br><span class="hint">'+esc(s.trend==='RISING'?'rising':s.trend==='RECEDING'?'falling':'steady')+'</span></td></tr>'}).join('')
+    :'<tr><td class="hint">'+(FW.st.length?'All river stations in this view are at normal level.':'Waiting for river levels…')+'</td></tr>';
+  // MET warnings
+  $('fWarn').innerHTML=FW.warn.length?FW.warn.slice(0,6).map(w=>'<li><b>'+esc(w.title)+'</b>'+(w.to?' <span class="hint">until '+esc(new Date(w.to*1000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'}))+'</span>':'')+(w.text?'<br><span class="hint">'+esc(w.text.length>260?w.text.slice(0,257)+'…':w.text)+'</span>':'')+'</li>').join('')
+    :'<li class="hint">'+(FW.at.warn?'No active MET Malaysia warning.':'Loading…')+'</li>';
+  // transit in the rain
+  let wet=[],dry=[];
+  for(const v of V.values()){if(now-v.ts>120||v.meas==null)continue;const cc=cellAt(v.lat,v.lon);if(!cc)continue;(cc.now>=0.5?wet:dry).push(v.meas)}
+  const av=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,aw=av(wet),ad=av(dry);
+  $('fBus').textContent=!FW.grid.length||!V.size?'Shown once buses and rainfall have both loaded.':
+    wet.length?wet.length+' vehicles are in rain now, averaging '+aw.toFixed(1)+' km/h, against '+(ad==null?'–':ad.toFixed(1))+' km/h for '+dry.length+' vehicles in dry areas'+(ad!=null&&aw<ad*0.8?'. Rain is slowing the network.':'.'):'No measured vehicle is in a raining area right now ('+dry.length+' in dry areas'+(ad==null?'':', averaging '+ad.toFixed(1)+' km/h')+').';
+  // sources
+  const src=(k,label)=>'<dt>'+label+'</dt><dd>'+(FW.err[k]?'<span style="color:var(--stop)">'+esc(FW.err[k])+'</span>':FW.at[k]?'updated '+ago(now-FW.at[k])+' ago':'loading…')+'</dd>';
+  $('fSrc').innerHTML=src('flood','River levels (JPS)')+src('grid','Rainfall (Open-Meteo)')+src('radar','Radar (RainViewer)')+src('warn','Warnings (MET Malaysia)');
+  $('fRadarT').textContent=FW.radar?'Radar image from '+fmtT(FW.radar.time).slice(0,5)+'; free radar detail stops at regional scale.':'';
+}
+function placeNear(c){
+  let best=null,bd=1e9;for(const s of FW.st){const d=hav(c.lat,c.lon,s.lat,s.lon);if(d<bd){bd=d;best=s}}
+  return best&&bd<25000?'Around '+(best.district||best.name)+(best.state?', '+best.state.toLowerCase().replace(/\b\w/g,x=>x.toUpperCase()):''):'Area at '+c.lat.toFixed(2)+', '+c.lon.toFixed(2);
+}
+function drawRainChart(c){
+  const svg=$('rainSvg');if(!svg)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  if(!c||!c.hours.length){svg.innerHTML='<text x="0" y="'+(H/2)+'" font-size="13" fill="currentColor" opacity=".55">Waiting for rainfall data…</text>';return}
+  const hs=c.hours,mx=Math.max(5,...hs.map(h=>h.p)),bw=(W-16)/hs.length;
+  svg.innerHTML=hs.map((h,i)=>{const bh=(h.p/mx)*(H-34),x=8+i*bw;return'<rect x="'+(x+2).toFixed(1)+'" y="'+(H-18-bh).toFixed(1)+'" width="'+Math.max(2,bw-4).toFixed(1)+'" height="'+Math.max(bh,h.p>0?1.5:0).toFixed(1)+'" rx="2" fill="'+(h.past?'#3182bd':'#9ecae1')+'"/>'+
+    (h.p>=0.5?'<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-22-bh).toFixed(1)+'" font-size="10.5" text-anchor="middle" fill="currentColor" opacity=".75">'+h.p.toFixed(h.p<10?1:0)+'</text>':'')+
+    (i%2===0||W>360?'<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-4)+'" font-size="10.5" text-anchor="middle" fill="currentColor" opacity=".6">'+esc(h.t.slice(11,13))+'h</text>':'')}).join('')+
+    '<line x1="8" x2="'+(W-8)+'" y1="'+(H-18)+'" y2="'+(H-18)+'" stroke="currentColor" opacity=".2"/>';
+}
+new ResizeObserver(()=>{if(curTab==='flood')drawRainChart(cellAt(map.getCenter().lat,map.getCenter().lng)||FW.grid[12])}).observe($('rainFig'));
+
+/* ---------- flood report download ---------- */
+$('fDl').onclick=()=>{
+  const sm=floodSummary(),gen=new Date().toISOString();
+  const f=[...sm.st.map(s=>({type:'Feature',geometry:{type:'Point',coordinates:[s.lon,s.lat]},properties:{kind:'river_station',station_id:s.id,name:s.name,river:s.river,basin:s.basin,district:s.district,state:s.state,
+      water_level_m:s.level,indicator:s.ind,trend:s.trend,alert_m:s.a,warning_m:s.w,danger_m:s.dg,rain_1h_mm:s.rf1,rain_today_mm:s.rfd,updated:s.upd?new Date(s.upd*1000).toISOString():null}})),
+    ...sm.cells.map(c=>({type:'Feature',geometry:{type:'Polygon',coordinates:[[[c.lon-c.dlon/2,c.lat-c.dlat/2],[c.lon+c.dlon/2,c.lat-c.dlat/2],[c.lon+c.dlon/2,c.lat+c.dlat/2],[c.lon-c.dlon/2,c.lat+c.dlat/2],[c.lon-c.dlon/2,c.lat-c.dlat/2]].map(p=>p.map(x=>+x.toFixed(5)))]},
+      properties:{kind:'rain_cell',flood_potential:['none','low','moderate','high'][c.lvl],rain_now_mm_h:c.now,rain_past_3h_mm:+c.past3.toFixed(1),rain_next_3h_mm:+c.next3.toFixed(1),reasons:c.why.join('; ')}}))];
+  dl('flood-report_'+stamp()+'.geojson',JSON.stringify({type:'FeatureCollection',properties:{generated_utc:gen,overall_level:sm.lvl,summary:sm.txt,
+    sources:'River levels: JPS via data.gov.my flood-warning API. Rainfall: Open-Meteo. Flood potential: VCAL indicator (see About).'},features:f}),'application/geo+json');
+};
+$('fCsv').onclick=()=>{
+  const sm=floodSummary(),hd='station_id,name,river,basin,district,state,lat,lon,water_level_m,indicator,trend,alert_m,warning_m,danger_m,rain_1h_mm,rain_today_mm,updated_myt';
+  dl('river-levels_'+stamp()+'.csv',hd+'\n'+sm.st.map(s=>[s.id,s.name,s.river,s.basin,s.district,s.state,s.lat,s.lon,s.level,s.ind,s.trend,s.a,s.w,s.dg,s.rf1,s.rfd,s.upd?new Date(s.upd*1000).toLocaleString('en-GB',{timeZone:'Asia/Kuala_Lumpur'}):''].map(csvq).join(',')).join('\n'),'text/csv');
+};
+$('fAreas').onclick=e=>{const tr=e.target.closest('tr[data-a]');if(!tr)return;const a=FW.areas[+tr.dataset.a];map.fitBounds([[a.lat-a.dlat/2,a.lon-a.dlon/2],[a.lat+a.dlat/2,a.lon+a.dlon/2]])};
+$('fSt').onclick=e=>{const tr=e.target.closest('tr[data-s]');if(!tr)return;const s=FW.st.find(x=>String(x.id)===tr.dataset.s);if(s){map.setView([s.lat,s.lon],Math.max(map.getZoom(),13));L.popup({maxWidth:300}).setLatLng([s.lat,s.lon]).setContent(stnPop(s)).openOn(map)}};
+
+/* ---------- layer toggles & refresh ---------- */
+const lay=(id,layer)=>{const f=()=>{if($(id).checked)layer.addTo(map);else map.removeLayer(layer);legendFlood()};$(id).onchange=f;f()};
+lay('oRain',rainLayer);lay('oStn',stnLayer);lay('oWatch',watchLayer);
+$('oRadar').onchange=()=>{if(radarLayer){if($('oRadar').checked)radarLayer.addTo(map);else map.removeLayer(radarLayer)}legendFlood()};
+function legendFlood(){$('legend').classList.toggle('fl',$('oStn').checked||$('oRain').checked||$('oWatch').checked||$('oRadar').checked)}
+legendFlood();
+let mvT=null;
+map.on('moveend',()=>{clearTimeout(mvT);mvT=setTimeout(()=>{
+  const b=map.getBounds();
+  if(!FW.gb||!FW.gb.contains(b.getCenter())||Math.abs(map.getZoom()-FW.gz)>=2||(b.getNorth()-b.getSouth())>(FW.gb.getNorth()-FW.gb.getSouth())*1.6)loadGrid();
+  else drawFlood();
+},1200)});
+setInterval(()=>{const n=nowS();
+  if(n-FW.at.grid>600)loadGrid();if(n-FW.at.flood>900)loadFlood();if(n-FW.at.radar>600)loadRadar();if(n-FW.at.warn>1800)loadWarn();
+  if(curTab==='flood')drawFlood();},60000);
+loadFlood();loadRadar();loadWarn();
 
 setFeed(S.feed);
 setInterval(tick,1000);tick();
