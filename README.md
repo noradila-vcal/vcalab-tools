@@ -66,7 +66,7 @@ If a tool loads but shows no data, the outside service is usually the cause (tem
 
 ## The history archive (automatic)
 
-A scheduled job (**Actions** tab › **Live Transit Pulse archive**, file `.github/workflows/transit-archive.yml`) runs about every 10 minutes. It records bus speeds for Rapid Bus KL, MRT feeder, Rapid Penang, BAS.MY Johor Bahru and BAS.MY Kuching, plus JPS river levels and rainfall, into the `data` branch. The History tab in Live Transit Pulse reads it. Nothing needs doing day to day.
+A scheduled job (**Actions** tab › **Live Transit Pulse archive**, file `.github/workflows/transit-archive.yml`) runs every 30 minutes and records 5 times per run, 10 minutes apart (GitHub often skips frequent schedules). It records bus speeds for Rapid Bus KL, MRT feeder, Rapid Penang, BAS.MY Johor Bahru and BAS.MY Kuching, plus JPS river levels and rainfall, into the `data` branch. The History tab in Live Transit Pulse reads it. Nothing needs doing day to day.
 
 - **If the History tab says the recorder seems paused:** GitHub pauses scheduled jobs after 60 days without activity in the repository. Open **Actions** › **Live Transit Pulse archive** › **Enable workflow**, or click **Run workflow** to record one snapshot now.
 - **To record other networks,** edit the `NETWORKS` list in `.github/archive/collect.py`. data.gov.my allows only 4 requests a minute, so each extra network adds about 30 seconds to every run; keep the list to about 6.

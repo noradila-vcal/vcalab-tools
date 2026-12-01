@@ -1,12 +1,13 @@
 # Live Transit Pulse history archive
-# Every ~10 minutes: records bus speeds, route activity, slow spots, river levels
+# Runs every 30 minutes and records 5 times, 10 minutes apart (GitHub often
+# skips frequent schedules, so each run keeps recording on its own). Records bus speeds, route activity, slow spots, river levels
 # and rainfall into the "data" branch (archive/ folder). The web tool's History
 # tab reads it from there. Main branch and the website are not touched.
 name: Live Transit Pulse archive
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 58
     steps:
       - name: Get the collector
         uses: actions/checkout@v5
@@ -33,16 +34,19 @@ jobs:
           ref: data
           path: data
 
-      - name: Collect a snapshot
-        run: python3 code/.github/archive/collect.py data/archive
-
-      - name: Save to the data branch
+      - name: Record 5 times, 10 minutes apart
         working-directory: data
         run: |
           git config user.name "vcal-archive-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # keep one commit only, so the repository does not grow with every run
-          git checkout -q --orphan snapshot
-          git add -A
-          git commit -q -m "Archive $(TZ=Asia/Kuala_Lumpur date '+%Y-%m-%d %H:%M')"
-          git push -q --force origin snapshot:data
+          for i in 1 2 3 4 5; do
+            start=$(date +%s)
+            python3 ../code/.github/archive/collect.py archive || echo "collect failed on round $i"
+            msg="Archive $(TZ=Asia/Kuala_Lumpur date '+%Y-%m-%d %H:%M')"
+            # keep one commit only, so the repository does not grow with every run
+            if [ "$i" = 1 ]; then git checkout -q --orphan snapshot; git add -A; git commit -q -m "$msg";
+            else git add -A; git commit -q --amend -m "$msg"; fi
+            git push -q --force origin snapshot:data || echo "push failed on round $i"
+            [ "$i" = 5 ] && break
+            wait=$(( 600 - ($(date +%s) - start) )); [ $wait -gt 0 ] && sleep $wait
+          done
