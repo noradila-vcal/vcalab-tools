@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>District Equity Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a planner's atlas — sober, exact, journal-grade; the finding leads.
+   IDEA: a printed statistical atlas plate: one large map, its legend and a margin of notes.
+   PICTURE: the 160-district choropleth of Malaysia, switchable to LISA clusters and a bivariate map.
+   COLOUR and TYPE: white, ink #14110f, ultramarine ramp, cool grey; Spectral titles, Inter text.
+   LAYOUT: finding title + key figures; controls; map full width with detail panel; scatter + ranked table; methods. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#e9e9f2);--mute:light-dark(#5d6470,#9aa0b4);--rule:light-dark(#dfe2e8,#262a3d);
+ --panel:light-dark(#f4f5f8,#151829);--blue:light-dark(#1d2bd8,#7d88ff);--empty:light-dark(#e6e8ee,#22263a);--edge:light-dark(#ffffff,#0d0e18);
+ --c0:light-dark(#e7e9fb,#1c2050);--c1:light-dark(#b8bff3,#2b3488);--c2:light-dark(#7d88e6,#3f4cc0);--c3:light-dark(#3f4ed9,#6874f0);--c4:light-dark(#141e9e,#b3baff);
+ --hh:#c8323a;--ll:#2f63c9;--hl:#f0a0a4;--lh:#9bb6ec;--ns:light-dark(#e6e8ee,#22263a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,46px);line-height:1.08;max-width:28ch}
+h2{font-size:24px;line-height:1.2;margin-bottom:4px}
+.band{padding:clamp(22px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);max-width:72ch;margin:12px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:22px}
+.kpi{background:var(--bg);padding:14px 16px}.kpi b{display:block;font:600 clamp(22px,2.6vw,30px)/1.1 Spectral,serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--rule)}
+label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+select,input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);max-width:100%}
+.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+button.plain{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px dashed var(--blue);border-radius:8px;color:var(--blue);font-size:14px;cursor:pointer}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+#map circle.h{fill:#f2b705;stroke:#14110f;stroke-width:.8;fill-opacity:.9;cursor:pointer}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;margin-top:18px;align-items:start}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#mapfig{height:clamp(300px,46vw,560px)}
+#map path{stroke:var(--edge);stroke-width:.5;cursor:pointer}
+#map path.sel{stroke:var(--ink);stroke-width:2}
+#map path:hover{stroke:var(--ink);stroke-width:1.2}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px;align-items:center}
+.legend i{display:inline-block;width:18px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+.side{border-left:1px solid var(--rule);padding-left:20px;font-size:15px}
+.side h3{font:600 22px/1.2 Spectral,serif;margin:0}
+.side .st{color:var(--mute);font-size:14px;margin:2px 0 10px}
+.side dl{display:grid;grid-template-columns:1fr auto;gap:5px 10px;margin:0}
+.side dt{color:var(--mute)}.side dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.side dd small{color:var(--mute)}
+.stat{font-size:14px;color:var(--mute);margin:10px 0 0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+#scatfig{height:380px;border-top:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule)}
+th{color:var(--mute);font-weight:500;cursor:pointer;white-space:nowrap}th[aria-sort]{color:var(--ink)}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr{cursor:pointer}tbody tr:hover,tbody tr.sel{background:var(--panel)}
+.tablebox{max-height:430px;overflow:auto;border-top:1px solid var(--rule)}
+details{border-top:1px solid var(--rule);padding-top:12px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details p,details li{color:var(--mute);max-width:80ch}
+footer{color:var(--mute);font-size:14px;border-top:1px solid var(--rule)}a{color:var(--blue)}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;opacity:0;z-index:9;max-width:240px}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.mapgrid{grid-template-columns:minmax(0,1fr)}.side{border-left:0;padding-left:0;border-top:1px solid var(--rule);padding-top:14px}.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ctrl{position:static}table{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){#map path{transition:fill .35s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+ <h1 id="title">District Equity Atlas of Malaysia</h1>
+ <p class="lede">Household income, poverty and inequality for 160 districts, from DOSM's 2024 Household Income Survey, with 2020 Census context. Map any measure, find spatial clusters, and compare two measures at once.</p>
+ <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+ <div class="ctrl">
+  <label>Measure<select id="var"></select></label>
+  <div><span style="font-size:13px;color:var(--mute)">View</span>
+   <div class="seg" role="group" aria-label="Map view"><button type="button" data-m="map" aria-pressed="true">Choropleth</button><button type="button" data-m="lisa" aria-pressed="false">Clusters</button><button type="button" data-m="biv" aria-pressed="false">Bivariate</button></div></div>
+  <label id="ylab" hidden>Second measure<select id="var2"></select></label>
+  <label>Area<select id="area"></select></label>
+  <label class="filebtn" tabindex="0">Load your own housing list<input type="file" id="hfile" accept=".csv,.geojson,.json,text/csv,application/json"></label>
+  <label id="hschemel" hidden>Housing scheme<select id="hscheme"></select></label>
+  <button class="plain" type="button" id="tmpl">Copy CSV template</button>
+ </div>
+ <p class="stat" id="hstat" style="margin:8px 0 0">No housing layer loaded. Add a list of PPR, RMM, PR1MA or Rumah Selangorku projects with latitude and longitude to plot them and compare housing supply with need in each district.</p>
+
+ <div class="mapgrid">
+  <div>
+   <div class="fig" id="mapfig"><svg id="map" role="img" aria-label="Map of Malaysian districts"></svg></div>
+   <div class="legend" id="legend"></div>
+   <p class="stat" id="moran"></p>
+  </div>
+  <aside class="side" id="side" aria-live="polite"></aside>
+ </div>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+ <div>
+  <h2>How two measures relate</h2>
+  <p class="stat" id="corr" style="margin-top:0"></p>
+  <div class="fig" id="scatfig"><svg id="scat" role="img" aria-label="Scatter plot of districts"></svg></div>
+  <div class="legend"><span><i style="background:var(--blue)"></i>Peninsular</span><span><i style="background:#d9822b"></i>Sabah &amp; Labuan</span><span><i style="background:#2a9d6f"></i>Sarawak</span></div>
+ </div>
+ <div>
+  <h2>All districts</h2>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px"><input type="search" id="q" placeholder="Search district or state" aria-label="Search districts"><button class="plain" type="button" id="copy">Copy table as CSV</button></div>
+  <div class="tablebox"><table id="tbl"></table></div>
+ </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+ <details><summary>Methods and data notes</summary>
+  <ul>
+   <li><b>Income, spending, poverty, Gini:</b> DOSM Household Income &amp; Expenditure Survey 2024 and 2022, district level (data.gov.my, dataset <code>hies_district</code>; Perlis and the Federal Territories from <code>hies_state</code>). Income and spending are monthly household figures in RM. Poverty is the share of households below the poverty line.</li>
+   <li><b>Population, age, urban share, non-citizens, household size:</b> Population and Housing Census 2020 by district.</li>
+   <li><b>Estimated people in poverty</b> = 2024 poverty rate × 2020 population. It is a rough guide to scale, since the rate counts households, not people.</li>
+   <li><b>Equity Need Index</b> = average of standardised scores of poverty rate, Gini, and median income (reversed). Higher means greater need. Zero is the average district.</li>
+   <li><b>Clusters</b> use Local Moran's I with row-standardised contiguity weights (districts sharing a boundary; Langkawi, Labuan and Putrajaya joined to their nearest neighbour, Penang Island to Seberang Perai Tengah) and 499 random permutations, p &lt; 0.05. High–High: a high-value district among high-value neighbours.</li>
+   <li><b>Affordable housing layer:</b> projects named PPR, PPRT, PR1MA, Rumah Selangorku, Residensi Wilayah, Rumah Mampu Milik or Rumah Mesra Rakyat in OpenStreetMap (© OpenStreetMap contributors, ODbL), exported 2 Dec 2026. Bus stops, car parks, substations and duplicate blocks were removed; 6 PPR sites known only from a bus stop of the same name are placed at that stop. Volunteer mapping is far more complete in Kuala Lumpur than elsewhere, so district counts show where projects are mapped, not the true national stock. Unit counts are not available. Use “Load your own housing list” for official data.</li>
+   <li>Six districts created in Sabah and Sarawak after the boundary file (Membakut, Gedong, Lingga, Pantu, Sebuyau, Siburan) have 2024 survey figures but no boundaries, so they are not mapped. Their parent districts' 2024 figures exclude them.</li>
+  </ul>
+ </details>
+</div></section>
+
+<footer class="band"><div class="wrap">Data: Department of Statistics Malaysia via <a href="https://data.gov.my/data-catalogue">data.gov.my</a> (CC BY 4.0); district boundaries supplied by GRiSP; affordable housing locations © OpenStreetMap contributors (ODbL). Virtual City Analytics Lab · GRiSP Research Group, Universiti Teknologi Malaysia.</div></footer>
+<div class="tip" id="tip"></div>
+
+<script>
+{
+const V={
+ need:{l:'Equity Need Index',u:'',f:v=>v.toFixed(2),hi:'higher = more need'},
+ pov:{l:'Poverty rate, 2024',u:'%',f:v=>v.toFixed(1)+'%'},
+ inc_med:{l:'Median household income, 2024',u:'RM',f:v=>'RM '+Math.round(v).toLocaleString('en')},
+ inc_mean:{l:'Mean household income, 2024',u:'RM',f:v=>'RM '+Math.round(v).toLocaleString('en')},
+ exp:{l:'Mean household spending, 2024',u:'RM',f:v=>'RM '+Math.round(v).toLocaleString('en')},
+ gini:{l:'Gini coefficient, 2024',u:'',f:v=>v.toFixed(3)},
+ inc_chg:{l:'Change in median income, 2022–24',u:'%',f:v=>(v>0?'+':'')+v.toFixed(1)+'%'},
+ pov_chg:{l:'Change in poverty rate, 2022–24',u:'pts',f:v=>(v>0?'+':'')+v.toFixed(1)+' pts'},
+ poor_est:{l:'Estimated people in poverty',u:'',f:v=>Math.round(v).toLocaleString('en')},
+ pop:{l:'Population, 2020',u:'',f:v=>Math.round(v).toLocaleString('en')},
+ dens:{l:'Population density, 2020',u:'/km²',f:v=>Math.round(v).toLocaleString('en')+' /km²'},
+ urban:{l:'Urban population share, 2020',u:'%',f:v=>v.toFixed(1)+'%'},
+ young:{l:'Aged 0–14, 2020',u:'%',f:v=>v.toFixed(1)+'%'},
+ old:{l:'Aged 65+, 2020',u:'%',f:v=>v.toFixed(1)+'%'},
+ noncit:{l:'Non-citizens, 2020',u:'%',f:v=>v.toFixed(1)+'%'},
+ hh:{l:'Average household size, 2020',u:'',f:v=>v.toFixed(1)}};
+let KEYS=Object.keys(V);let H=[];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(k,v)=>v==null||isNaN(v)?'—':V[k].f(v);
+const region=s=>s==='Sarawak'?'sw':(s==='Sabah'||s==='W.P. Labuan')?'sb':'pm';
+const RCOL={pm:'var(--blue)',sb:'#d9822b',sw:'#2a9d6f'};
+let D=[],S={v:'pov',v2:'inc_med',m:'map',area:'all',sel:null,sort:'pov',dir:-1,q:''};
+
+const $=id=>document.getElementById(id);
+function z(arr){const a=arr.filter(x=>x!=null),m=a.reduce((p,c)=>p+c,0)/a.length,sd=Math.sqrt(a.reduce((p,c)=>p+(c-m)**2,0)/a.length);return arr.map(x=>x==null?null:(x-m)/sd)}
+function quant(vals,k){const a=vals.filter(x=>x!=null).sort((p,q)=>p-q);return Array.from({length:k-1},(_,i)=>a[Math.floor(a.length*(i+1)/k)])}
+const cls=(v,b)=>v==null?-1:b.filter(t=>v>=t).length;
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+
+function moran(k){
+ const x=D.map(d=>d.v[k]),zz=z(x),n=D.length;
+ const lag=i=>{const nb=D[i].n.filter(j=>zz[j]!=null);return nb.length?nb.reduce((p,j)=>p+zz[j],0)/nb.length:0};
+ let I=0,cnt=0;const loc=[];
+ for(let i=0;i<n;i++){if(zz[i]==null){loc.push(null);continue}const l=lag(i);I+=zz[i]*l;cnt++;loc.push({z:zz[i],l,I:zz[i]*l})}
+ I/=cnt;seed=7;const pool=zz.filter(v=>v!=null);
+ for(let i=0;i<n;i++){const L=loc[i];if(!L)continue;const kk=D[i].n.length;let ext=0;
+  for(let p=0;p<499;p++){let s=0;for(let t=0;t<kk;t++)s+=pool[Math.floor(rnd()*pool.length)];const Ip=L.z*s/kk;if(Math.abs(Ip)>=Math.abs(L.I))ext++}
+  L.p=(ext+1)/500;L.q=L.p<0.05?(L.z>0&&L.l>0?'HH':L.z<0&&L.l<0?'LL':L.z>0?'HL':'LH'):'ns'}
+ // global permutation
+ let ge=0;for(let p=0;p<199;p++){const sh=[...pool].sort(()=>rnd()-.5);let k2=0,Ii=0;const zp=zz.map(v=>v==null?null:sh[k2++]);
+  for(let i=0;i<n;i++){if(zp[i]==null)continue;const nb=D[i].n.filter(j=>zp[j]!=null);if(nb.length)Ii+=zp[i]*nb.reduce((a,j)=>a+zp[j],0)/nb.length}
+  if(Ii/cnt>=I)ge++}
+ return{I,p:(ge+1)/200,loc}}
+
+const AREAS=[['all','All Malaysia'],['pm','Peninsular Malaysia'],['east','Sabah, Sarawak & Labuan']];
+function inArea(d){return S.area==='all'||(S.area==='pm'?region(d.s)==='pm':S.area==='east'?region(d.s)!=='pm':d.s===S.area)}
+
+let M=null;
+function drawMap(){
+ const svg=$('map'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+ const vis=D.filter(inArea);let x0=180,x1=-180,y0=90,y1=-90;
+ for(const d of vis)for(const r of d.g)for(const [x,y] of r){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+ const pad=12,k=Math.min((W-2*pad)/(x1-x0),(H-2*pad)/(y1-y0)),ox=(W-k*(x1-x0))/2,oy=(H-k*(y1-y0))/2;
+ const P=([x,y])=>(ox+(x-x0)*k).toFixed(1)+','+(oy+(y1-y)*k).toFixed(1);
+ const fill=fillFn();
+ svg.innerHTML=vis.map(d=>`<path data-i="${d.i}" class="${S.sel===d.i?'sel':''}" fill="${fill(d)}" d="${d.g.map(r=>'M'+r.map(P).join('L')+'Z').join('')}"></path>`).join('');
+ // keep selected on top
+ const s=svg.querySelector('path.sel');if(s)svg.appendChild(s);
+ if(H.length)svg.insertAdjacentHTML('beforeend',H.filter(h=>h.di!=null&&inArea(D[h.di])).map(h=>{const [cx,cy]=P([h.lon,h.lat]).split(',');
+  return `<circle class="h" data-h="${h.k}" cx="${cx}" cy="${cy}" r="${Math.min(11,3+Math.sqrt(h.units||0)/7).toFixed(1)}"></circle>`}).join(''));
+}
+function fillFn(){
+ if(S.m==='lisa'){const C={HH:'var(--hh)',LL:'var(--ll)',HL:'var(--hl)',LH:'var(--lh)',ns:'var(--ns)'};return d=>M.loc[d.i]?C[M.loc[d.i].q]:'var(--empty)'}
+ if(S.m==='biv'){const bx=quant(D.map(d=>d.v[S.v]),3),by=quant(D.map(d=>d.v[S.v2]),3);
+  const P=[['#e8e8e8','#e4acac','#c85a5a'],['#b0d5df','#ad9ea5','#985356'],['#64acbe','#627f8c','#574249']];
+  return d=>{const a=cls(d.v[S.v],bx),b=cls(d.v[S.v2],by);return a<0||b<0?'var(--empty)':P[b][a]}}
+ const b=quant(D.map(d=>d.v[S.v]),5);return d=>{const c=cls(d.v[S.v],b);return c<0?'var(--empty)':`var(--c${c})`}}
+
+function drawLegend(){
+ const L=$('legend');
+ if(S.m==='lisa'){L.innerHTML=[['hh','High–High cluster'],['ll','Low–Low cluster'],['hl','High among low'],['lh','Low among high'],['ns','Not significant']].map(([c,t])=>`<span><i style="background:var(--${c})"></i>${t}</span>`).join('')+`<span>· ${esc(V[S.v].l)}</span>`;return}
+ if(S.m==='biv'){const P=[['#e8e8e8','#e4acac','#c85a5a'],['#b0d5df','#ad9ea5','#985356'],['#64acbe','#627f8c','#574249']];
+  L.innerHTML=`<svg width="66" height="66" viewBox="0 0 66 66" aria-hidden="true">${P.map((row,y)=>row.map((c,x)=>`<rect x="${x*22}" y="${(2-y)*22}" width="21" height="21" fill="${c}"/>`).join('')).join('')}</svg><span>→ ${esc(V[S.v].l)} (low to high)<br>↑ ${esc(V[S.v2].l)} (low to high)</span>`;return}
+ const b=quant(D.map(d=>d.v[S.v]),5),vals=D.map(d=>d.v[S.v]).filter(x=>x!=null),mn=Math.min(...vals),mx=Math.max(...vals);
+ const edges=[mn,...b,mx];L.innerHTML=`<span>${esc(V[S.v].l)}</span>`+edges.slice(0,5).map((e,i)=>`<span><i style="background:var(--c${i})"></i>${esc(fmt(S.v,e))} – ${esc(fmt(S.v,edges[i+1]))}</span>`).join('')+'<span><i style="background:var(--empty)"></i>No data</span>';
+ hLegend();
+}
+function hLegend(){if(H.length&&!$('legend').querySelector('.hl'))$('legend').insertAdjacentHTML('beforeend','<span class="hl"><i style="background:#f2b705;border-radius:50%;width:12px;border:1px solid #14110f"></i>Affordable housing project (size = units)</span>')}
+
+function rank(k,i){const a=D.filter(d=>d.v[k]!=null).sort((p,q)=>q.v[k]-p.v[k]);return a.findIndex(d=>d.i===i)+1}
+function drawSide(){
+ const el=$('side');
+ if(S.sel==null){const t=D.filter(d=>d.v[S.v]!=null).sort((a,b)=>b.v[S.v]-a.v[S.v]);
+  el.innerHTML=`<h3>Highest ${esc(V[S.v].l.toLowerCase())}</h3><p class="st">Select any district on the map, chart or table.</p><dl>${t.slice(0,8).map(d=>`<dt>${esc(d.d)}, ${esc(d.s)}</dt><dd>${esc(fmt(S.v,d.v[S.v]))}</dd>`).join('')}</dl>
+  <h3 style="font-size:18px;margin-top:16px">Lowest</h3><dl style="margin-top:6px">${t.slice(-5).reverse().map(d=>`<dt>${esc(d.d)}, ${esc(d.s)}</dt><dd>${esc(fmt(S.v,d.v[S.v]))}</dd>`).join('')}</dl>`+
+  (H.length?`<h3 style="font-size:18px;margin-top:16px">High need, no projects in your layer</h3><dl style="margin-top:6px">${D.filter(d=>!d.v.hs_n).sort((a,b)=>b.v.need-a.v.need).slice(0,6).map(d=>`<dt>${esc(d.d)}, ${esc(d.s)}</dt><dd>need ${esc(fmt('need',d.v.need))}</dd>`).join('')}</dl>`:'');hLegend();return}
+ const d=D[S.sel],L=M.loc[d.i],qn={HH:'High–High cluster',LL:'Low–Low cluster',HL:'High among low neighbours',LH:'Low among high neighbours',ns:'No significant cluster'};
+ const rows=['need','pov','inc_med','gini','exp','inc_chg','pov_chg','poor_est','pop','dens','urban','old','noncit',...['hs_n','hs_units','hs_pp'].filter(k=>V[k])];
+ el.innerHTML=`<h3>${esc(d.d)}</h3><p class="st">${esc(d.s)} · cluster for ${esc(V[S.v].l.toLowerCase())}: ${esc(L?qn[L.q]:'—')}</p>
+ <dl>${rows.map(k=>`<dt>${esc(V[k].l.replace(/, 20\d\d.*$/,''))}</dt><dd>${esc(fmt(k,d.v[k]))}${d.v[k]!=null&&k!=='pop'&&k!=='poor_est'?` <small>#${rank(k,d.i)}</small>`:''}</dd>`).join('')}</dl>
+ <p class="stat">Rank #1 = highest of ${D.length}. Neighbours: ${esc(d.n.map(j=>D[j].d).join(', '))}.</p>
+ <button class="plain" type="button" id="clr" style="margin-top:8px">Clear selection</button>`;
+ $('clr').onclick=()=>select(null);
+}
+
+function drawScatter(){
+ const svg=$('scat'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+ const xs=S.v,ys=S.m==='biv'?S.v2:(S.v==='inc_med'?'pov':S.v2);
+ const pts=D.filter(d=>d.v[xs]!=null&&d.v[ys]!=null),X=pts.map(d=>d.v[xs]),Y=pts.map(d=>d.v[ys]);
+ const mx=X.reduce((a,b)=>a+b)/X.length,my=Y.reduce((a,b)=>a+b)/Y.length;
+ const r=X.reduce((a,x,i)=>a+(x-mx)*(Y[i]-my),0)/Math.sqrt(X.reduce((a,x)=>a+(x-mx)**2,0)*Y.reduce((a,y)=>a+(y-my)**2,0));
+ $('corr').textContent=`${V[ys].l} against ${V[xs].l.toLowerCase()}: correlation r = ${r.toFixed(2)} across ${pts.length} districts.`;
+ const m={l:W<520?44:64,r:14,t:14,b:40},x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
+ const sx=v=>m.l+(v-x0)/(x1-x0||1)*(W-m.l-m.r),sy=v=>H-m.b-(v-y0)/(y1-y0||1)*(H-m.t-m.b);
+ const ticks=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);const nt=W<520?2:4;
+ let h=ticks(x0,x1,nt).map(t=>`<line x1="${sx(t)}" x2="${sx(t)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--rule)"/><text x="${sx(t)}" y="${H-m.b+16}" font-size="12" text-anchor="middle" fill="var(--mute)">${esc(fmt(xs,t).replace('RM ',''))}</text>`).join('');
+ h+=ticks(y0,y1,4).map(t=>`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(t)}" y2="${sy(t)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${sy(t)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${esc(fmt(ys,t).replace('RM ',''))}</text>`).join('');
+ h+=`<text x="${W-m.r}" y="${H-6}" font-size="12" text-anchor="end" fill="var(--mute)">${esc(V[xs].l)} →</text>`;
+ h+=pts.map(d=>`<circle data-i="${d.i}" cx="${sx(d.v[xs]).toFixed(1)}" cy="${sy(d.v[ys]).toFixed(1)}" r="${S.sel===d.i?7:4.5}" fill="${RCOL[region(d.s)]}" fill-opacity="${S.sel==null||S.sel===d.i?0.8:0.3}" stroke="${S.sel===d.i?'var(--ink)':'none'}" stroke-width="2" style="cursor:pointer"></circle>`).join('');
+ svg.innerHTML=h;
+}
+
+function drawTable(){
+ const cols=[['d','District'],['s','State'],[S.v,V[S.v].l.replace(/, 20\d\d.*$/,'')],...(['pov','inc_med','gini'].filter(k=>k!==S.v).map(k=>[k,V[k].l.replace(/, 20\d\d.*$/,'')]))];
+ const q=S.q.toLowerCase();let rows=D.filter(d=>!q||d.d.toLowerCase().includes(q)||d.s.toLowerCase().includes(q));
+ const g=d=>S.sort==='d'?d.d:S.sort==='s'?d.s:d.v[S.sort];
+ rows.sort((a,b)=>{const A=g(a),B=g(b);if(A==null)return 1;if(B==null)return -1;return (A>B?1:A<B?-1:0)*S.dir});
+ $('tbl').innerHTML=`<thead><tr>${cols.map(([k,l])=>`<th data-k="${k}" ${S.sort===k?`aria-sort="${S.dir>0?'ascending':'descending'}"`:''}>${esc(l)}${S.sort===k?(S.dir>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`+
+  rows.map(d=>`<tr data-i="${d.i}" class="${S.sel===d.i?'sel':''}">${cols.map(([k])=>k==='d'||k==='s'?`<td>${esc(d[k])}</td>`:`<td class="num">${esc(fmt(k,d.v[k]))}</td>`).join('')}</tr>`).join('')+'</tbody>';
+}
+
+function drawKpis(){
+ const pov=D.map(d=>d.v.pov),inc=D.map(d=>d.v.inc_med).sort((a,b)=>a-b),poor=D.reduce((a,d)=>a+(d.v.poor_est||0),0);
+ const top=[...D].sort((a,b)=>b.v.pov-a.v.pov),n20=pov.filter(p=>p>=20).length,east=top.slice(0,20).filter(d=>region(d.s)!=='pm').length;
+ $('title').textContent=`${east} of Malaysia's 20 poorest districts are in Sabah and Sarawak; ${top[0].d} has the highest poverty rate at ${top[0].v.pov}%`;
+ const k=[[n20,'districts with 20% or more of households in poverty'],['RM '+Math.round(inc[Math.floor(inc.length/2)]).toLocaleString('en'),'median of district median incomes, 2024'],
+  [(poor/1e6).toFixed(1)+' million','people in poverty (estimate, 2024 rate × 2020 population)'],[`I = ${M0.I.toFixed(2)}`,`poverty clustering across neighbouring districts (Moran's I, pseudo p = ${M0.p.toFixed(3)})`]];
+ $('kpis').innerHTML=k.map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+}
+
+function render(){M=moran(S.v);drawMap();drawLegend();hLegend();drawSide();drawScatter();drawTable();
+ $('moran').textContent=`Global Moran's I for ${V[S.v].l.toLowerCase()} = ${M.I.toFixed(3)} (pseudo p = ${M.p.toFixed(3)}). Positive values mean similar districts sit next to each other.`}
+function select(i){S.sel=i;drawMap();drawSide();drawScatter();drawTable()}
+let M0;
+
+fetch('districts.json').then(r=>r.json()).then(raw=>{
+ D=raw.map((d,i)=>({...d,i}));
+ const zp=z(D.map(d=>d.v.pov)),zg=z(D.map(d=>d.v.gini)),zi=z(D.map(d=>d.v.inc_med));
+ D.forEach((d,i)=>d.v.need=+((zp[i]+zg[i]-zi[i])/3).toFixed(3));
+ const opts=KEYS.map(k=>`<option value="${k}">${esc(V[k].l)}</option>`).join('');
+ $('var').innerHTML=opts;$('var2').innerHTML=opts;$('var').value=S.v;$('var2').value=S.v2;
+ const states=[...new Set(D.map(d=>d.s))].sort();
+ $('area').innerHTML=AREAS.concat(states.map(s=>[s,s])).map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
+ M0=moran('pov');drawKpis();render();
+ fetch('housing_osm.geojson').then(r=>r.ok?r.text():Promise.reject()).then(t=>setHousing(parseHousing(t),'OpenStreetMap, 2 Dec 2026')).catch(()=>{});
+ const ro=new ResizeObserver(()=>{drawMap();drawScatter()});ro.observe($('map'));ro.observe($('scat'));
+}).catch(()=>{$('side').textContent='Could not load districts.json — keep it in the same folder as this page.'});
+
+/* ---- housing layer ---- */
+function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+ if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+ else if(c==='"')q=true;else if(c===','||c===';'||c==='\t'){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
+ if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
+const pick1=(h,names)=>h.findIndex(c=>names.includes(c.trim().toLowerCase().replace(/[^a-z_]/g,'')));
+function inPoly(x,y,ring){let o=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)o=!o}return o}
+function locate(lon,lat){for(const d of D)for(const r of d.g)if(inPoly(lon,lat,r))return d.i;
+ let best=null,bd=0.1;for(const d of D)for(const r of d.g)for(const [x,y] of r){const dd=Math.hypot(x-lon,y-lat);if(dd<bd){bd=dd;best=d.i}}return best}
+let Hall=[],Hname='';
+function parseHousing(text){
+ let pts=[];
+ if(/^\s*[{[]/.test(text)){const g=JSON.parse(text);for(const f of (g.features||[])){const gm=f.geometry;if(!gm)continue;
+   let c=gm.type==='Point'?gm.coordinates:null;
+   if(!c){const flat=JSON.stringify(gm.coordinates).match(/-?\d+\.?\d*/g).map(Number);let sx=0,sy=0,n=0;for(let i=0;i+1<flat.length;i+=2){sx+=flat[i];sy+=flat[i+1];n++}c=[sx/n,sy/n]}
+   const p=f.properties||{},u=Object.keys(p).find(k=>/unit/i.test(k));
+   pts.push({name:p.name||p.nama||p.PROJEK||p.projek||'Unnamed',type:p.type||p.jenis||'',status:p.status||'',note:p.note||'',units:u?parseFloat(p[u]):null,lon:+c[0],lat:+c[1]})}}
+ else{const rows=parseCSV(text),h=rows[0];
+  const la=pick1(h,['lat','latitude','y','latitud']),lo=pick1(h,['lon','lng','long','longitude','x','longitud']),nm=pick1(h,['name','nama','projek','project','nama_projek']),un=pick1(h,['units','unit','bil_unit','jumlah_unit','unit_count']),ty=pick1(h,['type','jenis','jenis_rumah','category','kategori']);
+  if(la<0||lo<0)throw new Error('The file needs latitude and longitude columns.');
+  pts=rows.slice(1).map(r=>({name:nm>=0?r[nm]:'Unnamed',type:ty>=0?r[ty]:'',units:un>=0?parseFloat(String(r[un]).replace(/,/g,'')):null,lat:parseFloat(r[la]),lon:parseFloat(r[lo])}))}
+ pts=pts.filter(p=>isFinite(p.lat)&&isFinite(p.lon)&&p.lat>0&&p.lat<8&&p.lon>99&&p.lon<120);
+ if(!pts.length)throw new Error('No points with valid Malaysian coordinates were found.');
+ return pts}
+function setHousing(pts,name){Hall=pts.map(p=>({...p,di:locate(p.lon,p.lat)}));Hname=name;
+ const types=[...new Set(Hall.map(h=>h.type).filter(Boolean))].sort();
+ $('hscheme').innerHTML='<option value="">All schemes ('+Hall.length+')</option>'+types.map(t=>`<option value="${esc(t)}">${esc(t)} (${Hall.filter(h=>h.type===t).length})</option>`).join('');
+ $('hschemel').hidden=!types.length;applyHousing()}
+function applyHousing(){const f=$('hscheme').value;H=Hall.filter(h=>!f||h.type===f).map((h,k)=>({...h,k}));const name=Hname+(f?' · '+f:'');
+ const hasU=H.some(h=>isFinite(h.units));
+ D.forEach(d=>{const mine=H.filter(h=>h.di===d.i);d.v.hs_n=mine.length;d.v.hs_units=hasU?mine.reduce((a,h)=>a+(isFinite(h.units)?h.units:0),0):null;
+  d.v.hs_pp=hasU&&d.v.poor_est?+(d.v.hs_units/d.v.poor_est*1000).toFixed(1):null});
+ V.hs_n={l:'Affordable housing projects (your layer)',f:v=>String(v)};
+ if(hasU){V.hs_units={l:'Affordable housing units (your layer)',f:v=>Math.round(v).toLocaleString('en')};V.hs_pp={l:'Housing units per 1,000 people in poverty',f:v=>v.toFixed(1)}}
+ else{delete V.hs_units;delete V.hs_pp}
+ KEYS=Object.keys(V);const opts=KEYS.map(k=>`<option value="${k}">${esc(V[k].l)}</option>`).join('');
+ $('var').innerHTML=opts;$('var2').innerHTML=opts;$('var').value=S.v;S.v2=hasU?'hs_pp':'hs_n';$('var2').value=S.v2;
+ const out=H.filter(h=>h.di==null).length,inD=new Set(H.filter(h=>h.di!=null).map(h=>h.di)).size;
+ const need=[...D].sort((a,b)=>b.v.need-a.v.need).slice(0,20),gap=need.filter(d=>!d.v.hs_n).length;
+ $('hstat').textContent=`Showing ${H.length} projects (${name}) in ${inD} districts${out?` (${out} could not be placed in a district)`:''}. ${gap} of the 20 highest-need districts have no project in this layer. Pick "Bivariate" to compare need with housing supply.`;
+ render();
+}
+$('hfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+rd.onload=()=>{try{setHousing(parseHousing(String(rd.result)),f.name)}catch(err){$('hstat').textContent='Could not read that file: '+err.message}};rd.readAsText(f)};
+$('hscheme').onchange=applyHousing;
+$('tmpl').onclick=async()=>{try{await navigator.clipboard.writeText('name,type,units,latitude,longitude\nExample project,PPR,300,3.1390,101.6869\n');$('tmpl').textContent='Template copied ✓'}catch(e){$('tmpl').textContent='Columns: name,type,units,latitude,longitude'}};
+$('var').onchange=e=>{S.v=e.target.value;S.sort=S.v;S.dir=-1;render()};
+$('var2').onchange=e=>{S.v2=e.target.value;render()};
+$('area').onchange=e=>{S.area=e.target.value;drawMap()};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.m=b.dataset.m;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('ylab').hidden=S.m!=='biv';drawMap();drawLegend();hLegend();drawScatter()});
+const pick=e=>{const t=e.target.closest('[data-i]');if(t)select(+t.dataset.i===S.sel?null:+t.dataset.i)};
+$('map').onclick=pick;$('scat').onclick=pick;
+$('tbl').onclick=e=>{const th=e.target.closest('th');if(th){const k=th.dataset.k;S.dir=S.sort===k?-S.dir:(k==='d'||k==='s'?1:-1);S.sort=k;drawTable();return}pick(e)};
+$('q').oninput=e=>{S.q=e.target.value;drawTable()};
+const tip=$('tip');
+const hover=e=>{const hc=e.target.closest('[data-h]');if(hc){const h=H[+hc.dataset.h];tip.textContent=`${h.name}${h.type?' ('+h.type+')':''}${isFinite(h.units)?' · '+h.units.toLocaleString('en')+' units':''}${h.di!=null?' · '+D[h.di].d:''}${h.status?' · '+h.status:''}${h.note&&/bus stop/.test(h.note)?' · position from nearby bus stop':''}`;tip.style.opacity=1;tip.style.left=Math.min(e.clientX+12,innerWidth-250)+'px';tip.style.top=(e.clientY+14)+'px';return}
+ const t=e.target.closest('[data-i]');if(!t){tip.style.opacity=0;return}const d=D[+t.dataset.i];
+ tip.textContent=`${d.d}, ${d.s} — ${fmt(S.v,d.v[S.v])}${S.m==='biv'?' · '+fmt(S.v2,d.v[S.v2]):''}`;tip.style.opacity=1;
+ tip.style.left=Math.min(e.clientX+12,innerWidth-250)+'px';tip.style.top=(e.clientY+14)+'px'};
+$('map').onmousemove=hover;$('scat').onmousemove=hover;$('map').onmouseleave=$('scat').onmouseleave=()=>tip.style.opacity=0;
+$('copy').onclick=async()=>{const k=['pov','inc_med','inc_mean','exp','gini','inc_chg','pov_chg','pop','dens','urban','young','old','noncit','hh','poor_est','need'];
+ const csv=['state,district,'+k.join(',')].concat(D.map(d=>[`"${d.s}"`,`"${d.d}"`,...k.map(x=>d.v[x]??'')].join(','))).join('\n');
+ try{await navigator.clipboard.writeText(csv);$('copy').textContent='Copied ✓'}catch(e){$('copy').textContent='Copy not allowed here'}setTimeout(()=>$('copy').textContent='Copy table as CSV',2500)};
+}
+</script>
+</body>
+</html>
