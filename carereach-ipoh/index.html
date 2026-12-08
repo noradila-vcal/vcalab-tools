@@ -60,7 +60,29 @@ header{background:var(--ink);color:var(--bg);padding:8px max(16px,2vw);display:g
 <style>
 main{display:grid;grid-template-columns:410px minmax(0,1fr);min-height:0}
 .side{overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:18px 20px 28px}
-.mapwrap{position:relative;min-height:0}
+.mapwrap{position:relative;min-height:0;display:flex;flex-direction:column}
+.mapin{position:relative;flex:1;min-height:0}
+.rbar{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 14px;display:grid;gap:8px}
+.rrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.mtabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line)}
+.mtabs button{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 10px;border:0;border-bottom:3px solid transparent;background:transparent;cursor:pointer;font-weight:600;font-size:14px;color:var(--mute)}
+.mtabs button small{font-weight:400}
+.mtabs svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mtabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--blue)}
+.seg{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{min-width:40px;min-height:38px;border:0;border-right:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg span{padding:0 10px;font-size:13px;color:var(--mute)}
+.go2{min-height:40px;border:0;border-radius:4px;background:var(--blue);color:#fff;font-weight:700;padding:6px 14px;cursor:pointer}
+.chks{font-size:13px}
+.chks b{font-weight:700;margin-right:2px}
+.chks label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:30px}
+.chks input{width:18px;height:18px;accent-color:var(--blue);margin:0}
+.chks i{display:inline-block;width:18px;height:10px;border-radius:2px}
+.chks i.dot{width:10px;height:10px;border-radius:50%}
+.chks i.ln{height:3px}
+.lk{border:0;background:transparent;color:var(--blue);cursor:pointer;font-size:13px;padding:4px}
+#pin{cursor:grab}
 #map{position:absolute;inset:0;background:var(--sea);overflow:hidden}
 .mapsvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
 .mapsvg.drag{cursor:grabbing}.mapsvg.pick{cursor:crosshair}
@@ -77,14 +99,13 @@ main{display:grid;grid-template-columns:410px minmax(0,1fr);min-height:0}
 .ov{position:absolute;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 #lyr{top:12px;right:12px;width:min(300px,calc(100% - 70px))}
 #leg{left:12px;bottom:28px;max-width:calc(100% - 24px)}
-#mode{left:50%;top:12px;transform:translateX(-50%);display:none;font-weight:600;font-size:14px;background:var(--ink);color:var(--bg)}
 .ramp{display:flex;height:12px;width:220px;max-width:100%;border-radius:2px;overflow:hidden;margin:6px 0 4px}
 .ramp i{flex:1}
 .lg{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);width:220px;max-width:100%}
 select{min-height:42px;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font-size:15px;width:100%}
 label.s{font-size:12px;color:var(--mute);display:block;margin-bottom:4px}
 @media(max-width:600px){.sbar{display:none}#leg{bottom:24px}}
-@media(max-width:860px){main{display:flex;flex-direction:column}.mapwrap{height:62vh;order:-1}.side{border:0}}
+@media(max-width:860px){main{display:flex;flex-direction:column}.mapwrap{order:-1}.mapin{height:58vh;flex:none}.side{border:0}}
 </style>
 <main>
  <aside class="side" id="side" aria-live="polite">
@@ -97,7 +118,7 @@ label.s{font-size:12px;color:var(--mute);display:block;margin-bottom:4px}
     <li><b>Explore.</b> Pick a census layer, such as share aged 65+ or poverty. Hover an area for its figures; click it for a full profile.</li>
     <li><b>Vulnerability index.</b> Set the weights, the scaling and the aggregation. Check the reliability panel before quoting a ranking.</li>
     <li><b>Area profile.</b> Compare one constituency with Perak and Malaysia.</li>
-    <li><b>Reach analysis.</b> Load streets (step 6), choose a travel mode and time, then click the map. Streets shade by travel minutes along the real network.</li>
+    <li><b>Reach analysis.</b> Choose a travel mode and time above the map, then click anywhere on the map or press Analyse map centre. Drag the pin to move it. Streets and the area around them shade by travel minutes along the real network; tick layers and amenity types on or off, and press Download map for an image.</li>
     <li><b>Amenities in reach.</b> See which daily needs are reachable, the nearest of each, and the full list.</li>
     <li><b>Data and export.</b> Load OpenStreetMap streets and amenities, and copy tables and layers out.</li>
    </ol>
@@ -153,17 +174,14 @@ label.s{font-size:12px;color:var(--mute);display:block;margin-bottom:4px}
   <section data-p="3" hidden><div id="prof"></div></section>
 
   <section data-p="4" hidden>
-   <h2 style="font-size:24px">Reach analysis</h2>
-   <p class="note" style="margin:6px 0 12px">Travel time along the street network from any point. Streets shade by minutes; the summary shows what the area around that point is like for an older resident.</p>
-   <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px">
-    <div><label class="s" for="spd">Travel mode</label><select id="spd"><option value="walk">Walk, 4.8 km/h</option><option value="old" selected>Older walker, 0.8 m/s</option><option value="aid">Walking aid, 0.6 m/s</option><option value="car">Car, road speeds</option></select></div>
-    <div><label class="s" for="mins">Minutes</label><select id="mins"><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select></div>
-   </div>
+   <h2 id="dn-h" style="font-size:24px">Daily needs within 15 minutes</h2>
+   <p class="note" style="margin:6px 0 0">Click anywhere on the map, or press Analyse map centre. Drag the pin to move it.</p>
    <div id="netbox"></div>
-   <button class="pri" id="pick" aria-pressed="false">Pick a point on the map</button>
-   <div id="chk"></div>
-   <h3 class="h3">Compared points</h3>
+   <div id="chk"><p class="gp" style="margin-top:14px">Analyse a location to see results.</p><p class="note">Each of the 8 daily needs counts as reached when at least one is within the time limit.</p></div>
+   <h3 class="h3">Compared locations</h3>
    <div id="cmp"><p class="note">No points analysed yet.</p></div>
+   <select id="spd" hidden aria-hidden="true"><option value="walk">Walk</option><option value="old" selected>Older walker</option><option value="aid">Walking aid</option><option value="car">Car</option></select>
+   <select id="mins" hidden aria-hidden="true"><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select>
   </section>
 
   <section data-p="5" hidden>
@@ -193,12 +211,26 @@ label.s{font-size:12px;color:var(--mute);display:block;margin-bottom:4px}
   </section>
  </aside>
  <div class="mapwrap">
+  <div class="rbar" id="rbar" hidden>
+   <div class="rrow"><div class="mtabs" id="mtabs" role="group" aria-label="Travel mode">
+     <button data-m="walk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M13 7l-3 5 3 2 1 6M10 12l-3 2M13 9l4 3"/></svg>Walk <small>4.8 km/h</small></button>
+     <button data-m="old"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="4" r="2"/><path d="M11 7l-1 6 2 3v5M10 13l-3 7M11 9l4 2v10"/></svg>Older walker <small>2.9 km/h</small></button>
+     <button data-m="aid"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="4" r="2"/><path d="M10 7v7l3 7M10 14l-3 7M14 10h3v11M14 10l-4-1"/></svg>Walking aid <small>2.2 km/h</small></button>
+     <button data-m="car"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-4l2-5h12l2 5v4zM4 16v3h3v-3M17 16v3h3v-3M4 12h16"/></svg>Car <small>road speeds</small></button></div>
+    <div class="seg" id="mseg" role="group" aria-label="Minutes"><button>5</button><button>10</button><button>15</button><button>20</button><button>30</button><span>min</span></div>
+    <span style="flex:1"></span>
+    <button class="gh" id="dl">Download map</button><button class="go2" id="ctr">▶ Analyse map centre</button></div>
+   <div class="rrow chks" id="lrow"></div>
+   <div class="rrow chks" id="arow"></div>
+   <p class="note" id="rmsg" style="margin:0"></p>
+  </div>
+  <div class="mapin">
   <div id="map"><svg class="mapsvg" id="msvg" role="img" aria-label="Map of 13 state constituencies around Ipoh"><g id="world"><g id="gt"></g><g id="gp"></g><g id="gs"></g><g id="gr"></g><g id="ga"></g><g id="gx"></g></g><g id="gl"></g></svg></div>
   <div class="zm"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit map">Fit</button></div>
   <div id="tip"></div><div class="sbar" id="sbar"></div><div class="attr" id="attr">Census 2020 and boundaries: DOSM</div>
   <div class="ov" id="lyr"><label class="s" for="layer">Showing</label><select id="layer"></select><label class="s" for="bmap" style="margin-top:8px">Basemap</label><select id="bmap"><option value="gray">Esri light grey (auto dark)</option><option value="street">Esri streets</option><option value="topo">Esri topographic</option><option value="img">Esri imagery</option><option value="none">None</option></select></div>
   <div class="ov" id="leg"></div>
-  <div class="ov" id="mode">Click the map to place a point</div>
+  </div>
  </div>
 </main>
 
@@ -246,6 +278,11 @@ input[type=range]{width:100%;accent-color:var(--brick);height:30px}
 .tbl th{text-align:left;color:var(--mute);font-weight:600;border-bottom:1.5px solid var(--ink);padding:4px}
 .tbl td{border-bottom:1px solid var(--line);padding:5px 4px}
 .tbl .r{text-align:right}
+.nl{display:grid;margin-top:10px;border-top:1px solid var(--line)}
+.nl div{display:grid;grid-template-columns:14px minmax(0,1fr) auto 22px;gap:8px;align-items:center;padding:7px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.nl i{width:10px;height:10px;border-radius:50%}
+.nl small{display:block;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nl .y{color:var(--blue);font-weight:800}.nl .n{color:var(--brick);font-weight:800}
 .needs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
 .needs div{border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-size:13px;display:flex;justify-content:space-between;gap:6px}
 .needs .ok{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,transparent)}
@@ -330,7 +367,7 @@ const cls=k=>{const v=P.map(p=>p[k]),lo=Math.min(...v),hi=Math.max(...v),bad=LY(
 const val=(p,k)=>{const l=LY(k),v=p[k];return l.u==='RM'?'RM'+fmt(v):fmt(v,l.d)+(l.u==='%'?'%':'')};
 function fit(bb=bounds){const W2=box.clientWidth,H=box.clientHeight;if(!W2||!H)return;const t=W2<600?60:20,bt=W2<600?20:90,sd2=W2<600?16:60;const s=Math.min((W2-2*sd2)/(bb[2]-bb[0]),(H-t-bt)/(bb[3]-bb[1]));T={s,x:W2/2-s*(bb[0]+bb[2])/2,y:t+(H-t-bt)/2-s*(bb[1]+bb[3])/2};place(true)}
 const reachOn=()=>!!RES;
-function paintPolys(){const c=cls(layer),op=reachOn()||NET?0.38:(BM==='none'?0.92:(BM==='img'?0.5:0.55));let h=`<path d="${kd}" style="fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--mute)" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>`;
+function paintPolys(){const c=cls(layer),op=(curStep===4||curStep===5)?0.2:reachOn()||NET?0.38:(BM==='none'?0.92:(BM==='img'?0.5:0.55));let h=`<path d="${kd}" style="fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--mute)" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>`;
  for(const f of F){const p=f.properties;if(p!==sel)h+=`<path class="dun" data-c="${esc(p.code)}" d="${f.d}" style="fill:${pal(c(p)/4)};fill-opacity:${op}"/>`}
  const sf=F.find(f=>f.properties===sel);if(sf)h+=`<path class="dun sel" data-c="${esc(sel.code)}" d="${sf.d}" style="fill:${pal(c(sel)/4)};fill-opacity:${op}"/>`;$('gp').innerHTML=h}
 function labels(){const cc=cls(layer),placed=[];let h='';const ord=[...F].sort((a,b)=>(b.properties===sel)-(a.properties===sel)||cc(b.properties)-cc(a.properties)||b.properties.area-a.properties.area);
@@ -371,17 +408,18 @@ new MutationObserver(()=>tiles()).observe(document.documentElement,{attributes:t
 
 // pan / zoom / hover
 let drag=null,moved=false;
-svgm.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,tx:T.x,ty:T.y};moved=false;svgm.setPointerCapture(e.pointerId)});
-svgm.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){moved=true;svgm.classList.add('drag');T.x=drag.tx+dx;T.y=drag.ty+dy;place();tip.style.display='none'}return}
+let pinDrag=false;const toWorld=e=>{const r=svgm.getBoundingClientRect();return[(e.clientX-r.left-T.x)/T.s,(e.clientY-r.top-T.y)/T.s]};
+svgm.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#pin')){pinDrag=true;svgm.setPointerCapture(e.pointerId);return}drag={x:e.clientX,y:e.clientY,tx:T.x,ty:T.y};moved=false;svgm.setPointerCapture(e.pointerId)});
+svgm.addEventListener('pointermove',e=>{if(pinDrag){const [x,y]=toWorld(e);PINP={x,y};const g=$('pin');if(g)g.setAttribute('transform',`translate(${x} ${y}) scale(${(1/T.s).toFixed(5)})`);return}if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){moved=true;svgm.classList.add('drag');T.x=drag.tx+dx;T.y=drag.ty+dy;place();tip.style.display='none'}return}
  const t=e.target.closest&&e.target.closest('.dun');if(!t){tip.style.display='none';return}const p=P.find(q=>q.code===t.dataset.c),r=box.getBoundingClientRect();
  tip.innerHTML=`<b>${esc(p.name)}</b> (${esc(p.code)})<br>${esc(LY(layer).n)}: ${val(p,layer)}<br>Older persons 65+: ${fmt(p.o65)}`;tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+14,r.width-260)+'px';tip.style.top=(e.clientY-r.top+14)+'px'});
 svgm.addEventListener('pointerleave',()=>{tip.style.display='none'});
-svgm.addEventListener('pointerup',e=>{svgm.classList.remove('drag');const was=drag;drag=null;if(moved||!was)return;const r=svgm.getBoundingClientRect();const [lng,lat]=ipj((e.clientX-r.left-T.x)/T.s,(e.clientY-r.top-T.y)/T.s);
+svgm.addEventListener('pointerup',e=>{if(pinDrag){pinDrag=false;const [x,y]=toWorld(e);PINP=null;const [lng,lat]=ipj(x,y);analyse(lat,lng,true);return}svgm.classList.remove('drag');const was=drag;drag=null;if(moved||!was)return;const r=svgm.getBoundingClientRect();const [lng,lat]=ipj((e.clientX-r.left-T.x)/T.s,(e.clientY-r.top-T.y)/T.s);
  if(picking){analyse(lat,lng);return}const p=inside(lat,lng);if(p){sel=p;go(3);refresh()}});
 function zoomAt(f,cx,cy){const ns=Math.max(2,Math.min(4000,T.s*f));T.x=cx-(cx-T.x)*ns/T.s;T.y=cy-(cy-T.y)*ns/T.s;T.s=ns;place()}
 svgm.addEventListener('wheel',e=>{e.preventDefault();const r=svgm.getBoundingClientRect();zoomAt(e.deltaY<0?1.2:1/1.2,e.clientX-r.left,e.clientY-r.top)},{passive:false});
 $('zin').onclick=()=>zoomAt(1.4,box.clientWidth/2,box.clientHeight/2);$('zout').onclick=()=>zoomAt(1/1.4,box.clientWidth/2,box.clientHeight/2);$('zfit').onclick=()=>fit();
-const ro=new ResizeObserver(()=>fit());ro.observe(box);
+let pw=0,ph=0;const ro=new ResizeObserver(()=>{const W2=box.clientWidth,H=box.clientHeight;if(!W2)return;if(!pw){fit()}else{T.x+=(W2-pw)/2;T.y+=(H-ph)/2;place(true)}pw=W2;ph=H});ro.observe(box);
 
 // ---------- street network ----------
 const WALKX=new Set(['motorway','motorway_link','proposed','construction','raceway','abandoned','platform','bus_stop','elevator','rest_area','services']);
@@ -433,13 +471,15 @@ function loadNet(raw,src){const t0=performance.now();const n=raw.nodes.length/2,
  raw.edges.forEach((e,k)=>{ea[k]=e[0];eb[k]=e[1];el[k]=e[2];eow[k]=e[4];ecv[k]=e[5];ewk[k]=e[6];emj[k]=MAJ.has(e[3])?1:0});
  const G=0.25,grid=new Map();for(let i=0;i<n;i++){if(!deg[i])continue;const k=Math.floor(X[2*i]/G)+','+Math.floor(X[2*i+1]/G);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(i)}
  let len=0;for(let k=0;k<E;k++)len+=el[k];
- NET={n,X,off,adj,ea,eb,el,ecv,eow,ewk,emj,deg,grid,G,len};AM=raw.am;for(const a of AM)a.node=-1;SRC=src;
+ const comp=(ok)=>{const c=new Int32Array(n).fill(-1);let id=0,best=-1,bs=0;const st=[];for(let i=0;i<n;i++){if(c[i]>=0||!deg[i])continue;let sz=0;c[i]=id;st.push(i);while(st.length){const u=st.pop();sz++;for(let k=off[u];k<off[u+1];k++){const e=adj[k];if(!ok(e))continue;const w=ea[e]===u?eb[e]:ea[e];if(c[w]<0){c[w]=id;st.push(w)}}}if(sz>bs){bs=sz;best=id}id++}const m=new Uint8Array(n);for(let i=0;i<n;i++)m[i]=c[i]===best?1:0;return m};
+ const mainW=comp(e=>ewk[e]===1),mainC=comp(e=>ecv[e]>0);
+ NET={n,X,off,adj,ea,eb,el,ecv,eow,ewk,emj,deg,grid,G,len,mainW,mainC};AM=raw.am;for(const a of AM)a.node=-1;SRC=src;
  // snap amenities to nearest street node
  for(const a of AM){const s=nearest(a.x,a.y,-1);if(s){a.node=s.i;a.snap=s.d}}
  RES=null;drawStreets();paint();status();netbox();
  return performance.now()-t0}
 function nearest(x,y,modeCar){const {X,grid,G,deg}=NET;const gx=Math.floor(x/G),gy=Math.floor(y/G);let best=null,bd=1e9;
- for(let r=0;r<=8;r++){for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const a=grid.get((gx+i)+','+(gy+j));if(!a)continue;for(const v of a){if(modeCar===1&&!carNode(v))continue;if(modeCar===0&&!walkNode(v))continue;const d=Math.hypot(X[2*v]-x,X[2*v+1]-y);if(d<bd){bd=d;best=v}}}if(best!==null&&bd<r*G)break}
+ for(let r=0;r<=8;r++){for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const a=grid.get((gx+i)+','+(gy+j));if(!a)continue;for(const v of a){if(modeCar===1&&!NET.mainC[v])continue;if(modeCar===0&&!NET.mainW[v])continue;const d=Math.hypot(X[2*v]-x,X[2*v+1]-y);if(d<bd){bd=d;best=v}}}if(best!==null&&bd<r*G)break}
  return best===null?null:{i:best,d:bd}}
 const carNode=v=>{const {off,adj,ecv}=NET;for(let k=off[v];k<off[v+1];k++)if(ecv[adj[k]]>0)return true;return false};
 const walkNode=v=>{const {off,adj,ewk}=NET;for(let k=off[v];k<off[v+1];k++)if(ewk[adj[k]])return true;return false};
@@ -453,7 +493,7 @@ function dijkstra(src,mode,limit,t0){const {n,off,adj,ea,eb,el,ecv,eow,ewk}=NET;
 function hull(pts){if(pts.length<3)return pts;pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);const lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo.at(-2),lo.at(-1),p)<=0)lo.pop();lo.push(p)}for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>=2&&cr(up.at(-2),up.at(-1),p)<=0)up.pop();up.push(p)}up.pop();lo.pop();return lo.concat(up)}
 const area=h=>{let s=0;for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2};
 function needR(){const mode=$('spd').value,mn=+$('mins').value;return Math.min(16000,Math.round((mode==='car'?mn/60*50:mn/60*MODES[mode].v)*1000*1.15+300))}
-function analyse(lat,lng){if(!NET||(LIVE&&(map2(LIVE,{lat,lng})*1000+needR()>LIVE.R))){tryLive(lat,lng);return}
+function analyse(lat,lng,keep){if(!NET||(LIVE&&(map2(LIVE,{lat,lng})*1000+needR()>LIVE.R))){tryLive(lat,lng);return}
  const mode=$('spd').value,mn=+$('mins').value,[x,y]=pj(lng,lat),car=mode==='car';const s=nearest(x,y,car?1:0);
  if(!s||s.d>1.5){note('No street within 1.5 km of that point in the loaded data.');return}
  const walkV=car?4.8:MODES[mode].v,t0=s.d/walkV*60;const Tm=dijkstra(s.i,mode,mn,t0);
@@ -468,7 +508,7 @@ function analyse(lat,lng){if(!NET||(LIVE&&(map2(LIVE,{lat,lng})*1000+needR()>LIV
  RES={lat,lng,x,y,mode,mn,Tm,slen,inter,ha,ped,est,reach,met,area:here?here.name:'Outside the 13 areas',id:checks.length+1};
  checks.push({id:RES.id,lat,lng,area:RES.area,mode,mn,est,met,slen,ped,ha,inter});
  drawReach();paint();showRes();cmp();amList();
- if(h.length>2){const xs=h.map(p=>p[0]),ys=h.map(p=>p[1]),bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],W2=box.clientWidth,H=box.clientHeight,pad=W2<600?30:90;const s2=Math.min((W2-2*pad)/Math.max(.2,bb[2]-bb[0]),(H-2*pad)/Math.max(.2,bb[3]-bb[1]),900);T={s:s2,x:W2/2-s2*(bb[0]+bb[2])/2,y:H/2-s2*(bb[1]+bb[3])/2};place(true)}}
+ if(!keep&&h.length>2){const xs=h.map(p=>p[0]),ys=h.map(p=>p[1]),bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],W2=box.clientWidth,H=box.clientHeight,pad=W2<600?30:90;const s2=Math.min((W2-2*pad)/Math.max(.2,bb[2]-bb[0]),(H-2*pad)/Math.max(.2,bb[3]-bb[1]),900);T={s:s2,x:W2/2-s2*(bb[0]+bb[2])/2,y:H/2-s2*(bb[1]+bb[3])/2};place(true)}}
 function note(t){$('chk').innerHTML=`<div class="warn">${esc(t)}</div>`}
 // live OpenStreetMap (works where the host allows outside requests)
 function qText(around,lat,lng){const A=around?`(around:${around},${lat.toFixed(5)},${lng.toFixed(5)})`:'({{bbox}})';
@@ -483,19 +523,27 @@ async function tryLive(lat,lng){const R=Math.max(needR(),2500);
 function drawStreets(){if(!NET){$('gs').innerHTML='';return}const {X,ea,eb,emj}=NET;let mj='',mi='';for(let k=0;k<ea.length;k++){const a=ea[k],b=eb[k],s=`M${X[2*a].toFixed(3)} ${X[2*a+1].toFixed(3)}L${X[2*b].toFixed(3)} ${X[2*b+1].toFixed(3)}`;if(emj[k])mj+=s;else mi+=s}
  $('gs').innerHTML=`<path d="${mi}" fill="none" style="stroke:var(--st)" stroke-width=".6" stroke-opacity=".7" vector-effect="non-scaling-stroke"/><path d="${mj}" fill="none" style="stroke:var(--st)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`}
 const BAND=['color-mix(in srgb,var(--blue) 100%,var(--ink) 25%)','var(--blue)','color-mix(in srgb,var(--blue) 55%,var(--cell))'];
+const NC={health:'#e0443a',care:'#9b59d0',food:'#f07f1e',eat:'#e8b21a',transport:'#14a3a0',worship:'#c2185b',public:'#3b7be0',parks:'#3aa655'};
+const LT={b0:1,b1:1,b2:1,st:1,crow:1,pt:1};const AT=new Set(NEEDS.map(n=>n[0]));
 function drawReach(){if(!RES){$('gr').innerHTML='';return}const {X,ea,eb}=NET,{Tm,mn}=RES;const ds=['','',''];
  for(let k=0;k<ea.length;k++){const ta=Tm[ea[k]],tb=Tm[eb[k]];if(ta>mn||tb>mn)continue;const b=Math.min(2,Math.floor(Math.max(ta,tb)/mn*3));const a=ea[k],c=eb[k];ds[b]+=`M${X[2*a].toFixed(3)} ${X[2*a+1].toFixed(3)}L${X[2*c].toFixed(3)} ${X[2*c+1].toFixed(3)}`}
- $('gr').innerHTML=ds.map((d,i)=>`<path d="${d}" fill="none" style="stroke:${BAND[i]}" stroke-width="2.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).reverse().join('')}
-let HL=null;
-function paintPoints(){let h='';const r=3/T.s;
- if(AM.length&&(RES||curStep>=4)){const inR=new Set(RES?RES.reach.map(a=>a.x+','+a.y):[]);for(const a of AM){const on=inR.has(a.x+','+a.y);if(RES&&!on&&T.s<40)continue;h+=`<circle cx="${a.x.toFixed(3)}" cy="${a.y.toFixed(3)}" r="${(on?r:r*.7).toFixed(4)}" style="fill:${on?(a.c==='health'||a.c==='care'?'var(--brick)':'var(--ink)'):'var(--mute)'};stroke:var(--panel)" stroke-width="1" vector-effect="non-scaling-stroke"><title>${esc(a.name||a.t)} · ${esc(NEEDN[a.c])}</title></circle>`}}
+ const on=[LT.b0,LT.b1,LT.b2],wd=RES.mode==='car'?0.22:0.09;let h='';
+ for(let i=2;i>=0;i--)if(on[i]&&ds[i])h+=`<g opacity=".32"><path d="${ds[i]}" fill="none" style="stroke:${BAND[i]}" stroke-width="${wd}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+ if(LT.st)for(let i=2;i>=0;i--)if(on[i]&&ds[i])h+=`<path d="${ds[i]}" fill="none" style="stroke:${BAND[i]}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+ if(LT.crow){const rad=RES.mode==='car'?mn/60*30:mn/60*MODES[RES.mode].v;h+=`<circle cx="${RES.x}" cy="${RES.y}" r="${rad}" fill="none" style="stroke:var(--ink)" stroke-width="1.5" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" opacity=".7"/>`}
+ $('gr').innerHTML=h}
+let HL=null,PINP=null;
+function paintPoints(){let h='';const r=3.5/T.s;
+ if(AM.length&&curStep>=4){const inR=new Map(RES?RES.reach.map(a=>[a.x+','+a.y,a.tt]):[]);
+  for(const a of AM){if(!AT.has(a.c))continue;const tt=inR.get(a.x+','+a.y),on=tt!==undefined;if(!on&&T.s<60)continue;h+=`<circle cx="${a.x.toFixed(3)}" cy="${a.y.toFixed(3)}" r="${(on?r:r*.7).toFixed(4)}" style="fill:${NC[a.c]};stroke:#fff" stroke-width="${on?1:.5}" vector-effect="non-scaling-stroke" opacity="${on?1:.45}"><title>${esc(a.name||a.t)} · ${esc(NEEDN[a.c])}${on?' · '+fmt(tt,1)+' min':''}</title></circle>`}}
  if(HL)h+=`<circle cx="${HL.x}" cy="${HL.y}" r="${(9/T.s).toFixed(4)}" fill="none" style="stroke:var(--brick)" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
- if(RES)h+=`<circle cx="${RES.x}" cy="${RES.y}" r="${(7/T.s).toFixed(4)}" style="fill:var(--ink);stroke:var(--panel)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+ const P2=PINP||(RES&&LT.pt?{x:RES.x,y:RES.y}:null);
+ if(P2)h+=`<g id="pin" transform="translate(${P2.x} ${P2.y}) scale(${(1/T.s).toFixed(5)})"><ellipse cx="0" cy="0" rx="6" ry="2.5" fill="#000" opacity=".25"/><path d="M0 0C-4-9-11-14-11-22A11 11 0 1 1 11-22C11-14 4-9 0 0Z" style="fill:var(--blue);stroke:#fff" stroke-width="1.5"/><circle cx="0" cy="-22" r="4.2" fill="#fff"/></g>`;
  $('ga').innerHTML=h}
 
 // ---------- panels ----------
 const steps=$('steps'),side=$('side');let curStep=1;
-function go(n){curStep=n;for(const b of steps.querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.s==String(n));$('helpb').setAttribute('aria-pressed',n===0);for(const s of side.querySelectorAll('section'))s.hidden=s.dataset.p!=String(n);if(n!==4)setPick(false);side.scrollTop=0;if(n===1)drawTrend();paintPoints()}
+function go(n){const was=curStep;curStep=n;for(const b of steps.querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.s==String(n));$('helpb').setAttribute('aria-pressed',n===0);for(const s of side.querySelectorAll('section'))s.hidden=s.dataset.p!=String(n);setPick(n===4||n===5);if((was===4||was===5)!==(n===4||n===5))paintPolys();side.scrollTop=0;if(n===1)drawTrend();paintPoints()}
 steps.addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.s)});$('helpb').onclick=()=>go(curStep===0?1:0);
 const ls=$('layer');ls.innerHTML=LAY.map(l=>`<option value="${l.k}">${esc(l.n)}</option>`).join('');ls.onchange=e=>{layer=e.target.value;refresh()};
 function legend(){const l=LY(layer),v=P.map(p=>p[layer]),lo=Math.min(...v),hi=Math.max(...v);const f=x=>l.u==='RM'?'RM'+fmt(x):fmt(x,l.d)+(l.u==='%'?'%':'');
@@ -547,18 +595,38 @@ function step3(){const p=sel,ord=[...P].sort((a,b)=>b.index-a.index),r=ord.index
  <h3 class="h3">Residents by ethnicity</h3><div class="eth">${[['bumi','var(--blue)'],['chinese','var(--brick)'],['indian','color-mix(in srgb,var(--brick) 45%,var(--cell))'],['other','var(--mute)']].map(([k,c])=>`<i style="width:${p[k]}%;background:${c}"></i>`).join('')}</div>
  <p class="note" style="margin:0">Bumiputera ${fmt(p.bumi,1)}% · Chinese ${fmt(p.chinese,1)}% · Indian ${fmt(p.indian,1)}% · Other ${fmt(p.other,1)}%</p>`}
 // step 4
-const pickB=$('pick'),modeEl=$('mode');
-function setPick(v){picking=v;pickB.setAttribute('aria-pressed',v);pickB.textContent=v?'Click the map… (press to stop)':'Pick a point on the map';modeEl.style.display=v?'block':'none';svgm.classList.toggle('pick',v)}
-pickB.onclick=()=>setPick(!picking);
-$('spd').onchange=$('mins').onchange=()=>{if(RES)analyse(RES.lat,RES.lng)};
+function setPick(v){picking=v;svgm.classList.toggle('pick',v);$('rbar').hidden=!v}
+const mins=()=>+$('mins').value;
+function syncBar(){for(const b of $('mtabs').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.m===$('spd').value);for(const b of $('mseg').querySelectorAll('button'))b.setAttribute('aria-pressed',b.textContent===$('mins').value);
+ const m=mins(),a=Math.round(m/3),b=Math.round(2*m/3);$('dn-h').textContent=`Daily needs within ${m} minutes`;
+ const cb=(k,lab,sw)=>`<label><input type="checkbox" data-l="${k}" ${LT[k]?'checked':''}>${sw}${lab}</label>`;
+ $('lrow').innerHTML=`<b>Layers</b>`+cb('b0',`0–${a} min`,`<i style="background:${BAND[0]}"></i>`)+cb('b1',`${a}–${b} min`,`<i style="background:${BAND[1]}"></i>`)+cb('b2',`${b}–${m} min`,`<i style="background:${BAND[2]}"></i>`)+cb('st','Reachable streets',`<i class="ln" style="background:var(--blue)"></i>`)+cb('crow',`${m} min as the crow flies`,`<i class="ln" style="background:repeating-linear-gradient(90deg,var(--ink) 0 5px,transparent 5px 9px)"></i>`)+cb('pt','Analysis point',`<i class="dot" style="background:var(--blue)"></i>`);
+ $('arow').innerHTML=`<b>Amenities</b>`+NEEDS.map(([k,n])=>`<label><input type="checkbox" data-a="${k}" ${AT.has(k)?'checked':''}><i class="dot" style="background:${NC[k]}"></i>${esc(n)}</label>`).join('')+`<button class="lk" data-all="1">All on</button><button class="lk" data-all="0">All off</button>`}
+$('mtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('spd').value=b.dataset.m;syncBar();if(RES)analyse(RES.lat,RES.lng)});
+$('mseg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('mins').value=b.textContent;syncBar();if(RES)analyse(RES.lat,RES.lng)});
+$('lrow').addEventListener('change',e=>{const k=e.target.dataset.l;if(!k)return;LT[k]=e.target.checked?1:0;drawReach();paintPoints()});
+$('arow').addEventListener('change',e=>{const k=e.target.dataset.a;if(!k)return;e.target.checked?AT.add(k):AT.delete(k);paintPoints()});
+$('arow').addEventListener('click',e=>{const b=e.target.closest('[data-all]');if(!b)return;if(b.dataset.all==='1')NEEDS.forEach(n=>AT.add(n[0]));else AT.clear();syncBar();paintPoints()});
+$('ctr').onclick=()=>{const [lng,lat]=ipj((box.clientWidth/2-T.x)/T.s,(box.clientHeight/2-T.y)/T.s);analyse(lat,lng,true)};
+const loadImg=(src,cors)=>new Promise(r=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+function inlineStyles(a,b){const A=[a,...a.querySelectorAll('*')],Bc=[b,...b.querySelectorAll('*')];A.forEach((el,i)=>{const c=getComputedStyle(el),t=Bc[i];if(!t||!t.style)return;for(const p of ['fill','stroke','opacity','fill-opacity','stroke-opacity','font-family','font-size','font-weight','paint-order','stroke-linejoin'])t.style.setProperty(p,c.getPropertyValue(p))})}
+async function exportPNG(){const msg=$('rmsg');msg.textContent='Preparing the map image…';const W2=box.clientWidth,H=box.clientHeight,sc=2,cv=document.createElement('canvas');cv.width=W2*sc;cv.height=H*sc;const x=cv.getContext('2d');x.scale(sc,sc);
+ x.fillStyle=getComputedStyle(box).backgroundColor;x.fillRect(0,0,W2,H);let tilesOk=true;
+ for(const im of $('gt').querySelectorAll('image')){const img=await loadImg(im.getAttribute('href'),true);if(!img){tilesOk=false;continue}x.drawImage(img,T.x+ +im.getAttribute('x')*T.s,T.y+ +im.getAttribute('y')*T.s,+im.getAttribute('width')*T.s,+im.getAttribute('height')*T.s)}
+ const cl=svgm.cloneNode(true);inlineStyles(svgm,cl);cl.querySelector('#gt').innerHTML='';cl.setAttribute('width',W2);cl.setAttribute('height',H);cl.setAttribute('xmlns','http://www.w3.org/2000/svg');
+ const u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(cl)],{type:'image/svg+xml'}));const o=await loadImg(u);if(o)x.drawImage(o,0,0,W2,H);URL.revokeObjectURL(u);
+ const ink=getComputedStyle(document.body).color,pan=getComputedStyle(side).backgroundColor;
+ const title='CareReach Ipoh'+(RES?` · ${RES.area} · ${MODES[RES.mode].n}, ${RES.mn} min · ${RES.met} of 8 daily needs`:'');x.font='700 15px "Schibsted Grotesk",sans-serif';const tw=x.measureText(title).width;x.fillStyle=pan;x.globalAlpha=.92;x.fillRect(12,12,tw+24,32);x.globalAlpha=1;x.fillStyle=ink;x.fillText(title,24,33);
+ x.font='11px sans-serif';const at=$('attr').textContent.replace(/ · Esri basemap cannot load here; it shows on GitHub Pages/,''),aw=x.measureText(at).width;x.fillStyle=pan;x.globalAlpha=.85;x.fillRect(W2-aw-16,H-20,aw+12,16);x.globalAlpha=1;x.fillStyle=ink;x.fillText(at,W2-aw-10,H-8);
+ try{cv.toBlob(b=>{if(!b){msg.textContent='Could not make the image.';return}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`carereach-ipoh-${RES?'point-'+RES.id:'map'}.png`;document.body.appendChild(a);a.click();a.remove();msg.textContent='Map image downloaded'+(tilesOk?'.':' without the basemap (it could not be copied).')+' Inside Claude downloads are blocked; use the GitHub Pages version.'},'image/png')}catch(err){msg.textContent='Could not make the image: '+err.message}}
+$('dl').onclick=exportPNG;
 function netbox(){$('netbox').innerHTML=NET?`<p class="note">Street data: ${esc(SRC)}, ${fmt(NET.len)} km of ways, ${fmt(AM.length)} amenities.</p>`:`<div class="warn"><b>No street data loaded yet.</b> Load an OpenStreetMap export in step 6. On an ordinary website the tool fetches streets live when you pick a point.</div>`}
-function showRes(){const r=RES;$('chk').innerHTML=`<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><p class="note" style="margin:0">Point ${r.id} · ${esc(r.area)} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}</p>
- <p style="margin:4px 0 0"><b style="font-size:30px" class="num">${r.met} of 8</b> daily needs within ${r.mn} min (${esc(MODES[r.mode].n.toLowerCase())})</p>
- <div class="needs">${NEEDS.map(([k,n])=>{const c=r.reach.filter(a=>a.c===k),f=c[0];return `<div class="${c.length?'ok':'no'}"><span>${esc(n)}</span><b class="num">${c.length?fmt(f.tt,0)+' min':'none'}</b></div>`}).join('')}</div>
- <p class="note">Time to the nearest of each need. Full list in step 5.</p>
- <div class="mt"><div><b class="num">${fmt(r.est)}</b><span>older persons (65+) within reach</span></div><div><b class="num">${fmt(r.slen,1)} km</b><span>street length reached</span></div><div><b class="num">${r.ha>0?fmt(r.inter/r.ha):'–'}</b><span>intersections per km²</span></div><div><b class="num">${fmt(r.ha,2)} km²</b><span>area reached</span></div><div><b class="num">${r.mode==='car'?'–':fmt(r.ped,2)}</b><span>pedshed ratio${r.mode==='car'?' (walking only)':''}</span></div><div><b class="num">${fmt(r.reach.length)}</b><span>amenities reached</span></div></div>
- <p class="note">Pedshed ratio above 0.5 suggests a well-connected street grid; below 0.3, a fragmented one with dead ends or barriers.</p></div>`;legend()}
-function cmp(){$('cmp').innerHTML=checks.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>Area</th><th>Mode</th><th class="r">65+</th><th class="r">Needs</th><th class="r">Pedshed</th></tr></thead><tbody>${checks.map(c=>`<tr><td>${c.id}</td><td>${esc(c.area)}</td><td>${esc(MODES[c.mode].n)}, ${c.mn}′</td><td class="r num">${fmt(c.est)}</td><td class="r num">${c.met}/8</td><td class="r num">${c.mode==='car'?'–':fmt(c.ped,2)}</td></tr>`).join('')}</tbody></table></div><button class="gh" style="margin-top:8px" id="clr">Clear list</button>`:'<p class="note">No points analysed yet.</p>';const b=$('clr');if(b)b.onclick=()=>{checks=[];RES=null;HL=null;drawReach();paint();$('chk').innerHTML='';cmp();amList();legend()}}
+function showRes(){const r=RES;$('chk').innerHTML=`<p class="note" style="margin:12px 0 0">Point ${r.id} · ${esc(r.area)} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)} · ${esc(MODES[r.mode].n)}, ${r.mn} min</p>
+ <p style="margin:2px 0 0"><b style="font-size:34px;letter-spacing:-.02em" class="num">${r.met} of 8</b> daily needs reached</p>
+ <div class="nl">${NEEDS.map(([k,n])=>{const c=r.reach.filter(a=>a.c===k),f=c[0];return `<div><i style="background:${NC[k]}"></i><span>${esc(n)}<small>${f?esc(f.name||f.t)+' · '+fmt(f.tt,1)+' min':'Not within '+r.mn+' min'}</small></span><span class="num" style="color:var(--mute);font-size:13px">${c.length?fmt(c.length):''}</span><span class="${c.length?'y':'n'}">${c.length?'✓':'✕'}</span></div>`}).join('')}</div>
+ <div class="mt"><div><b class="num">${fmt(r.est)}</b><span>older persons (65+) within reach</span></div><div><b class="num">${fmt(r.slen,1)} km</b><span>reachable street length</span></div><div><b class="num">${r.ha>0?fmt(r.inter/r.ha):'–'}</b><span>intersections per km²</span></div><div><b class="num">${fmt(r.ha,2)} km²</b><span>area reached</span></div><div><b class="num">${r.mode==='car'?'–':fmt(r.ped,2)}</b><span>pedshed ratio${r.mode==='car'?' (walking only)':''}</span></div><div><b class="num">${fmt(r.reach.length)}</b><span>amenities reached</span></div></div>
+ <p class="note">Pedshed ratio: reachable area divided by the area of the crow-flies circle. Above 0.5 suggests a well-connected street grid; below 0.3, dead ends or barriers. Full amenity list in step 5.</p>`;legend()}
+function cmp(){$('cmp').innerHTML=checks.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>Area</th><th>Mode</th><th class="r">65+</th><th class="r">Needs</th><th class="r">Pedshed</th></tr></thead><tbody>${checks.map(c=>`<tr><td>${c.id}</td><td>${esc(c.area)}</td><td>${esc(MODES[c.mode].n)}, ${c.mn}′</td><td class="r num">${fmt(c.est)}</td><td class="r num">${c.met}/8</td><td class="r num">${c.mode==='car'?'–':fmt(c.ped,2)}</td></tr>`).join('')}</tbody></table></div><button class="gh" style="margin-top:8px" id="clr">Clear list</button>`:'<p class="note">No points analysed yet.</p>';const b=$('clr');if(b)b.onclick=()=>{checks=[];RES=null;HL=null;drawReach();paint();$('chk').innerHTML='<p class="gp" style="margin-top:14px">Analyse a location to see results.</p>';cmp();amList();legend()}}
 // step 5
 function amList(){if(!RES){$('amw').innerHTML='<p class="note">Run a reach analysis in step 4 first.</p>';return}const r=RES;
  $('amw').innerHTML=`<p class="note" style="margin:0 0 6px">Point ${r.id} · ${esc(r.area)} · ${esc(MODES[r.mode].n)}, ${r.mn} min · ${fmt(r.reach.length)} amenities reached</p>`+NEEDS.map(([k,n])=>{const c=r.reach.filter(a=>a.c===k);return `<div class="amg"><h4><span>${esc(n)}</span><span class="num" style="color:${c.length?'var(--blue)':'var(--brick)'}">${c.length?fmt(c.length):'none in reach'}</span></h4>${c.slice(0,12).map(a=>`<button class="amr" data-x="${a.x}" data-y="${a.y}"><span>${esc(a.name||'Unnamed')} <span style="color:var(--mute)">${esc(a.t)}</span></span><span class="num">${fmt(a.tt,1)} min</span></button>`).join('')}${c.length>12?`<p class="note">and ${c.length-12} more</p>`:''}</div>`}).join('')}
@@ -578,7 +646,7 @@ $('c-geo').onclick=()=>copy(JSON.stringify({type:'FeatureCollection',features:F.
 $('c-pts').onclick=()=>copy('point,lat,lng,area,mode,minutes,older_65plus_within,needs_met_of_8,street_km,area_km2,pedshed\n'+checks.map(c=>[c.id,c.lat.toFixed(5),c.lng.toFixed(5),'"'+c.area+'"',c.mode,c.mn,Math.round(c.est),c.met,c.slen.toFixed(2),c.ha.toFixed(3),c.ped.toFixed(2)].join(',')).join('\n'),'the analysed points');
 $('c-am').onclick=()=>copy('name,type,need,minutes,lat,lng\n'+(RES?RES.reach.map(a=>['"'+(a.name||'').replace(/"/g,"'")+'"',a.t,a.c,a.tt.toFixed(1),a.lat.toFixed(5),a.lng.toFixed(5)].join(',')).join('\n'):''),'the amenities in reach');
 function refresh(){ls.value=layer;paint();legend();step1();rank();step3()}
-step2();netbox();status();refresh();
+step2();netbox();status();refresh();syncBar();
 const NETURLS=['ipoh_net.json','https://raw.githubusercontent.com/noradila-vcal/vcalab-tools/carereach-data/ipoh_net.json'];
 (async()=>{for(const u of NETURLS){try{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)continue;const rd=r.body.getReader(),parts=[];let got=0;
  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(!NET)$('status').innerHTML=`Census 2020: 13 areas<br>Streets: loading ${fmt(got/1048576,1)} MB…`}
