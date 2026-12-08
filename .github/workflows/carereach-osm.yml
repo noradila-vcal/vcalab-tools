@@ -1,0 +1,53 @@
+# CareReach Ipoh street data
+# Downloads OpenStreetMap streets and amenities for Ipoh once a week and saves a
+# compact routable network (ipoh_net.json) to the "carereach-data" branch. The
+# CareReach Ipoh tool loads it on opening, so street-network analysis works
+# straight away. Runs on merge of this file, every Monday at 02:23 MYT, and on
+# demand (Actions > CareReach Ipoh street data > Run workflow).
+# Main branch and the website are not touched.
+name: CareReach Ipoh street data
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 18 * * 0'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/carereach-osm.yml'
+      - '.github/carereach/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: carereach-osm
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Get the builder
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/carereach
+
+      - name: Download OpenStreetMap and build the network
+        run: python3 .github/carereach/build_net.py out
+
+      - name: Save to the carereach-data branch
+        working-directory: out
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init -q
+          git checkout -q -b carereach-data
+          git config user.name "vcal-carereach-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf '# CareReach Ipoh street network\nWritten automatically by the "CareReach Ipoh street data" workflow. Data © OpenStreetMap contributors, ODbL.\n' > README.md
+          git add -A
+          git commit -q -m "Street network $(TZ=Asia/Kuala_Lumpur date '+%Y-%m-%d %H:%M')"
+          # one commit only, so the repository does not grow every week
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" carereach-data

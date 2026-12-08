@@ -178,7 +178,7 @@ label.s{font-size:12px;color:var(--mute);display:block;margin-bottom:4px}
    <input type="file" id="file" accept=".json,.geojson,.osm.json" aria-label="OpenStreetMap export file">
    <p class="note" id="fmsg"></p>
    <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Overpass query for Ipoh</summary><pre id="q" class="code"></pre><button class="gh" id="c-q">Copy query</button></details>
-   <p class="note">Three ways to get street data. 1) On an ordinary website such as GitHub Pages, step 4 fetches OpenStreetMap live around each point you pick, and fetches again when you move further or ask for a longer trip. 2) If a file named ipoh_osm.json sits beside this page, it loads automatically on opening. 3) Load a file here. Inside Claude only option 3 works, because outside data is blocked.</p>
+   <p class="note">Three ways to get street data. 1) On an ordinary website such as GitHub Pages, step 4 fetches OpenStreetMap live around each point you pick, and fetches again when you move further or ask for a longer trip. 2) A weekly job on GitHub downloads OpenStreetMap streets and amenities for all of Ipoh and the page loads them automatically on opening. 3) Load a file here. Inside Claude only option 3 works, because outside data is blocked.</p>
    <h3 class="h3">Copy out</h3>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gh" id="c-csv">Index table (CSV)</button><button class="gh" id="c-geo">Index layer (GeoJSON)</button><button class="gh" id="c-pts">Analysed points (CSV)</button><button class="gh" id="c-am">Amenities in reach (CSV)</button></div>
    <textarea id="out" aria-label="Copied text" hidden></textarea>
@@ -398,7 +398,10 @@ function parseOSM(j){// Overpass JSON or GeoJSON -> {nodes:[x,y], edges:[a,b,len
   let ow=0;if(tg.oneway==='yes'||tg.oneway==='1'||tg.oneway==='true'||tg.junction==='roundabout'||hw==='motorway')ow=1;if(tg.oneway==='-1')ow=-1;if(tg.oneway==='no')ow=0;
   if(!walk&&!cv)return;for(let i=1;i<ids.length;i++){const a=ids[i-1],b=ids[i];if(a===b)continue;const L=Math.hypot(nodes[2*a]-nodes[2*b],nodes[2*a+1]-nodes[2*b+1]);edges.push([a,b,L,hw,ow,cv,walk?1:0])}};
  const addAm=(lat,lng,tg)=>{const c=catOf(tg);if(!c)return;const [x,y]=pj(lng,lat);am.push({x,y,lat,lng,name:tg.name||tg['name:en']||tg['name:ms']||'',c,t:tagLabel(tg)})};
- if(Array.isArray(j.elements)){const nd=new Map();for(const e of j.elements)if(e.type==='node'){nd.set(e.id,e);if(e.tags)addAm(e.lat,e.lon,e.tags)}
+ if(j.fmt==='carereach-net-1'){const N=j.n,HWL=j.hw;for(let i=0;i<N.length;i+=2){const [x,y]=pj(N[i]/1e5,N[i+1]/1e5);nodes.push(x,y)}
+  for(const w of j.w){const hw=HWL[w[0]],ow=w[1],cv=w[2],wk=w[3];for(let i=5;i<w.length;i++){const a=w[i-1],b=w[i];if(a===b)continue;edges.push([a,b,Math.hypot(nodes[2*a]-nodes[2*b],nodes[2*a+1]-nodes[2*b+1]),hw,ow,cv,wk])}}
+  for(const r of j.a){const lng=r[0]/1e5,lat=r[1]/1e5,[x,y]=pj(lng,lat);am.push({x,y,lat,lng,name:r[3]||'',c:j.needs[r[2]],t:r[4]||''})}}
+ else if(Array.isArray(j.elements)){const nd=new Map();for(const e of j.elements)if(e.type==='node'){nd.set(e.id,e);if(e.tags)addAm(e.lat,e.lon,e.tags)}
   for(const e of j.elements)if(e.type==='way'){const tg=e.tags||{};
    if(tg.highway&&(e.nodes||e.geometry)){let ids;if(e.geometry)ids=e.geometry.map((g,i)=>nid(e.nodes?'n'+e.nodes[i]:g.lat.toFixed(6)+','+g.lon.toFixed(6),g.lon,g.lat));else{ids=[];for(const r of e.nodes){const n=nd.get(r);if(n)ids.push(nid('n'+r,n.lon,n.lat))}}addWay(ids,tg)}
    else if(!tg.highway){const c=e.center||(e.bounds?{lat:(e.bounds.minlat+e.bounds.maxlat)/2,lon:(e.bounds.minlon+e.bounds.maxlon)/2}:null);let cc=c;if(!cc&&e.nodes){const ps=e.nodes.map(r=>nd.get(r)).filter(Boolean);if(ps.length)cc={lat:mean(ps.map(p=>p.lat)),lon:mean(ps.map(p=>p.lon))}}if(cc)addAm(cc.lat,cc.lon,tg)}}
@@ -575,7 +578,11 @@ $('c-pts').onclick=()=>copy('point,lat,lng,area,mode,minutes,older_65plus_within
 $('c-am').onclick=()=>copy('name,type,need,minutes,lat,lng\n'+(RES?RES.reach.map(a=>['"'+(a.name||'').replace(/"/g,"'")+'"',a.t,a.c,a.tt.toFixed(1),a.lat.toFixed(5),a.lng.toFixed(5)].join(',')).join('\n'):''),'the amenities in reach');
 function refresh(){ls.value=layer;paint();legend();step1();rank();step3()}
 step2();netbox();status();refresh();
-fetch('ipoh_osm.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const raw=parseOSM(j);if(raw.edges.length){loadNet(raw,'OpenStreetMap (bundled file)');}}).catch(()=>{});
+const NETURLS=['ipoh_net.json','https://raw.githubusercontent.com/noradila-vcal/vcalab-tools/carereach-data/ipoh_net.json'];
+(async()=>{for(const u of NETURLS){try{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)continue;const rd=r.body.getReader(),parts=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(!NET)$('status').innerHTML=`Census 2020: 13 areas<br>Streets: loading ${fmt(got/1048576,1)} MB…`}
+ const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}const j=JSON.parse(new TextDecoder().decode(buf));
+ if(NET)return;const raw=parseOSM(j);if(raw.edges.length){loadNet(raw,'OpenStreetMap, updated '+(j.updated||''));return}}catch(e){}}status()})();
 }
 </script>
 </body>

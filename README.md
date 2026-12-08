@@ -16,6 +16,7 @@ Free, browser-based urban analytics tools from the GRiSP Research Group, Univers
 | Live Transit Pulse | `live-transit-pulse/` | `https://noradila-vcal.github.io/vcalab-tools/live-transit-pulse/` |
 | District Equity Atlas | `district-equity-atlas/` | `https://noradila-vcal.github.io/vcalab-tools/district-equity-atlas/` |
 | CareReach Ipoh | `carereach-ipoh/` | `https://noradila-vcal.github.io/vcalab-tools/carereach-ipoh/` |
+| CareReach Ipoh street network (data, written automatically every week) | `carereach-data` branch, `ipoh_net.json` | `https://raw.githubusercontent.com/noradila-vcal/vcalab-tools/carereach-data/ipoh_net.json` |
 | Live Transit Pulse history archive (data, written automatically) | `data` branch, `archive/` | `https://raw.githubusercontent.com/noradila-vcal/vcalab-tools/data/archive/index.json` |
 
 
