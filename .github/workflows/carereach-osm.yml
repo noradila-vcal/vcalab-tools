@@ -34,6 +34,9 @@ jobs:
         with:
           sparse-checkout: .github/carereach
 
+      - name: Install osmium
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+
       - name: Download OpenStreetMap and build the network
         run: python3 .github/carereach/build_net.py out
 
