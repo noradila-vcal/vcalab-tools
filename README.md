@@ -15,6 +15,7 @@ Free, browser-based urban analytics tools from the GRiSP Research Group, Univers
 | Sultanahmet Crowd Twin (Istanbul) | `istanbul-crowd-twin/` | `https://noradila-vcal.github.io/vcalab-tools/istanbul-crowd-twin/` |
 | Live Transit Pulse | `live-transit-pulse/` | `https://noradila-vcal.github.io/vcalab-tools/live-transit-pulse/` |
 | District Equity Atlas | `district-equity-atlas/` | `https://noradila-vcal.github.io/vcalab-tools/district-equity-atlas/` |
+| CareReach Ipoh | `carereach-ipoh/` | `https://noradila-vcal.github.io/vcalab-tools/carereach-ipoh/` |
 | Live Transit Pulse history archive (data, written automatically) | `data` branch, `archive/` | `https://raw.githubusercontent.com/noradila-vcal/vcalab-tools/data/archive/index.json` |
 
 

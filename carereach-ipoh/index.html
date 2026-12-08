@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareReach Ipoh</title>
+<meta name="claude:search" content="An interactive map explorer of ageing and care access in Ipoh, Perak, built on 2020 census figures for 13 state constituencies and OpenStreetMap streets and amenities. Users weight a vulnerability index with reliability checks, open area profiles, and run street-network reach analysis on foot, at an older person's pace or by car, counting the daily needs and older residents within reach. Laid out like a step-by-step GIS analyser with a large map, a side panel and a how-to guide. Also known as an ageing atlas, 15-minute city tool or care accessibility dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an analyser for planners, council officers and the foundation
+   IDEA a step-by-step GIS analyser (like a 15-minute-city explorer) pinned to Ipoh's constituency map
+   PICTURE real DUN boundaries coloured by census layer, the street network shaded by travel minutes on top
+   COLOUR stone ground, ink, brick for need, slate blue for reach and strengths; deep night version
+   TYPE Schibsted Grotesk 800 titles + Schibsted Grotesk text
+   LAYOUT laptop: header with steps, side panel 410px left, map fills the rest; phone: header, map, panel */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#151311);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5b564e,#aaa399);--panel:light-dark(#ffffff,#1f1c19);--line:light-dark(#d2cdc5,#3a3530);--brick:light-dark(#c8371e,#e5583b);--blue:light-dark(#2f5d8a,#79a6d4);--cell:light-dark(#e2ded8,#2b2723);--sea:light-dark(#d4d0c9,#0f0e0d);--st:light-dark(#8f897f,#6d665e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+h1,h2,h3{margin:0;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:860px){body{display:block;overflow:auto;height:auto}html{height:auto}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--ink);color:var(--bg);padding:8px max(16px,2vw);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 20px;align-items:center}
+.brand{display:flex;gap:10px;align-items:center}
+.brand b{font-size:18px;font-weight:800}
+.brand small{display:block;font-size:12px;opacity:.75}
+.steps{display:flex;gap:2px;overflow-x:auto;justify-content:center}
+.steps button{flex:none;min-height:40px;padding:6px 10px;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer;font-weight:600;font-size:14px;opacity:.78}
+.steps button span{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;font-size:11px;margin-right:6px}
+.steps button[aria-current=true]{background:var(--bg);color:var(--ink);opacity:1}
+.hd{display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:12px}
+.hd .st{opacity:.8;text-align:right;line-height:1.3}
+.help{min-height:36px;border:1.5px solid currentColor;border-radius:4px;background:transparent;color:inherit;font-weight:700;padding:4px 12px;cursor:pointer;font-size:14px}
+@media(max-width:1180px){header{grid-template-columns:auto minmax(0,1fr)}.hd{grid-column:1/-1;justify-content:space-between}}
+@media(max-width:860px){header{grid-template-columns:1fr}.steps{justify-content:flex-start}}
+</style>
+<header>
+ <div class="brand"><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2l11 6.5v13L15 28 4 21.5v-13z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M15 9l5.5 3.2v6.4L15 22l-5.5-3.4v-6.4z" style="fill:var(--brick)"/></svg><div><b>CareReach Ipoh</b><small>Ageing and care access explorer</small></div></div>
+ <nav class="steps" id="steps" aria-label="Steps">
+  <button data-s="1" aria-current="true"><span>1</span>Explore</button>
+  <button data-s="2"><span>2</span>Index</button>
+  <button data-s="3"><span>3</span>Area</button>
+  <button data-s="4"><span>4</span>Reach</button>
+  <button data-s="5"><span>5</span>Amenities</button>
+  <button data-s="6"><span>6</span>Data</button>
+ </nav>
+ <div class="hd"><span class="st" id="status">Census 2020: 13 areas<br>Streets: not loaded</span><button class="help" data-s="0" id="helpb">How to use</button></div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:410px minmax(0,1fr);min-height:0}
+.side{overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:18px 20px 28px}
+.mapwrap{position:relative;min-height:0}
+#map{position:absolute;inset:0;background:var(--sea);overflow:hidden}
+.mapsvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
+.mapsvg.drag{cursor:grabbing}.mapsvg.pick{cursor:crosshair}
+.dun{stroke:var(--panel);stroke-width:1.2;vector-effect:non-scaling-stroke;cursor:pointer}
+.dun.sel{stroke:var(--ink);stroke-width:3.5}
+.mapsvg text{font-size:12px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:3.5px;stroke-linejoin:round;pointer-events:none}
+#tip{position:absolute;z-index:600;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-size:13px;line-height:1.4;display:none;max-width:250px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.zm{position:absolute;left:12px;top:12px;z-index:500;display:grid;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.zm button{width:40px;height:40px;border:0;border-bottom:1px solid var(--line);background:var(--panel);font-size:20px;font-weight:700;cursor:pointer}
+.zm button:last-child{border-bottom:0;font-size:13px}
+.attr{position:absolute;right:8px;bottom:6px;z-index:500;font-size:11px;color:var(--mute);background:color-mix(in srgb,var(--panel) 80%,transparent);padding:1px 6px;border-radius:3px}
+.sbar{position:absolute;right:12px;bottom:28px;z-index:500;font-size:12px}
+.sbar i{display:block;height:6px;border:2px solid var(--ink);border-top:0;margin-top:2px}
+.ov{position:absolute;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+#lyr{top:12px;right:12px;width:min(300px,calc(100% - 70px))}
+#leg{left:12px;bottom:28px;max-width:calc(100% - 24px)}
+#mode{left:50%;top:12px;transform:translateX(-50%);display:none;font-weight:600;font-size:14px;background:var(--ink);color:var(--bg)}
+.ramp{display:flex;height:12px;width:220px;max-width:100%;border-radius:2px;overflow:hidden;margin:6px 0 4px}
+.ramp i{flex:1}
+.lg{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);width:220px;max-width:100%}
+select{min-height:42px;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font-size:15px;width:100%}
+label.s{font-size:12px;color:var(--mute);display:block;margin-bottom:4px}
+@media(max-width:600px){.sbar{display:none}#leg{bottom:24px}}
+@media(max-width:860px){main{display:flex;flex-direction:column}.mapwrap{height:62vh;order:-1}.side{border:0}}
+</style>
+<main>
+ <aside class="side" id="side" aria-live="polite">
+
+  <section data-p="0" hidden>
+   <h1 style="font-size:28px">How to use CareReach Ipoh</h1>
+   <p class="note" style="margin:8px 0 12px">The explorer answers two questions for the Ipoh Aged Care Sandbox: where older persons are most vulnerable, and what care and daily needs they can actually reach.</p>
+   <h3 class="h3">Quick start</h3>
+   <ol class="gl">
+    <li><b>Explore.</b> Pick a census layer, such as share aged 65+ or poverty. Hover an area for its figures; click it for a full profile.</li>
+    <li><b>Vulnerability index.</b> Set the weights, the scaling and the aggregation. Check the reliability panel before quoting a ranking.</li>
+    <li><b>Area profile.</b> Compare one constituency with Perak and Malaysia.</li>
+    <li><b>Reach analysis.</b> Load streets (step 6), choose a travel mode and time, then click the map. Streets shade by travel minutes along the real network.</li>
+    <li><b>Amenities in reach.</b> See which daily needs are reachable, the nearest of each, and the full list.</li>
+    <li><b>Data and export.</b> Load OpenStreetMap streets and amenities, and copy tables and layers out.</li>
+   </ol>
+   <h3 class="h3">How reach is measured</h3>
+   <p class="gp">The tool builds a routable graph from OpenStreetMap roads and paths and runs a shortest-path search (Dijkstra) from the clicked point. Walking modes use all walkable ways at a fixed pace: adult 4.8 km/h, older person 2.9 km/h (0.8 m/s) and walking aid 2.2 km/h (0.6 m/s). Motorways are excluded for walkers. Car mode uses only drivable roads, respects one-way streets and uses the posted speed limit or a default for the road class, reduced by 15% for junction delays. The first and last stretch to the street (the snap) is walked.</p>
+   <p class="gp">An amenity counts as reached when its nearest street point is reached within the time limit. A daily need is met when at least one amenity of that kind is reached. The tool also reports the reachable street length, the intersection density and the pedshed ratio (reachable area divided by the area of a straight-line circle), which show how well the street pattern serves walking.</p>
+   <p class="gp">Older persons within reach are estimated from the reachable area and each constituency's density of residents aged 65+, assuming they are spread evenly. The study will replace this with census-block counts.</p>
+   <h3 class="h3">A reliable way to measure the vulnerability index</h3>
+   <p class="gp">The index follows the ten-step approach of the OECD and European Commission JRC <a href="https://www.oecd.org/en/publications/handbook-on-constructing-composite-indicators-methodology-and-user-guide_9789264043466-en.html">Handbook on Constructing Composite Indicators</a> (2008), and borrows percentile ranking from the <a href="https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html">CDC/ATSDR Social Vulnerability Index</a>.</p>
+   <ol class="gl">
+    <li><b>Framework.</b> Define vulnerability for older persons in five domains: ageing, economic, care, labour or social, and access and environment.</li>
+    <li><b>Indicators.</b> Choose indicators that are relevant, measurable at small-area level and not duplicates. Here: share aged 65+, poverty incidence, median income, household size and unemployment (Census 2020).</li>
+    <li><b>Missing data.</b> Record gaps and fill them openly; none are missing in these 13 areas.</li>
+    <li><b>Multivariate check.</b> Look at correlations and internal consistency (Cronbach's alpha) to spot double counting or indicators pulling in opposite directions.</li>
+    <li><b>Normalisation.</b> Put indicators on one scale and point them the same way (higher = more vulnerable). Min–max, percentile rank (as in the CDC index) and z-scores are offered.</li>
+    <li><b>Weighting.</b> Equal weights, expert weights from a Delphi panel, or statistical weights from principal component analysis (PCA). All three are available.</li>
+    <li><b>Aggregation.</b> Arithmetic mean (strengths offset weaknesses) or geometric mean (less offsetting).</li>
+    <li><b>Robustness.</b> Run a Monte Carlo analysis that varies weights, normalisation and aggregation together, and report each area's range of ranks. Only rankings that hold across choices should guide decisions.</li>
+    <li><b>Validation.</b> Compare the index with outcomes and local knowledge: survey results, service use and stakeholder review.</li>
+    <li><b>Presentation.</b> Show the index with its parts, its uncertainty and its sources, as this tool does.</li>
+   </ol>
+   <p class="gp">With only 13 constituencies the index is a starting point. The study moves to census-block units, adds health, disability and living-alone measures from the survey, and adds the access domain from street-network analysis and WalkLens street-image scores.</p>
+   <h3 class="h3">Limits</h3>
+   <p class="gp">Constituency boundaries do not follow the Ipoh City Council boundary exactly. OpenStreetMap coverage of footpaths and amenities in Ipoh varies, so missing data can look like poor access. Travel times ignore waiting at crossings, slopes and traffic beyond the fixed delay.</p>
+  </section>
+
+  <section data-p="1">
+   <h1 id="h-find" style="font-size:28px">Ipoh's oldest neighbourhoods sit at the city's core</h1>
+   <p id="p-find" style="color:var(--mute);margin:8px 0 14px"></p>
+   <div class="kp" id="kp"></div>
+   <h3 class="h3">Older persons (65+) in Kinta district, 1980 to 2020</h3>
+   <div class="fig" id="trend"><svg role="img" aria-label="Kinta older persons, 1980 to 2020"></svg></div>
+   <p class="note">Census counts for the whole of Kinta district. The map covers 13 state constituencies that make up most of it, around Ipoh city.</p>
+   <h3 class="h3">Map layer</h3>
+   <div class="opts" id="opts"></div>
+  </section>
+
+  <section data-p="2" hidden>
+   <h2 style="font-size:24px">Vulnerability index</h2>
+   <p class="note" style="margin:6px 0 12px">Five census indicators, pointed so that higher means more vulnerable, scaled and combined below. The access domain is added in the study.</p>
+   <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+    <div><label class="s" for="nrm">Scaling</label><select id="nrm"><option value="mm">Min–max</option><option value="pr">Percentile rank</option><option value="z">Z-score</option></select></div>
+    <div><label class="s" for="agg">Aggregation</label><select id="agg"><option value="ar">Arithmetic mean</option><option value="ge">Geometric mean</option></select></div>
+   </div>
+   <h3 class="h3">Weights</h3>
+   <div id="wts"></div>
+   <div style="display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap"><button class="gh" id="w-eq">Equal</button><button class="gh" id="w-def">Expert (sample Delphi)</button><button class="gh" id="w-pca">PCA weights</button></div>
+   <div id="rank"></div>
+   <h3 class="h3">Reliability checks</h3>
+   <div id="rel"></div>
+  </section>
+
+  <section data-p="3" hidden><div id="prof"></div></section>
+
+  <section data-p="4" hidden>
+   <h2 style="font-size:24px">Reach analysis</h2>
+   <p class="note" style="margin:6px 0 12px">Travel time along the street network from any point. Streets shade by minutes; the summary shows what the area around that point is like for an older resident.</p>
+   <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px">
+    <div><label class="s" for="spd">Travel mode</label><select id="spd"><option value="walk">Walk, 4.8 km/h</option><option value="old" selected>Older walker, 0.8 m/s</option><option value="aid">Walking aid, 0.6 m/s</option><option value="car">Car, road speeds</option></select></div>
+    <div><label class="s" for="mins">Minutes</label><select id="mins"><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select></div>
+   </div>
+   <div id="netbox"></div>
+   <button class="pri" id="pick" aria-pressed="false">Pick a point on the map</button>
+   <div id="chk"></div>
+   <h3 class="h3">Compared points</h3>
+   <div id="cmp"><p class="note">No points analysed yet.</p></div>
+  </section>
+
+  <section data-p="5" hidden>
+   <h2 style="font-size:24px">Amenities in reach</h2>
+   <div id="amw"><p class="note">Run a reach analysis in step 4 first.</p></div>
+  </section>
+
+  <section data-p="6" hidden>
+   <h2 style="font-size:24px">Data and export</h2>
+   <h3 class="h3">Street network and amenities</h3>
+   <p class="note" style="margin:0 0 8px">Load one OpenStreetMap export that holds streets and amenities: Overpass JSON (preferred) or GeoJSON. To make one, paste the query below into <a href="https://overpass-turbo.eu">overpass-turbo.eu</a>, press Run, then Export and save the raw data (JSON).</p>
+   <input type="file" id="file" accept=".json,.geojson,.osm.json" aria-label="OpenStreetMap export file">
+   <p class="note" id="fmsg"></p>
+   <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Overpass query for Ipoh</summary><pre id="q" class="code"></pre><button class="gh" id="c-q">Copy query</button></details>
+   <p class="note">Three ways to get street data. 1) On an ordinary website such as GitHub Pages, step 4 fetches OpenStreetMap live around each point you pick, and fetches again when you move further or ask for a longer trip. 2) If a file named ipoh_osm.json sits beside this page, it loads automatically on opening. 3) Load a file here. Inside Claude only option 3 works, because outside data is blocked.</p>
+   <h3 class="h3">Copy out</h3>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gh" id="c-csv">Index table (CSV)</button><button class="gh" id="c-geo">Index layer (GeoJSON)</button><button class="gh" id="c-pts">Analysed points (CSV)</button><button class="gh" id="c-am">Amenities in reach (CSV)</button></div>
+   <textarea id="out" aria-label="Copied text" hidden></textarea>
+   <p class="note" id="cmsg"></p>
+   <h3 class="h3">Sources</h3>
+   <ul class="note" style="padding-left:18px;margin:0">
+    <li>Population, age, income, poverty, household and labour figures: Census 2020 by state constituency (DUN), Department of Statistics Malaysia. Kinta trend: census counts 1980 to 2020.</li>
+    <li>Boundaries: DUN and district boundaries supplied with the census files.</li>
+    <li>Streets and amenities: © OpenStreetMap contributors, ODbL, when loaded.</li>
+    <li>Method: OECD and JRC Handbook on Constructing Composite Indicators (2008); CDC/ATSDR Social Vulnerability Index documentation.</li>
+   </ul>
+  </section>
+ </aside>
+ <div class="mapwrap">
+  <div id="map"><svg class="mapsvg" id="msvg" role="img" aria-label="Map of 13 state constituencies around Ipoh"><g id="world"><g id="gp"></g><g id="gs"></g><g id="gr"></g><g id="ga"></g><g id="gx"></g></g><g id="gl"></g></svg></div>
+  <div class="zm"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit map">Fit</button></div>
+  <div id="tip"></div><div class="sbar" id="sbar"></div><div class="attr" id="attr">Census 2020 and boundaries: DOSM</div>
+  <div class="ov" id="lyr"><label class="s" for="layer">Showing</label><select id="layer"></select></div>
+  <div class="ov" id="leg"></div>
+  <div class="ov" id="mode">Click the map to place a point</div>
+ </div>
+</main>
+
+<style>
+.h3{font-size:15px;margin:18px 0 6px}
+.gl{padding-left:20px;margin:0;display:grid;gap:6px;font-size:14px}
+.gp{font-size:14px;margin:0 0 8px}
+.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.kp div{background:var(--panel);padding:10px 12px}
+.kp b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em}
+.kp span{font-size:12px;color:var(--mute)}
+.fig{position:relative;height:150px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-size:12px;fill:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.opts{display:grid;gap:4px}
+.opts button{display:flex;justify-content:space-between;gap:10px;text-align:left;min-height:40px;padding:8px 10px;border:1px solid var(--line);background:transparent;border-radius:4px;cursor:pointer;font-size:14px}
+.opts button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 3px 0 0 var(--brick);font-weight:700}
+.opts small{color:var(--mute);font-weight:400}
+.gh{min-height:40px;border:1px solid var(--line);background:transparent;border-radius:4px;padding:6px 12px;cursor:pointer;font-size:14px;font-weight:600}
+.pri{width:100%;min-height:46px;margin-top:12px;border:0;border-radius:4px;background:var(--brick);color:#fff;font-weight:700;cursor:pointer;font-size:15px}
+.pri[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pri:disabled{opacity:.45;cursor:not-allowed}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px;margin-top:4px}
+.ctl output{text-align:right}
+.ctl>label,.ctl>span:first-child{grid-column:1/-1;margin-bottom:-8px}
+input[type=range]{width:100%;accent-color:var(--brick);height:30px}
+.rk{display:grid;grid-template-columns:1.6em 8.2em minmax(0,1fr) 2.4em;gap:8px;align-items:center;font-size:14px;padding:4px;border-radius:3px;cursor:pointer;border:0;background:transparent;width:100%;text-align:left}
+.rk:hover,.rk.on{background:color-mix(in srgb,var(--brick) 10%,transparent)}
+.rk i{display:block;height:12px;background:var(--cell);border-radius:2px;overflow:hidden}.rk i b{display:block;height:100%;background:var(--brick)}
+.unc{display:grid;grid-template-columns:8.2em minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.unc .tr{position:relative;height:14px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.unc .tr i{position:absolute;top:6px;height:2px;background:var(--brick);opacity:.6}
+.unc .tr b{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--brick)}
+.unc .tr s{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
+.cm{display:grid;gap:2px;font-size:12px}
+.cm div{display:grid;grid-template-columns:6.5em repeat(5,minmax(0,1fr));gap:2px}
+.cm span{padding:4px 2px;text-align:center;border-radius:2px}
+.cmpb{display:grid;grid-template-columns:9em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.track{position:relative;height:18px;background:var(--cell);border-radius:2px}
+.track b{position:absolute;top:2px;bottom:2px;width:4px;margin-left:-2px;background:var(--brick);border-radius:1px}
+.track s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.55}
+.track u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--blue)}
+.eth{display:flex;height:14px;border-radius:2px;overflow:hidden;margin:6px 0}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;color:var(--mute);font-weight:600;border-bottom:1.5px solid var(--ink);padding:4px}
+.tbl td{border-bottom:1px solid var(--line);padding:5px 4px}
+.tbl .r{text-align:right}
+.needs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.needs div{border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-size:13px;display:flex;justify-content:space-between;gap:6px}
+.needs .ok{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,transparent)}
+.needs .no{border-color:var(--brick);background:color-mix(in srgb,var(--brick) 8%,transparent)}
+.mt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.mt div{border:1px solid var(--line);border-radius:4px;padding:6px 8px}
+.mt b{display:block;font-size:18px}.mt span{font-size:12px;color:var(--mute)}
+.warn{border-left:3px solid var(--brick);padding:8px 10px;background:color-mix(in srgb,var(--brick) 7%,transparent);font-size:13px;margin-top:10px;border-radius:0 4px 4px 0}
+.code{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;background:var(--cell);padding:8px;border-radius:4px;margin:8px 0}
+.amg h4{font-size:14px;margin:14px 0 4px;display:flex;justify-content:space-between}
+.amr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:13px;padding:4px 2px;border-bottom:1px solid var(--line);cursor:pointer;background:transparent;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.amr:hover{background:color-mix(in srgb,var(--blue) 8%,transparent)}
+textarea{width:100%;min-height:100px;margin-top:8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font:12px ui-monospace,monospace;padding:8px}
+input[type=file]{font-size:14px;max-width:100%}
+.side a{color:var(--blue)}
+</style>
+
+<script>
+{
+const DATA={"dun":{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"code":"N.23","name":"Manjoi","par":"P.063 Tambun","area":116.0,"pop":145492.0,"p65":6.3,"p014":25.2,"inc":5160.0,"incavg":6669.0,"pov":4.6,"hh":3.6,"unemp":3.6,"lfpr":63.7,"gini":0.368,"households":39646.0,"deaths":974.0,"bumi":74.1,"chinese":15.6,"indian":10.0,"other":0.3,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.0999,4.73139],[101.10913,4.73399],[101.11062,4.72856],[101.11307,4.72745],[101.12174,4.7341],[101.12306,4.71372],[101.14881,4.69073],[101.13987,4.68239],[101.14527,4.67475],[101.14897,4.67335],[101.14885,4.67185],[101.13717,4.67096],[101.1327,4.66897],[101.11604,4.64729],[101.1108,4.64877],[101.10957,4.65125],[101.11052,4.65263],[101.10772,4.65486],[101.10603,4.65271],[101.10184,4.65485],[101.09278,4.65365],[101.08793,4.64381],[101.08585,4.64337],[101.0861,4.64104],[101.08072,4.63722],[101.08031,4.62942],[101.07334,4.61454],[101.06831,4.61077],[101.06441,4.61153],[101.06308,4.60721],[101.05634,4.61135],[101.06246,4.63251],[101.06607,4.63318],[101.06441,4.63448],[101.06738,4.63915],[101.06656,4.64193],[101.05995,4.64562],[101.05757,4.64446],[101.0567,4.64142],[101.04596,4.64639],[101.04528,4.65],[101.03546,4.65042],[101.03068,4.65533],[101.02137,4.65894],[101.01948,4.66776],[101.02856,4.67352],[101.02712,4.67509],[101.02804,4.68864],[101.03038,4.69426],[101.04016,4.69413],[101.04337,4.69728],[101.04276,4.70224],[101.03706,4.70557],[101.0342,4.71321],[101.03997,4.73158],[101.04579,4.7347],[101.04732,4.73886],[101.05072,4.74036],[101.05326,4.74376],[101.05259,4.75013],[101.09828,4.73331],[101.09785,4.73139],[101.0999,4.73139]]]]}},{"type":"Feature","properties":{"code":"N.24","name":"Hulu Kinta","par":"P.063 Tambun","area":419.0,"pop":113674.0,"p65":6.7,"p014":24.7,"inc":4842.0,"incavg":5396.0,"pov":7.1,"hh":3.6,"unemp":4.1,"lfpr":66.0,"gini":0.295,"households":30492.0,"deaths":782.0,"bumi":67.4,"chinese":21.4,"indian":10.7,"other":0.5,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.14109,4.78061],[101.1428,4.78013],[101.14547,4.78217],[101.16647,4.77997],[101.16589,4.77534],[101.17013,4.77389],[101.17289,4.77572],[101.17479,4.77408],[101.17915,4.77601],[101.18385,4.77453],[101.18638,4.77569],[101.19208,4.77495],[101.19659,4.77004],[101.1985,4.76296],[101.20708,4.76375],[101.21231,4.75991],[101.21586,4.75495],[101.21535,4.75071],[101.2174,4.74938],[101.22081,4.75171],[101.22453,4.75063],[101.23051,4.75482],[101.2347,4.75425],[101.2384,4.74786],[101.24474,4.74688],[101.24704,4.73841],[101.25227,4.7326],[101.26052,4.73076],[101.26761,4.73247],[101.27059,4.72597],[101.27131,4.71739],[101.27777,4.71273],[101.28558,4.71421],[101.28765,4.71282],[101.29569,4.70387],[101.29694,4.69007],[101.30598,4.68733],[101.31071,4.67833],[101.31984,4.68071],[101.33075,4.68119],[101.33406,4.68339],[101.33644,4.68046],[101.3419,4.67786],[101.34576,4.67203],[101.35022,4.67031],[101.35147,4.66431],[101.35468,4.66109],[101.35821,4.66006],[101.36175,4.65273],[101.36387,4.63687],[101.36639,4.63438],[101.37142,4.635],[101.37707,4.6305],[101.37079,4.62298],[101.37211,4.61472],[101.37405,4.61401],[101.37364,4.60966],[101.36497,4.60767],[101.3642,4.60545],[101.36598,4.60378],[101.36436,4.60129],[101.35842,4.59867],[101.35492,4.59449],[101.34802,4.59215],[101.35146,4.58915],[101.35493,4.57591],[101.35644,4.56733],[101.35466,4.55686],[101.3499,4.56759],[101.34415,4.57536],[101.33771,4.57764],[101.33398,4.57615],[101.32862,4.57858],[101.32056,4.57946],[101.31512,4.58992],[101.30676,4.59233],[101.30277,4.5956],[101.30131,4.60003],[101.29562,4.60138],[101.29345,4.60425],[101.28696,4.60191],[101.28031,4.60253],[101.27734,4.59855],[101.2697,4.60219],[101.26443,4.60191],[101.25099,4.61011],[101.24231,4.60552],[101.23533,4.61247],[101.23909,4.61318],[101.23908,4.61692],[101.23443,4.62027],[101.22794,4.62163],[101.22437,4.62574],[101.22418,4.63099],[101.22237,4.63165],[101.21824,4.63068],[101.21476,4.62739],[101.19939,4.60343],[101.18216,4.59323],[101.18201,4.59131],[101.17358,4.58468],[101.16346,4.58567],[101.15916,4.58058],[101.1531,4.57813],[101.1466,4.572],[101.14128,4.58584],[101.13598,4.58879],[101.13747,4.59245],[101.13547,4.59159],[101.12838,4.59741],[101.12398,4.59516],[101.12156,4.60045],[101.12379,4.60159],[101.12142,4.60976],[101.12445,4.6136],[101.12757,4.60958],[101.13151,4.61275],[101.13117,4.61458],[101.12856,4.61581],[101.13021,4.61832],[101.13711,4.61868],[101.1373,4.62055],[101.1344,4.6209],[101.13616,4.62588],[101.13945,4.62848],[101.13967,4.64935],[101.13507,4.64727],[101.13359,4.64947],[101.13148,4.6498],[101.13123,4.64797],[101.12094,4.65017],[101.11629,4.64772],[101.1327,4.66897],[101.13717,4.67096],[101.14877,4.67159],[101.14897,4.67335],[101.14527,4.67475],[101.13987,4.68239],[101.14881,4.69073],[101.12306,4.71372],[101.12174,4.7341],[101.11307,4.72745],[101.11062,4.72856],[101.10913,4.73399],[101.09785,4.73139],[101.09828,4.73331],[101.05259,4.75013],[101.0577,4.75958],[101.05949,4.76163],[101.06363,4.76255],[101.06662,4.76825],[101.06894,4.76736],[101.07216,4.76872],[101.07836,4.76369],[101.10354,4.77359],[101.10582,4.77279],[101.11559,4.77581],[101.1166,4.78002],[101.12511,4.78397],[101.13374,4.78079],[101.14109,4.78061]]]]}},{"type":"Feature","properties":{"code":"N.25","name":"Canning","par":"P.064 Ipoh Timor","area":14.0,"pop":46935.0,"p65":17.4,"p014":16.3,"inc":4169.0,"incavg":6989.0,"pov":2.4,"hh":3.0,"unemp":2.9,"lfpr":65.7,"gini":0.509,"households":14449.0,"deaths":340.0,"bumi":22.7,"chinese":65.7,"indian":10.9,"other":0.7,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.1188,4.62237],[101.11936,4.62119],[101.12006,4.62261],[101.1228,4.62261],[101.13026,4.6209],[101.13028,4.62219],[101.13594,4.62514],[101.1344,4.6209],[101.1373,4.62055],[101.13711,4.61868],[101.13021,4.61832],[101.12856,4.61581],[101.13117,4.61458],[101.13151,4.61275],[101.12757,4.60958],[101.12445,4.6136],[101.12142,4.60976],[101.12379,4.60159],[101.12156,4.60045],[101.12398,4.59516],[101.12838,4.59741],[101.13547,4.59159],[101.13769,4.5915],[101.13541,4.58855],[101.12789,4.58862],[101.11758,4.58411],[101.10904,4.57631],[101.0977,4.58742],[101.09005,4.59191],[101.10304,4.59666],[101.1021,4.60563],[101.10469,4.60705],[101.10549,4.61648],[101.10363,4.61806],[101.10627,4.6265],[101.1152,4.62498],[101.1188,4.62237]]]]}},{"type":"Feature","properties":{"code":"N.26","name":"Tebing Tinggi","par":"P.064 Ipoh Timor","area":21.0,"pop":55108.0,"p65":7.5,"p014":27.4,"inc":4783.0,"incavg":5519.0,"pov":1.6,"hh":3.5,"unemp":6.3,"lfpr":65.4,"gini":0.32,"households":15257.0,"deaths":377.0,"bumi":63.5,"chinese":28.8,"indian":7.4,"other":0.4,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.07789,4.59854],[101.07647,4.59644],[101.07653,4.5912],[101.07947,4.59221],[101.08024,4.5944],[101.08315,4.59357],[101.07619,4.58048],[101.07587,4.57476],[101.07754,4.57319],[101.07594,4.5733],[101.07523,4.57078],[101.07259,4.57067],[101.07428,4.56182],[101.07098,4.5618],[101.07011,4.55967],[101.06989,4.55443],[101.07919,4.552],[101.07628,4.54821],[101.07392,4.53369],[101.06716,4.51982],[101.06621,4.51413],[101.05771,4.50868],[101.05624,4.50239],[101.05462,4.50143],[101.05377,4.49167],[101.04727,4.49226],[101.04524,4.49796],[101.05071,4.52587],[101.04611,4.52721],[101.04487,4.52978],[101.04156,4.52785],[101.04001,4.53483],[101.04262,4.54079],[101.04999,4.54201],[101.05317,4.54015],[101.05726,4.55915],[101.0692,4.58395],[101.06696,4.58579],[101.06648,4.58963],[101.07126,4.59281],[101.07565,4.60035],[101.07789,4.59854]]]]}},{"type":"Feature","properties":{"code":"N.27","name":"Pasir Pinji","par":"P.064 Ipoh Timor","area":8.0,"pop":32657.0,"p65":17.1,"p014":24.1,"inc":4639.0,"incavg":5932.0,"pov":1.3,"hh":3.2,"unemp":5.4,"lfpr":67.9,"gini":0.364,"households":9557.0,"deaths":231.0,"bumi":13.3,"chinese":81.7,"indian":4.6,"other":0.3,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.09234,4.5904],[101.0977,4.58742],[101.10904,4.57631],[101.09469,4.57442],[101.09066,4.56856],[101.08454,4.56437],[101.0847,4.55581],[101.07919,4.552],[101.06989,4.55443],[101.07098,4.5618],[101.07428,4.56182],[101.07259,4.57067],[101.07523,4.57078],[101.07594,4.5733],[101.07754,4.57319],[101.07587,4.57476],[101.07647,4.58144],[101.08253,4.59068],[101.08408,4.58794],[101.08891,4.5886],[101.09025,4.59175],[101.09234,4.5904]]]]}},{"type":"Feature","properties":{"code":"N.28","name":"Bercham","par":"P.065 Ipoh Barat","area":15.0,"pop":70269.0,"p65":10.6,"p014":19.4,"inc":4858.0,"incavg":6106.0,"pov":3.1,"hh":3.5,"unemp":4.6,"lfpr":63.3,"gini":0.372,"households":19390.0,"deaths":502.0,"bumi":25.8,"chinese":59.3,"indian":14.4,"other":0.5,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.10236,4.65458],[101.10603,4.65271],[101.10772,4.65486],[101.11052,4.65263],[101.10957,4.65125],[101.1108,4.64877],[101.11604,4.64729],[101.12094,4.65017],[101.13123,4.64797],[101.13148,4.6498],[101.13359,4.64947],[101.13507,4.64727],[101.13967,4.64935],[101.13896,4.62739],[101.13028,4.62219],[101.13026,4.6209],[101.1228,4.62261],[101.12006,4.62261],[101.11936,4.62119],[101.11583,4.62472],[101.10574,4.62665],[101.09532,4.63202],[101.09103,4.63562],[101.08732,4.64376],[101.09278,4.65365],[101.10236,4.65458]]]]}},{"type":"Feature","properties":{"code":"N.29","name":"Kepayang","par":"P.065 Ipoh Barat","area":13.0,"pop":23188.0,"p65":11.5,"p014":20.4,"inc":4466.0,"incavg":14717.0,"pov":6.3,"hh":3.2,"unemp":4.3,"lfpr":61.3,"gini":0.736,"households":6623.0,"deaths":168.0,"bumi":46.8,"chinese":34.6,"indian":18.1,"other":0.5,"water":95.3},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.10488,4.6205],[101.10363,4.61806],[101.10549,4.61648],[101.10469,4.60705],[101.1021,4.60563],[101.10304,4.59666],[101.09005,4.59191],[101.08891,4.5886],[101.08689,4.58792],[101.08408,4.58794],[101.08289,4.58965],[101.08315,4.59357],[101.08024,4.5944],[101.07947,4.59221],[101.07653,4.5912],[101.07647,4.59644],[101.07813,4.59937],[101.07565,4.60035],[101.07365,4.59873],[101.07681,4.60752],[101.07948,4.60975],[101.08172,4.61512],[101.0777,4.61589],[101.07853,4.61947],[101.0764,4.62024],[101.08109,4.63192],[101.08072,4.63722],[101.0861,4.64104],[101.08613,4.64368],[101.08732,4.64376],[101.09103,4.63562],[101.10627,4.6265],[101.10488,4.6205]]]]}},{"type":"Feature","properties":{"code":"N.30","name":"Buntong","par":"P.065 Ipoh Barat","area":9.0,"pop":41521.0,"p65":11.7,"p014":21.3,"inc":3578.0,"incavg":5102.0,"pov":9.2,"hh":3.6,"unemp":3.8,"lfpr":68.4,"gini":0.37,"households":11179.0,"deaths":291.0,"bumi":14.2,"chinese":35.7,"indian":49.6,"other":0.5,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.07781,4.61981],[101.0777,4.61589],[101.08172,4.61512],[101.07626,4.60636],[101.07126,4.59281],[101.06648,4.58963],[101.06696,4.58579],[101.0692,4.58395],[101.06638,4.57855],[101.06191,4.57979],[101.05357,4.57909],[101.04527,4.58429],[101.03913,4.58577],[101.04383,4.60575],[101.04915,4.60127],[101.05159,4.60307],[101.05317,4.59429],[101.05622,4.59172],[101.06024,4.5988],[101.06441,4.61153],[101.06719,4.61046],[101.07196,4.61259],[101.0758,4.61963],[101.07781,4.61981]]]]}},{"type":"Feature","properties":{"code":"N.31","name":"Jelapang","par":"P.066 Batu Gajah","area":77.0,"pop":45509.0,"p65":11.9,"p014":20.0,"inc":4094.0,"incavg":4929.0,"pov":6.1,"hh":3.5,"unemp":5.3,"lfpr":63.2,"gini":0.339,"households":12569.0,"deaths":323.0,"bumi":13.3,"chinese":56.9,"indian":29.2,"other":0.5,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.03068,4.65533],[101.03546,4.65042],[101.04528,4.65],[101.04596,4.64639],[101.0567,4.64142],[101.05757,4.64446],[101.05995,4.64562],[101.06656,4.64193],[101.06738,4.63915],[101.06441,4.63448],[101.06607,4.63318],[101.06246,4.63251],[101.05634,4.61135],[101.06308,4.6072],[101.05622,4.59172],[101.05317,4.59429],[101.05159,4.60307],[101.04915,4.60127],[101.04383,4.60575],[101.03562,4.56308],[101.02963,4.55228],[101.02715,4.51662],[101.02089,4.50084],[101.01429,4.5019],[101.01527,4.50332],[101.00959,4.50697],[100.9985,4.50163],[100.99833,4.49886],[100.98952,4.50542],[100.9911,4.5097],[100.97977,4.50879],[100.97612,4.50696],[100.97649,4.50901],[100.97243,4.51253],[100.9801,4.51813],[100.97907,4.5212],[100.98371,4.52592],[100.98466,4.5394],[100.98764,4.54121],[100.98863,4.54522],[100.99307,4.55033],[100.99209,4.55207],[100.99657,4.55675],[100.99541,4.56003],[100.99776,4.56516],[100.99728,4.5726],[101.00037,4.5792],[100.99959,4.58396],[101.00996,4.59004],[101.01525,4.59673],[101.01627,4.60345],[101.00985,4.60967],[101.01366,4.61416],[101.01197,4.62149],[101.01468,4.62619],[101.01264,4.63046],[101.01541,4.63568],[101.00994,4.64165],[101.01208,4.64838],[101.01802,4.64953],[101.01815,4.65371],[101.02017,4.65474],[101.02102,4.65891],[101.03068,4.65533]]]]}},{"type":"Feature","properties":{"code":"N.32","name":"Menglembu","par":"P.066 Batu Gajah","area":21.0,"pop":45529.0,"p65":11.5,"p014":19.8,"inc":3258.0,"incavg":4056.0,"pov":8.2,"hh":3.3,"unemp":7.4,"lfpr":68.8,"gini":0.324,"households":13198.0,"deaths":304.0,"bumi":14.2,"chinese":69.9,"indian":15.2,"other":0.6,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.04552,4.58414],[101.05357,4.57909],[101.06191,4.57979],[101.06638,4.57855],[101.05726,4.55915],[101.05317,4.54015],[101.04999,4.54201],[101.04262,4.54079],[101.04001,4.53483],[101.04156,4.52785],[101.04487,4.52978],[101.04611,4.52721],[101.05071,4.52587],[101.04516,4.50118],[101.03904,4.50574],[101.02905,4.50854],[101.02384,4.50816],[101.02742,4.518],[101.02963,4.55228],[101.03562,4.56308],[101.03913,4.58577],[101.04552,4.58414]]]]}},{"type":"Feature","properties":{"code":"N.33","name":"Tronoh","par":"P.066 Batu Gajah","area":118.0,"pop":46189.0,"p65":9.1,"p014":24.9,"inc":4563.0,"incavg":4946.0,"pov":7.7,"hh":3.5,"unemp":3.3,"lfpr":62.8,"gini":0.275,"households":12455.0,"deaths":328.0,"bumi":47.8,"chinese":37.6,"indian":14.3,"other":0.3,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[100.9911,4.5097],[100.98952,4.50542],[100.99833,4.49886],[100.9985,4.50163],[101.00959,4.50697],[101.01527,4.50332],[101.01429,4.5019],[101.02089,4.50084],[101.02384,4.50816],[101.03064,4.50815],[101.02848,4.50149],[101.02774,4.49053],[101.04113,4.47841],[101.04631,4.45929],[101.04253,4.46157],[101.04145,4.4605],[101.03016,4.4677],[101.0249,4.46796],[101.0228,4.45525],[101.02517,4.45321],[101.02329,4.44954],[101.01176,4.45112],[101.01345,4.4429],[101.01119,4.44249],[101.01195,4.43826],[101.01308,4.43821],[101.01275,4.43384],[101.02365,4.39771],[101.02848,4.37476],[101.02932,4.36231],[101.02079,4.36336],[101.01668,4.36234],[101.01298,4.36525],[101.01069,4.36254],[101.00039,4.36346],[101.00274,4.35853],[101.00204,4.35249],[100.97965,4.36802],[100.98065,4.38827],[100.94443,4.39169],[100.9484,4.4292],[100.94876,4.45065],[100.95832,4.48075],[100.97612,4.50696],[100.97977,4.50879],[100.9911,4.5097]]]]}},{"type":"Feature","properties":{"code":"N.44","name":"Sungai Rapat","par":"P.071 Gopeng","area":54.0,"pop":76028.0,"p65":7.3,"p014":26.2,"inc":4062.0,"incavg":4795.0,"pov":6.4,"hh":3.6,"unemp":2.9,"lfpr":57.4,"gini":0.308,"households":20290.0,"deaths":540.0,"bumi":59.9,"chinese":30.3,"indian":9.4,"other":0.4,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.11771,4.57887],[101.11975,4.5796],[101.11988,4.57664],[101.11217,4.57242],[101.11346,4.56607],[101.10807,4.56542],[101.10594,4.56208],[101.10631,4.55897],[101.10403,4.55866],[101.10436,4.55029],[101.10834,4.5498],[101.10964,4.54538],[101.10124,4.5471],[101.0967,4.544],[101.09465,4.54448],[101.09412,4.54262],[101.0914,4.54271],[101.09222,4.53947],[101.09711,4.53732],[101.09493,4.52732],[101.0912,4.52305],[101.09274,4.514],[101.09846,4.51679],[101.10309,4.51713],[101.10488,4.51545],[101.10884,4.51649],[101.10615,4.51143],[101.10691,4.50942],[101.1001,4.49913],[101.09768,4.49673],[101.09597,4.49774],[101.09489,4.49267],[101.09979,4.48764],[101.09118,4.48223],[101.08589,4.47464],[101.06929,4.47313],[101.06726,4.46743],[101.06853,4.45676],[101.06518,4.45003],[101.04884,4.44971],[101.04113,4.47841],[101.02774,4.49053],[101.02938,4.50599],[101.03064,4.50815],[101.03915,4.5057],[101.04599,4.50141],[101.04547,4.49582],[101.04706,4.49241],[101.05377,4.49167],[101.05462,4.50143],[101.05624,4.50239],[101.05771,4.50868],[101.06659,4.51488],[101.06716,4.51982],[101.07392,4.53369],[101.07645,4.54864],[101.0847,4.55581],[101.08454,4.56437],[101.09066,4.56856],[101.09507,4.57467],[101.10879,4.57615],[101.11575,4.58236],[101.11771,4.57887]]]]}},{"type":"Feature","properties":{"code":"N.45","name":"Simpang Pulai","par":"P.071 Gopeng","area":121.0,"pop":98997.0,"p65":9.7,"p014":22.4,"inc":4988.0,"incavg":6762.0,"pov":3.0,"hh":3.5,"unemp":4.1,"lfpr":65.1,"gini":0.377,"households":27255.0,"deaths":687.0,"bumi":41.2,"chinese":51.4,"indian":7.0,"other":0.5,"water":100.0},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.22794,4.62163],[101.23443,4.62027],[101.23874,4.61732],[101.23909,4.61318],[101.23533,4.61247],[101.24323,4.60506],[101.25099,4.61011],[101.26443,4.60191],[101.2697,4.60219],[101.27734,4.59855],[101.28031,4.60253],[101.28696,4.60191],[101.29345,4.60425],[101.29562,4.60138],[101.30131,4.60003],[101.30277,4.5956],[101.30676,4.59233],[101.31512,4.58992],[101.32056,4.57946],[101.32862,4.57858],[101.33398,4.57615],[101.33771,4.57764],[101.34415,4.57536],[101.35076,4.56466],[101.33877,4.56507],[101.33045,4.56144],[101.32693,4.56226],[101.32642,4.55927],[101.32433,4.5588],[101.32341,4.55576],[101.32152,4.55554],[101.32036,4.55333],[101.31856,4.55367],[101.31783,4.55717],[101.31605,4.5582],[101.31376,4.55567],[101.31124,4.55623],[101.31197,4.55247],[101.31378,4.5511],[101.31026,4.54992],[101.31279,4.54292],[101.31019,4.54333],[101.30717,4.54973],[101.30358,4.55196],[101.29854,4.54874],[101.29779,4.55069],[101.30019,4.55732],[101.29618,4.56288],[101.29597,4.56719],[101.28294,4.56726],[101.27983,4.57035],[101.27153,4.57357],[101.26655,4.57213],[101.26391,4.57556],[101.26339,4.57296],[101.25889,4.57425],[101.25663,4.57324],[101.25361,4.5755],[101.2464,4.56985],[101.2429,4.56893],[101.24112,4.57099],[101.23932,4.57005],[101.23018,4.57219],[101.2264,4.57082],[101.21795,4.57204],[101.21386,4.5709],[101.21056,4.56668],[101.20409,4.56412],[101.19977,4.56468],[101.18316,4.55629],[101.17739,4.55689],[101.17357,4.5546],[101.16807,4.55532],[101.15828,4.54391],[101.15215,4.54209],[101.15094,4.53553],[101.136,4.53374],[101.12954,4.52878],[101.12198,4.52636],[101.1187,4.52686],[101.11146,4.52324],[101.10701,4.52005],[101.10789,4.51703],[101.10637,4.51575],[101.0995,4.51693],[101.09274,4.514],[101.0912,4.52305],[101.09493,4.52732],[101.09711,4.53732],[101.09222,4.53947],[101.0914,4.54271],[101.09412,4.54262],[101.09465,4.54448],[101.0967,4.544],[101.10124,4.5471],[101.10964,4.54538],[101.10834,4.5498],[101.10436,4.55029],[101.10403,4.55866],[101.10631,4.55897],[101.10594,4.56208],[101.10807,4.56542],[101.11346,4.56607],[101.11217,4.57242],[101.11331,4.57379],[101.11988,4.57664],[101.11975,4.5796],[101.11775,4.5788],[101.11575,4.58236],[101.11758,4.58411],[101.12789,4.58862],[101.13598,4.58879],[101.14128,4.58584],[101.1466,4.572],[101.1531,4.57813],[101.15916,4.58058],[101.16346,4.58567],[101.17358,4.58468],[101.18201,4.59131],[101.18216,4.59323],[101.19939,4.60343],[101.21824,4.63068],[101.22418,4.63099],[101.22437,4.62574],[101.22794,4.62163]]]]}}]},"kinta":{"type":"Feature","properties":{"name":"Kinta"},"geometry":{"type":"MultiPolygon","coordinates":[[[[101.13058,4.78079],[101.13943,4.77974],[101.14435,4.78158],[101.16234,4.78018],[101.16392,4.77984],[101.16381,4.77545],[101.16748,4.77445],[101.17063,4.77601],[101.18173,4.77484],[101.1865,4.7766],[101.19279,4.77311],[101.19717,4.76416],[101.20217,4.76315],[101.20623,4.76424],[101.21053,4.76121],[101.21402,4.75631],[101.21463,4.75169],[101.21687,4.75107],[101.22729,4.75608],[101.23111,4.75635],[101.23758,4.75017],[101.24304,4.74923],[101.24956,4.73521],[101.25657,4.73247],[101.26496,4.73619],[101.267,4.73537],[101.27068,4.72796],[101.26916,4.72685],[101.26965,4.71799],[101.27597,4.71393],[101.28493,4.71464],[101.2945,4.7037],[101.29558,4.6915],[101.30433,4.68767],[101.30977,4.68008],[101.31732,4.67974],[101.33186,4.68401],[101.33964,4.67762],[101.34392,4.67151],[101.34739,4.67003],[101.35171,4.66121],[101.35481,4.66021],[101.35913,4.65459],[101.36239,4.63824],[101.36409,4.63581],[101.36952,4.63447],[101.37469,4.62888],[101.36922,4.61834],[101.37228,4.61],[101.36588,4.60707],[101.36474,4.6031],[101.36046,4.60059],[101.354,4.59318],[101.3486,4.59222],[101.35435,4.5739],[101.35477,4.5634],[101.35265,4.55353],[101.35404,4.54825],[101.35695,4.54471],[101.35763,4.53925],[101.2669,4.53815],[101.18711,4.50569],[101.18432,4.50192],[101.18261,4.50285],[101.18032,4.50087],[101.17525,4.50013],[101.17519,4.49604],[101.17346,4.49565],[101.16961,4.49968],[101.16574,4.49892],[101.16441,4.49446],[101.16544,4.49241],[101.16027,4.49261],[101.15573,4.48626],[101.14573,4.49329],[101.14314,4.48926],[101.13168,4.49313],[101.1285,4.49313],[101.12721,4.49038],[101.12471,4.4899],[101.12228,4.49314],[101.11692,4.48791],[101.11769,4.47933],[101.11953,4.47846],[101.12239,4.48291],[101.12626,4.4823],[101.12673,4.47643],[101.1246,4.47168],[101.12702,4.4706],[101.1267,4.46847],[101.11921,4.46507],[101.11123,4.46382],[101.11725,4.45977],[101.11006,4.4548],[101.10536,4.45645],[101.10342,4.4553],[101.08393,4.45544],[101.08285,4.44834],[101.08645,4.44784],[101.08604,4.44372],[101.08779,4.44271],[101.08596,4.43668],[101.08225,4.43703],[101.06861,4.44857],[101.05445,4.44847],[101.06346,4.42989],[101.051,4.422],[101.05261,4.41905],[101.05118,4.41728],[101.05262,4.41166],[101.0573,4.40746],[101.05655,4.40143],[101.0604,4.3989],[101.06087,4.39544],[101.0632,4.39303],[101.06191,4.39049],[101.06328,4.38883],[101.06282,4.3851],[101.06946,4.38064],[101.07169,4.38125],[101.07559,4.37748],[101.07807,4.37877],[101.07957,4.37645],[101.07703,4.36724],[101.07948,4.36574],[101.07945,4.36322],[101.07718,4.36163],[101.07706,4.35834],[101.07439,4.35465],[101.07883,4.34899],[101.07857,4.33846],[101.08019,4.3337],[101.07468,4.32893],[101.07057,4.31228],[101.07703,4.30672],[101.07593,4.30038],[101.0826,4.29098],[101.08148,4.28636],[101.08347,4.2812],[101.08187,4.27926],[101.0829,4.27533],[101.08149,4.27172],[101.08304,4.26938],[101.08276,4.26529],[101.08051,4.26261],[101.0799,4.25711],[101.07394,4.25284],[101.07121,4.24804],[101.04617,4.25407],[101.008,4.25149],[101.00029,4.25964],[101.00135,4.26353],[101.00502,4.26743],[100.99934,4.27473],[101.00005,4.2801],[100.9969,4.28565],[100.99878,4.29027],[101.00189,4.28991],[101.01271,4.29746],[101.00977,4.30914],[101.01507,4.31998],[101.01434,4.32959],[101.01249,4.33191],[101.01009,4.34288],[101.00639,4.34513],[101.00312,4.35323],[100.99546,4.35924],[100.99001,4.36036],[100.98023,4.36841],[100.97719,4.36824],[100.97167,4.37239],[100.97231,4.38083],[100.97601,4.37874],[100.98099,4.37973],[100.98071,4.38637],[100.9468,4.3896],[100.95208,4.45524],[100.96015,4.47964],[100.97717,4.50554],[100.9741,4.51081],[100.98072,4.51535],[100.98014,4.51945],[100.98318,4.52274],[100.98572,4.53749],[100.98786,4.53891],[100.99664,4.55525],[100.99839,4.56361],[100.9975,4.56901],[101.00053,4.58066],[101.00153,4.58243],[101.00778,4.58497],[101.0136,4.59229],[101.01453,4.60249],[101.0107,4.60752],[101.01199,4.61049],[101.01658,4.6122],[101.01706,4.61486],[101.01216,4.61916],[101.0141,4.62442],[101.01294,4.62833],[101.01421,4.63446],[101.01066,4.63982],[101.01291,4.64615],[101.01756,4.64785],[101.0212,4.65499],[101.02033,4.66548],[101.02695,4.67275],[101.0292,4.68948],[101.03118,4.69287],[101.03805,4.69273],[101.0426,4.69596],[101.04224,4.70126],[101.03687,4.704],[101.0342,4.71239],[101.03887,4.7228],[101.03828,4.72903],[101.0441,4.73202],[101.04585,4.736],[101.05137,4.73979],[101.05153,4.7485],[101.05792,4.75907],[101.06278,4.76091],[101.06552,4.76635],[101.07132,4.76667],[101.07602,4.76342],[101.08224,4.7641],[101.10119,4.77249],[101.10589,4.77212],[101.11097,4.77408],[101.11565,4.77981],[101.11902,4.78034],[101.12232,4.78313],[101.13058,4.78079]]]]}},"bench":{"Perak":{"pop":2496041.0,"p65":9.0,"inc":4305,"pov":7.5,"hh":3.61,"unemp":4.8},"Malaysia":{"pop":30260951.0,"p65":6.8,"inc":5818,"pov":6.8,"hh":3.97,"unemp":4.5}},"trend":[{"y":1980,"pop":564500,"o":26462},{"y":1991,"pop":627899,"o":32393},{"y":2000,"pop":703493,"o":40986},{"y":2010,"pop":749474,"o":58749},{"y":2020,"pop":888767,"o":83200}]};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>Number(n).toLocaleString('en-MY',{minimumFractionDigits:d,maximumFractionDigits:d});
+const $=id=>document.getElementById(id);
+const F=DATA.dun.features,P=F.map(f=>f.properties),B=DATA.bench;
+for(const p of P){p.o65=p.pop*p.p65/100;p.o65d=p.o65/p.area}
+const tot=P.reduce((s,p)=>s+p.pop,0),totO=P.reduce((s,p)=>s+p.o65,0);
+const LAY=[
+ {k:'index',n:'Vulnerability index',u:'',d:0,bad:'high'},{k:'p65',n:'Share aged 65+',u:'%',d:1,bad:'high'},
+ {k:'o65d',n:'Older persons per km²',u:'',d:0,bad:'high'},{k:'o65',n:'Older persons (65+)',u:'',d:0,bad:'high'},
+ {k:'pov',n:'Poverty incidence',u:'%',d:1,bad:'high'},{k:'inc',n:'Median household income',u:'RM',d:0,bad:'low'},
+ {k:'hh',n:'Average household size',u:'',d:1,bad:'low'},{k:'unemp',n:'Unemployment rate',u:'%',d:1,bad:'high'}];
+const LY=k=>LAY.find(l=>l.k===k);
+// ---------- index construction ----------
+const IND=[{k:'p65',n:'65+ share',dir:1,dom:'age'},{k:'pov',n:'Poverty',dir:1,dom:'eco'},{k:'inc',n:'Income (low)',dir:-1,dom:'eco'},{k:'hh',n:'Household (small)',dir:-1,dom:'hhd'},{k:'unemp',n:'Unemployment',dir:1,dom:'lab'}];
+const DOM=[{k:'age',n:'Ageing: 65+ share'},{k:'eco',n:'Economic: poverty, income'},{k:'hhd',n:'Care: small households'},{k:'lab',n:'Labour: unemployment'}];
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length,sd=a=>{const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))||1};
+const RAW=IND.map(i=>P.map(p=>p[i.k]*i.dir));
+function scale(v,how){if(how==='pr'){return v.map(x=>v.filter(y=>y<=x).length/v.length*100)}
+ if(how==='z'){const m=mean(v),s=sd(v);return v.map(x=>Math.max(0,Math.min(100,50+((x-m)/s)*20)))}
+ const lo=Math.min(...v),hi=Math.max(...v);return v.map(x=>hi>lo?(x-lo)/(hi-lo)*100:50)}
+function build(w,how,agg){const S=RAW.map(v=>scale(v,how));
+ const dv=P.map((_,j)=>{const o={};for(const d of DOM){const ix=IND.map((x,i)=>x.dom===d.k?i:-1).filter(i=>i>=0);o[d.k]=mean(ix.map(i=>S[i][j]))}return o});
+ const ws=DOM.reduce((s,d)=>s+w[d.k],0)||1;
+ return dv.map(o=>agg==='ge'?Math.exp(DOM.reduce((s,d)=>s+w[d.k]/ws*Math.log(Math.max(1,o[d.k])),0)):DOM.reduce((s,d)=>s+w[d.k]*o[d.k],0)/ws).map((x,j)=>({x,dv:dv[j]}))}
+// correlation & PCA
+const Z=RAW.map(v=>{const m=mean(v),s=sd(v);return v.map(x=>(x-m)/s)});
+const COR=Z.map(a=>Z.map(b=>a.reduce((s,x,i)=>s+x*b[i],0)/(a.length-1)));
+const kI=IND.length,rbar=(COR.flat().reduce((s,x)=>s+x,0)-kI)/(kI*(kI-1)),ALPHA=kI*rbar/(1+(kI-1)*rbar);
+let ev=IND.map(()=>1);for(let it=0;it<200;it++){const n=COR.map(r=>r.reduce((s,x,i)=>s+x*ev[i],0));const l=Math.hypot(...n);ev=n.map(x=>x/l)}
+const lam=COR.map(r=>r.reduce((s,x,i)=>s+x*ev[i],0)).reduce((s,x,i)=>s+x*ev[i],0);
+const PCAW=(()=>{const sq=ev.map(x=>x*x),o={};for(const d of DOM)o[d.k]=IND.reduce((s,x,i)=>s+(x.dom===d.k?sq[i]:0),0);const t=Object.values(o).reduce((a,b)=>a+b,0);for(const k in o)o[k]=Math.round(o[k]/t*100);return o})();
+const WEQ={age:25,eco:25,hhd:25,lab:25},WDEF={age:35,eco:30,hhd:20,lab:15};
+let W={...WDEF},NRM='mm',AGG='ar';
+try{const s=JSON.parse(localStorage.getItem('cr3')||'null');if(s&&s.W&&DOM.every(d=>typeof s.W[d.k]==='number')){W=s.W;NRM=s.N||'mm';AGG=s.A||'ar'}}catch(e){}
+const save=()=>{try{localStorage.setItem('cr3',JSON.stringify({W,N:NRM,A:AGG}))}catch(e){}};
+function calc(){const r=build(W,NRM,AGG);P.forEach((p,j)=>{p.index=r[j].x;Object.assign(p,r[j].dv)})}
+calc();
+// Monte Carlo uncertainty: weights ~ Dirichlet(1), scaling and aggregation drawn at random
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function monte(){seed=7;const R=P.map(()=>[]);for(let t=0;t<1000;t++){const g=DOM.map(()=>-Math.log(rnd()||1e-9));const w={};DOM.forEach((d,i)=>w[d.k]=g[i]);
+ const r=build(w,['mm','pr','z'][Math.floor(rnd()*3)],rnd()<.5?'ar':'ge').map(o=>o.x);const ord=r.map((x,i)=>[x,i]).sort((a,b)=>b[0]-a[0]);ord.forEach(([,i],k)=>R[i].push(k+1))}
+ return R.map(a=>{a.sort((x,y)=>x-y);return{lo:a[Math.floor(a.length*.05)],md:a[Math.floor(a.length*.5)],hi:a[Math.floor(a.length*.95)]}})}
+const MC=monte();
+let layer='index',sel=P.reduce((a,b)=>b.p65>a.p65?b:a),picking=false;
+
+// ---------- map ----------
+const lat0=4.6,lng0=101.08,KX=111.32*Math.cos(lat0*Math.PI/180),KY=110.57;
+const pj=(lng,lat)=>[(lng-lng0)*KX,(lat0-lat)*KY],ipj=(x,y)=>[lng0+x/KX,lat0-y/KY];
+const ringD=r=>'M'+r.map(([x,y])=>pj(x,y).map(v=>v.toFixed(3)).join(' ')).join('L')+'Z';
+const polyD=g=>g.coordinates.map(p=>p.map(ringD).join('')).join('');
+for(const f of F)f.d=polyD(f.geometry);
+const kd=polyD(DATA.kinta.geometry);
+const svgm=$('msvg'),box=$('map'),tip=$('tip'),gW=$('world');
+function inRing(x,y,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [xi,yi]=r[i],[xj,yj]=r[j];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c}
+function inside(lat,lng){for(const f of F)for(const poly of f.geometry.coordinates){if(inRing(lng,lat,poly[0])&&!poly.slice(1).some(h=>inRing(lng,lat,h)))return f.properties}return null}
+for(const f of F){let a=[1e9,1e9,-1e9,-1e9];for(const p of f.geometry.coordinates)for(const c of p[0])a=[Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[2],c[0]),Math.max(a[3],c[1])];
+ const cx=(a[0]+a[2])/2,cy=(a[1]+a[3])/2;let best=[cx,cy],bd=1e9;for(let i=1;i<16;i++)for(let j=1;j<16;j++){const lo=a[0]+(a[2]-a[0])*i/16,la=a[1]+(a[3]-a[1])*j/16;if(inside(la,lo)===f.properties){const d=(lo-cx)**2+(la-cy)**2;if(d<bd){bd=d;best=[lo,la]}}}f.lab=best;f.bb=a}
+let T={s:1,x:0,y:0};
+const bounds=(()=>{let a=[1e9,1e9,-1e9,-1e9];for(const f of F)for(const p of f.geometry.coordinates)for(const c of p[0]){const [x,y]=pj(c[0],c[1]);a=[Math.min(a[0],x),Math.min(a[1],y),Math.max(a[2],x),Math.max(a[3],y)]}return a})();
+const pal=t=>`color-mix(in srgb,var(--brick) ${Math.round(8+t*87)}%,var(--cell))`;
+const cls=k=>{const v=P.map(p=>p[k]),lo=Math.min(...v),hi=Math.max(...v),bad=LY(k).bad;return p=>{let t=hi>lo?(p[k]-lo)/(hi-lo):.5;if(bad==='low')t=1-t;return Math.min(4,Math.floor(t*5))}};
+const val=(p,k)=>{const l=LY(k),v=p[k];return l.u==='RM'?'RM'+fmt(v):fmt(v,l.d)+(l.u==='%'?'%':'')};
+function fit(bb=bounds){const W2=box.clientWidth,H=box.clientHeight;if(!W2||!H)return;const t=W2<600?60:20,bt=W2<600?20:90,sd2=W2<600?16:60;const s=Math.min((W2-2*sd2)/(bb[2]-bb[0]),(H-t-bt)/(bb[3]-bb[1]));T={s,x:W2/2-s*(bb[0]+bb[2])/2,y:t+(H-t-bt)/2-s*(bb[1]+bb[3])/2};place(true)}
+const reachOn=()=>!!RES;
+function paintPolys(){const c=cls(layer),op=reachOn()||NET?0.38:0.92;let h=`<path d="${kd}" style="fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--mute)" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>`;
+ for(const f of F){const p=f.properties;if(p!==sel)h+=`<path class="dun" data-c="${esc(p.code)}" d="${f.d}" style="fill:${pal(c(p)/4)};fill-opacity:${op}"/>`}
+ const sf=F.find(f=>f.properties===sel);if(sf)h+=`<path class="dun sel" data-c="${esc(sel.code)}" d="${sf.d}" style="fill:${pal(c(sel)/4)};fill-opacity:${op}"/>`;$('gp').innerHTML=h}
+function labels(){const cc=cls(layer),placed=[];let h='';const ord=[...F].sort((a,b)=>(b.properties===sel)-(a.properties===sel)||cc(b.properties)-cc(a.properties)||b.properties.area-a.properties.area);
+ for(const f of ord){const p=f.properties,[x,y]=pj(f.lab[0],f.lab[1]),sx=T.x+x*T.s,sy=T.y+y*T.s,w=p.name.length*7+6,bx=[sx-w/2,sy-9,sx+w/2,sy+7];if(placed.some(q=>bx[0]<q[2]&&bx[2]>q[0]&&bx[1]<q[3]&&bx[3]>q[1]))continue;placed.push(bx);h+=`<text x="${sx.toFixed(1)}" y="${(sy+4).toFixed(1)}" text-anchor="middle">${esc(p.name)}</text>`}
+ $('gl').innerHTML=h;const nice=[0.1,0.25,0.5,1,2,5,10,20],km=nice.find(k=>k*T.s>=70)||20;$('sbar').innerHTML=`${km<1?km*1000+' m':km+' km'}<i style="width:${(km*T.s).toFixed(0)}px"></i>`}
+let lastS=0;
+function place(force){gW.setAttribute('transform',`translate(${T.x.toFixed(1)} ${T.y.toFixed(1)}) scale(${T.s.toFixed(4)})`);labels();if(force||Math.abs(T.s-lastS)>1e-9){lastS=T.s;paintPoints()}}
+function paint(){paintPolys();paintPoints();labels()}
+// pan / zoom / hover
+let drag=null,moved=false;
+svgm.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,tx:T.x,ty:T.y};moved=false;svgm.setPointerCapture(e.pointerId)});
+svgm.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){moved=true;svgm.classList.add('drag');T.x=drag.tx+dx;T.y=drag.ty+dy;place();tip.style.display='none'}return}
+ const t=e.target.closest&&e.target.closest('.dun');if(!t){tip.style.display='none';return}const p=P.find(q=>q.code===t.dataset.c),r=box.getBoundingClientRect();
+ tip.innerHTML=`<b>${esc(p.name)}</b> (${esc(p.code)})<br>${esc(LY(layer).n)}: ${val(p,layer)}<br>Older persons 65+: ${fmt(p.o65)}`;tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+14,r.width-260)+'px';tip.style.top=(e.clientY-r.top+14)+'px'});
+svgm.addEventListener('pointerleave',()=>{tip.style.display='none'});
+svgm.addEventListener('pointerup',e=>{svgm.classList.remove('drag');const was=drag;drag=null;if(moved||!was)return;const r=svgm.getBoundingClientRect();const [lng,lat]=ipj((e.clientX-r.left-T.x)/T.s,(e.clientY-r.top-T.y)/T.s);
+ if(picking){analyse(lat,lng);return}const p=inside(lat,lng);if(p){sel=p;go(3);refresh()}});
+function zoomAt(f,cx,cy){const ns=Math.max(2,Math.min(4000,T.s*f));T.x=cx-(cx-T.x)*ns/T.s;T.y=cy-(cy-T.y)*ns/T.s;T.s=ns;place()}
+svgm.addEventListener('wheel',e=>{e.preventDefault();const r=svgm.getBoundingClientRect();zoomAt(e.deltaY<0?1.2:1/1.2,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+$('zin').onclick=()=>zoomAt(1.4,box.clientWidth/2,box.clientHeight/2);$('zout').onclick=()=>zoomAt(1/1.4,box.clientWidth/2,box.clientHeight/2);$('zfit').onclick=()=>fit();
+const ro=new ResizeObserver(()=>fit());ro.observe(box);
+
+// ---------- street network ----------
+const WALKX=new Set(['motorway','motorway_link','proposed','construction','raceway','abandoned','platform','bus_stop','elevator','rest_area','services']);
+const CARS={motorway:90,motorway_link:50,trunk:70,trunk_link:40,primary:50,primary_link:40,secondary:40,secondary_link:35,tertiary:35,tertiary_link:30,unclassified:30,residential:25,living_street:15,service:15,road:25};
+const MAJ=new Set(['motorway','trunk','primary','secondary','motorway_link','trunk_link','primary_link','secondary_link']);
+const MODES={walk:{n:'Walk',v:4.8},old:{n:'Older walker',v:2.9},aid:{n:'Walking aid',v:2.2},car:{n:'Car',v:0}};
+let NET=null,AM=[],RES=null,checks=[],SRC='',LIVE=null;
+const map2=(a,b)=>{const [x1,y1]=pj(a.lng,a.lat),[x2,y2]=pj(b.lng,b.lat);return Math.hypot(x1-x2,y1-y2)};
+function parseOSM(j){// Overpass JSON or GeoJSON -> {nodes:[x,y], edges:[a,b,len,hw,ow,carv,walk], am:[...]}
+ const nodes=[],key=new Map(),edges=[],am=[];
+ const nid=(k,lng,lat)=>{let i=key.get(k);if(i===undefined){i=nodes.length/2;key.set(k,i);const [x,y]=pj(lng,lat);nodes.push(x,y)}return i};
+ const addWay=(ids,tg)=>{const hw=tg.highway;if(!hw||tg.area==='yes')return;const walk=!WALKX.has(hw)&&tg.foot!=='no'&&tg.access!=='no';
+  let cv=CARS[hw]||0;if(tg.access==='no'||tg.access==='private'||tg.motor_vehicle==='no'||tg.motorcar==='no')cv=0;const ms=parseFloat(tg.maxspeed);if(cv&&ms>0)cv=Math.min(ms,110);
+  let ow=0;if(tg.oneway==='yes'||tg.oneway==='1'||tg.oneway==='true'||tg.junction==='roundabout'||hw==='motorway')ow=1;if(tg.oneway==='-1')ow=-1;if(tg.oneway==='no')ow=0;
+  if(!walk&&!cv)return;for(let i=1;i<ids.length;i++){const a=ids[i-1],b=ids[i];if(a===b)continue;const L=Math.hypot(nodes[2*a]-nodes[2*b],nodes[2*a+1]-nodes[2*b+1]);edges.push([a,b,L,hw,ow,cv,walk?1:0])}};
+ const addAm=(lat,lng,tg)=>{const c=catOf(tg);if(!c)return;const [x,y]=pj(lng,lat);am.push({x,y,lat,lng,name:tg.name||tg['name:en']||tg['name:ms']||'',c,t:tagLabel(tg)})};
+ if(Array.isArray(j.elements)){const nd=new Map();for(const e of j.elements)if(e.type==='node'){nd.set(e.id,e);if(e.tags)addAm(e.lat,e.lon,e.tags)}
+  for(const e of j.elements)if(e.type==='way'){const tg=e.tags||{};
+   if(tg.highway&&(e.nodes||e.geometry)){let ids;if(e.geometry)ids=e.geometry.map((g,i)=>nid(e.nodes?'n'+e.nodes[i]:g.lat.toFixed(6)+','+g.lon.toFixed(6),g.lon,g.lat));else{ids=[];for(const r of e.nodes){const n=nd.get(r);if(n)ids.push(nid('n'+r,n.lon,n.lat))}}addWay(ids,tg)}
+   else if(!tg.highway){const c=e.center||(e.bounds?{lat:(e.bounds.minlat+e.bounds.maxlat)/2,lon:(e.bounds.minlon+e.bounds.maxlon)/2}:null);let cc=c;if(!cc&&e.nodes){const ps=e.nodes.map(r=>nd.get(r)).filter(Boolean);if(ps.length)cc={lat:mean(ps.map(p=>p.lat)),lon:mean(ps.map(p=>p.lon))}}if(cc)addAm(cc.lat,cc.lon,tg)}}
+  for(const e of j.elements)if(e.type==='relation'&&e.tags&&e.center)addAm(e.center.lat,e.center.lon,e.tags)}
+ else if(j.type==='FeatureCollection'){for(const f of j.features||[]){const g=f.geometry,tg=f.properties||{};if(!g)continue;const t2=tg.tags&&typeof tg.tags==='object'?{...tg,...tg.tags}:tg;
+  if(t2.highway&&(g.type==='LineString'||g.type==='MultiLineString')){const ls=g.type==='LineString'?[g.coordinates]:g.coordinates;for(const l of ls)addWay(l.map(c=>nid(c[1].toFixed(6)+','+c[0].toFixed(6),c[0],c[1])),t2)}
+  else if(g.type==='Point')addAm(g.coordinates[1],g.coordinates[0],t2);
+  else{const fl=JSON.stringify(g.coordinates).match(/-?\d+\.?\d*/g).map(Number);let sx=0,sy=0,n=0;for(let i=0;i+1<fl.length;i+=2){sx+=fl[i];sy+=fl[i+1];n++}if(n)addAm(sy/n,sx/n,t2)}}}
+ else throw new Error('not an Overpass JSON or GeoJSON file');
+ return{nodes,edges,am}}
+const NEEDS=[['health','Health care'],['care','Care and social'],['food','Groceries and markets'],['eat','Eateries'],['transport','Public transport'],['worship','Places of worship'],['public','Public services'],['parks','Parks and recreation']];
+const NEEDN=Object.fromEntries(NEEDS);
+function catOf(t){const a=t.amenity,s=t.shop,l=t.leisure;
+ if(t.healthcare||/^(clinic|hospital|doctors|dentist|pharmacy)$/.test(a||''))return 'health';
+ if(/^(nursing_home|social_facility|social_centre|community_centre|childcare)$/.test(a||'')||t.social_facility)return a==='community_centre'?'public':'care';
+ if(/^(marketplace)$/.test(a||'')||/^(supermarket|convenience|greengrocer|mall|department_store|bakery|butcher)$/.test(s||''))return 'food';
+ if(/^(restaurant|cafe|fast_food|food_court)$/.test(a||''))return 'eat';
+ if(t.highway==='bus_stop'||t.public_transport==='platform'||t.public_transport==='station'||t.railway==='station'||/^(bus_station|taxi)$/.test(a||''))return 'transport';
+ if(a==='place_of_worship')return 'worship';
+ if(/^(post_office|police|townhall|library|bank|atm|fire_station|courthouse)$/.test(a||''))return 'public';
+ if(/^(park|garden|playground|sports_centre|fitness_station|pitch)$/.test(l||''))return 'parks';
+ return null}
+const tagLabel=t=>(t.amenity||t.healthcare||t.shop||t.leisure||t.public_transport||t.highway||t.railway||'').replace(/_/g,' ');
+function loadNet(raw,src){const t0=performance.now();const n=raw.nodes.length/2,X=new Float64Array(raw.nodes);
+ const deg=new Uint16Array(n);for(const e of raw.edges){deg[e[0]]++;deg[e[1]]++}
+ const off=new Uint32Array(n+1);for(let i=0;i<n;i++)off[i+1]=off[i]+deg[i];const fill=off.slice(0,n),adj=new Uint32Array(off[n]);
+ raw.edges.forEach((e,k)=>{adj[fill[e[0]]++]=k;adj[fill[e[1]]++]=k});
+ const E=raw.edges.length,ea=new Uint32Array(E),eb=new Uint32Array(E),el=new Float32Array(E),ecv=new Float32Array(E),eow=new Int8Array(E),ewk=new Uint8Array(E),emj=new Uint8Array(E);
+ raw.edges.forEach((e,k)=>{ea[k]=e[0];eb[k]=e[1];el[k]=e[2];eow[k]=e[4];ecv[k]=e[5];ewk[k]=e[6];emj[k]=MAJ.has(e[3])?1:0});
+ const G=0.25,grid=new Map();for(let i=0;i<n;i++){if(!deg[i])continue;const k=Math.floor(X[2*i]/G)+','+Math.floor(X[2*i+1]/G);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(i)}
+ let len=0;for(let k=0;k<E;k++)len+=el[k];
+ NET={n,X,off,adj,ea,eb,el,ecv,eow,ewk,emj,deg,grid,G,len};AM=raw.am;for(const a of AM)a.node=-1;SRC=src;
+ // snap amenities to nearest street node
+ for(const a of AM){const s=nearest(a.x,a.y,-1);if(s){a.node=s.i;a.snap=s.d}}
+ RES=null;drawStreets();paint();status();netbox();
+ return performance.now()-t0}
+function nearest(x,y,modeCar){const {X,grid,G,deg}=NET;const gx=Math.floor(x/G),gy=Math.floor(y/G);let best=null,bd=1e9;
+ for(let r=0;r<=8;r++){for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const a=grid.get((gx+i)+','+(gy+j));if(!a)continue;for(const v of a){if(modeCar===1&&!carNode(v))continue;if(modeCar===0&&!walkNode(v))continue;const d=Math.hypot(X[2*v]-x,X[2*v+1]-y);if(d<bd){bd=d;best=v}}}if(best!==null&&bd<r*G)break}
+ return best===null?null:{i:best,d:bd}}
+const carNode=v=>{const {off,adj,ecv}=NET;for(let k=off[v];k<off[v+1];k++)if(ecv[adj[k]]>0)return true;return false};
+const walkNode=v=>{const {off,adj,ewk}=NET;for(let k=off[v];k<off[v+1];k++)if(ewk[adj[k]])return true;return false};
+function dijkstra(src,mode,limit,t0){const {n,off,adj,ea,eb,el,ecv,eow,ewk}=NET;const car=mode==='car',v=MODES[mode].v;const T2=new Float64Array(n).fill(Infinity);T2[src]=t0;
+ const H=[src],HT=[t0];const push=(i,t)=>{H.push(i);HT.push(t);let c=H.length-1;while(c>0){const p=(c-1)>>1;if(HT[p]<=HT[c])break;[H[p],H[c]]=[H[c],H[p]];[HT[p],HT[c]]=[HT[c],HT[p]];c=p}};
+ const pop=()=>{const i=H[0],t=HT[0],li=H.pop(),lt=HT.pop();if(H.length){H[0]=li;HT[0]=lt;let c=0;for(;;){const l=2*c+1,r=l+1;let m=c;if(l<H.length&&HT[l]<HT[m])m=l;if(r<H.length&&HT[r]<HT[m])m=r;if(m===c)break;[H[m],H[c]]=[H[c],H[m]];[HT[m],HT[c]]=[HT[c],HT[m]];c=m}}return[i,t]};
+ while(H.length){const [u,t]=pop();if(t>T2[u]||t>limit)continue;for(let k=off[u];k<off[u+1];k++){const e=adj[k];const fwd=ea[e]===u;const w=fwd?eb[e]:ea[e];let tt;
+  if(car){if(!(ecv[e]>0))continue;if(eow[e]===1&&!fwd)continue;if(eow[e]===-1&&fwd)continue;tt=el[e]/(ecv[e]*0.85)*60}else{if(!ewk[e])continue;tt=el[e]/v*60}
+  const nt=t+tt;if(nt<T2[w]&&nt<=limit){T2[w]=nt;push(w,nt)}}}
+ return T2}
+function hull(pts){if(pts.length<3)return pts;pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);const lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo.at(-2),lo.at(-1),p)<=0)lo.pop();lo.push(p)}for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>=2&&cr(up.at(-2),up.at(-1),p)<=0)up.pop();up.push(p)}up.pop();lo.pop();return lo.concat(up)}
+const area=h=>{let s=0;for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2};
+function needR(){const mode=$('spd').value,mn=+$('mins').value;return Math.min(16000,Math.round((mode==='car'?mn/60*50:mn/60*MODES[mode].v)*1000*1.15+300))}
+function analyse(lat,lng){if(!NET||(LIVE&&(map2(LIVE,{lat,lng})*1000+needR()>LIVE.R))){tryLive(lat,lng);return}
+ const mode=$('spd').value,mn=+$('mins').value,[x,y]=pj(lng,lat),car=mode==='car';const s=nearest(x,y,car?1:0);
+ if(!s||s.d>1.5){note('No street within 1.5 km of that point in the loaded data.');return}
+ const walkV=car?4.8:MODES[mode].v,t0=s.d/walkV*60;const Tm=dijkstra(s.i,mode,mn,t0);
+ const {n,X,ea,eb,el,deg}=NET;const pts=[];let slen=0,inter=0;for(let i=0;i<n;i++)if(Tm[i]<=mn){pts.push([X[2*i],X[2*i+1]]);if(deg[i]>=3)inter++}
+ for(let k=0;k<ea.length;k++)if(Tm[ea[k]]<=mn&&Tm[eb[k]]<=mn)slen+=el[k];
+ const h=hull(pts.map(p=>p.slice())),ha=area(h);const rad=car?mn/60*30*0.85:mn/60*MODES[mode].v;const ped=ha/(Math.PI*rad*rad);
+ // older persons within the reachable hull
+ let est=0;if(h.length>2){const bb=[Math.min(...h.map(p=>p[0])),Math.min(...h.map(p=>p[1])),Math.max(...h.map(p=>p[0])),Math.max(...h.map(p=>p[1]))];const N=30,cw=(bb[2]-bb[0])/N,chh=(bb[3]-bb[1])/N;
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const px=bb[0]+(i+.5)*cw,py=bb[1]+(j+.5)*chh;if(!inRing(px,py,h))continue;const [lo,la]=ipj(px,py);const d=inside(la,lo);if(d)est+=d.o65d*cw*chh}}
+ const reach=[];for(const a of AM){if(a.node<0)continue;const tt=Tm[a.node]+a.snap/(car?4.8:MODES[mode].v)*60;if(tt<=mn)reach.push({...a,tt})}reach.sort((a,b)=>a.tt-b.tt);
+ const met=NEEDS.filter(([k])=>reach.some(r=>r.c===k)).length;const here=inside(lat,lng);
+ RES={lat,lng,x,y,mode,mn,Tm,slen,inter,ha,ped,est,reach,met,area:here?here.name:'Outside the 13 areas',id:checks.length+1};
+ checks.push({id:RES.id,lat,lng,area:RES.area,mode,mn,est,met,slen,ped,ha,inter});
+ drawReach();paint();showRes();cmp();amList()}
+function note(t){$('chk').innerHTML=`<div class="warn">${esc(t)}</div>`}
+// live OpenStreetMap (works where the host allows outside requests)
+function qText(around,lat,lng){const A=around?`(around:${around},${lat.toFixed(5)},${lng.toFixed(5)})`:'({{bbox}})';
+ return `[out:json][timeout:120];\nway["highway"]${A}->.w;\n(.w;.w>;)->.net;\n(nwr["amenity"]${A};nwr["healthcare"]${A};nwr["shop"~"supermarket|convenience|greengrocer|mall|department_store|bakery"]${A};nwr["leisure"~"park|garden|playground|sports_centre|fitness_station"]${A};node["highway"="bus_stop"]${A};nwr["public_transport"]${A};nwr["railway"="station"]${A};)->.am;\n.net out body qt;\n.am out center tags qt;`}
+const EPS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+async function tryLive(lat,lng){const R=Math.max(needR(),2500);
+ note('Fetching streets and amenities from OpenStreetMap…');
+ try{let j=null,last='';for(const ep of EPS){try{const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(qText(R,lat,lng))});if(!r.ok){last='HTTP '+r.status;continue}j=await r.json();break}catch(e){last=e.message}}if(!j)throw new Error(last);
+  const raw=parseOSM(j);if(!raw.edges.length)throw new Error('no streets returned');loadNet(raw,'OpenStreetMap live');LIVE={lat,lng,R};analyse(lat,lng)}
+ catch(e){$('chk').innerHTML=`<div class="warn"><b>Street data is needed.</b> This page could not reach OpenStreetMap from here (pages inside Claude cannot fetch outside data). Load an OpenStreetMap export in step 6, or open this page from an ordinary website to fetch live.</div><button class="gh" style="margin-top:8px" onclick="document.querySelector('[data-s=\\'6\\']').click()">Go to step 6</button>`}}
+// drawing
+function drawStreets(){if(!NET){$('gs').innerHTML='';return}const {X,ea,eb,emj}=NET;let mj='',mi='';for(let k=0;k<ea.length;k++){const a=ea[k],b=eb[k],s=`M${X[2*a].toFixed(3)} ${X[2*a+1].toFixed(3)}L${X[2*b].toFixed(3)} ${X[2*b+1].toFixed(3)}`;if(emj[k])mj+=s;else mi+=s}
+ $('gs').innerHTML=`<path d="${mi}" fill="none" style="stroke:var(--st)" stroke-width=".6" stroke-opacity=".7" vector-effect="non-scaling-stroke"/><path d="${mj}" fill="none" style="stroke:var(--st)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`}
+const BAND=['color-mix(in srgb,var(--blue) 100%,var(--ink) 25%)','var(--blue)','color-mix(in srgb,var(--blue) 55%,var(--cell))'];
+function drawReach(){if(!RES){$('gr').innerHTML='';return}const {X,ea,eb}=NET,{Tm,mn}=RES;const ds=['','',''];
+ for(let k=0;k<ea.length;k++){const ta=Tm[ea[k]],tb=Tm[eb[k]];if(ta>mn||tb>mn)continue;const b=Math.min(2,Math.floor(Math.max(ta,tb)/mn*3));const a=ea[k],c=eb[k];ds[b]+=`M${X[2*a].toFixed(3)} ${X[2*a+1].toFixed(3)}L${X[2*c].toFixed(3)} ${X[2*c+1].toFixed(3)}`}
+ $('gr').innerHTML=ds.map((d,i)=>`<path d="${d}" fill="none" style="stroke:${BAND[i]}" stroke-width="2.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).reverse().join('')}
+let HL=null;
+function paintPoints(){let h='';const r=4/T.s;
+ if(AM.length&&(RES||curStep>=4)){const inR=new Set(RES?RES.reach.map(a=>a.x+','+a.y):[]);for(const a of AM){const on=inR.has(a.x+','+a.y);if(RES&&!on&&T.s<40)continue;h+=`<circle cx="${a.x.toFixed(3)}" cy="${a.y.toFixed(3)}" r="${(on?r:r*.7).toFixed(4)}" style="fill:${on?(a.c==='health'||a.c==='care'?'var(--brick)':'var(--ink)'):'var(--mute)'};stroke:var(--panel)" stroke-width="1" vector-effect="non-scaling-stroke"><title>${esc(a.name||a.t)} · ${esc(NEEDN[a.c])}</title></circle>`}}
+ if(HL)h+=`<circle cx="${HL.x}" cy="${HL.y}" r="${(9/T.s).toFixed(4)}" fill="none" style="stroke:var(--brick)" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+ if(RES)h+=`<circle cx="${RES.x}" cy="${RES.y}" r="${(7/T.s).toFixed(4)}" style="fill:var(--ink);stroke:var(--panel)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+ $('ga').innerHTML=h}
+
+// ---------- panels ----------
+const steps=$('steps'),side=$('side');let curStep=1;
+function go(n){curStep=n;for(const b of steps.querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.s==String(n));$('helpb').setAttribute('aria-pressed',n===0);for(const s of side.querySelectorAll('section'))s.hidden=s.dataset.p!=String(n);if(n!==4)setPick(false);side.scrollTop=0;if(n===1)drawTrend();paintPoints()}
+steps.addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.s)});$('helpb').onclick=()=>go(curStep===0?1:0);
+const ls=$('layer');ls.innerHTML=LAY.map(l=>`<option value="${l.k}">${esc(l.n)}</option>`).join('');ls.onchange=e=>{layer=e.target.value;refresh()};
+function legend(){const l=LY(layer),v=P.map(p=>p[layer]),lo=Math.min(...v),hi=Math.max(...v);const f=x=>l.u==='RM'?'RM'+fmt(x):fmt(x,l.d)+(l.u==='%'?'%':'');
+ let h=`<b style="font-size:13px">${esc(l.n)}</b><div class="ramp">${[0,1,2,3,4].map(i=>`<i style="background:${pal(i/4)}"></i>`).join('')}</div><div class="lg"><span>${l.bad==='low'?f(hi):f(lo)}</span><span>${l.bad==='low'?'lower is worse':'higher is worse'}</span><span>${l.bad==='low'?f(lo):f(hi)}</span></div>`;
+ if(RES)h+=`<div style="margin-top:8px;font-size:12px"><b>${esc(MODES[RES.mode].n)}, ${RES.mn} min</b><div class="ramp" style="width:180px">${BAND.slice().map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="lg" style="width:180px"><span>0</span><span>${Math.round(RES.mn/3)}</span><span>${Math.round(RES.mn*2/3)}</span><span>${RES.mn} min</span></div></div>`;
+ $('leg').innerHTML=h}
+function status(){$('status').innerHTML=`Census 2020: 13 areas<br>Streets: ${NET?esc(SRC)+' · '+fmt(NET.len)+' km · '+fmt(AM.length)+' amenities':'not loaded'}`;$('attr').textContent='Census 2020 and boundaries: DOSM'+(NET?' · Streets © OpenStreetMap contributors':'')}
+function step1(){const top=[...P].sort((a,b)=>b.p65-a.p65),dense=[...P].sort((a,b)=>b.o65d-a.o65d)[0];
+ $('h-find').textContent=`${top[0].name} and ${top[1].name} are Ipoh's oldest areas, with ${fmt(top[0].p65,1)}% aged 65+`;
+ $('p-find').textContent=`That is nearly double Perak's ${fmt(B.Perak.p65,1)}% and Malaysia's ${fmt(B.Malaysia.p65,1)}%. ${dense.name} has the most older persons per km² (${fmt(dense.o65d)}).`;
+ const t=DATA.trend,a=t[0],z=t.at(-1),lowInc=[...P].sort((x,y)=>x.inc-y.inc)[0];
+ $('kp').innerHTML=[[fmt(totO),'older persons (65+) in the 13 areas'],[fmt(totO/tot*100,1)+'%','of residents aged 65+'],[fmt(z.o/a.o,1)+'×','growth in Kinta’s 65+ since 1980'],['RM'+fmt(lowInc.inc),'lowest median income ('+esc(lowInc.name)+')']].map(([b,s])=>`<div><b class="num">${b}</b><span>${s}</span></div>`).join('');
+ $('opts').innerHTML=LAY.map(l=>{const m=[...P].sort((x,y)=>l.bad==='low'?x[l.k]-y[l.k]:y[l.k]-x[l.k])[0];return `<button data-k="${l.k}" aria-pressed="${l.k===layer}"><span>${esc(l.n)}</span><small>${l.k==='index'?'highest':'worst'}: ${esc(m.name)}</small></button>`}).join('')}
+$('opts').addEventListener('click',e=>{const b=e.target.closest('button');if(b){layer=b.dataset.k;refresh()}});
+function drawTrend(){const s=document.querySelector('#trend svg'),Wd=s.clientWidth,H=s.clientHeight;if(!Wd)return;const t=DATA.trend,mx=Math.max(...t.map(r=>r.o));const x=i=>28+i*(Wd-56)/(t.length-1),y=v=>H-26-(v/mx)*(H-52);const pts=t.map((r,i)=>x(i).toFixed(1)+' '+y(r.o).toFixed(1));
+ let h=`<line x1="20" x2="${Wd-8}" y1="${H-26}" y2="${H-26}" style="stroke:var(--line)"/><path d="M${pts.join(' L')} L${x(t.length-1)} ${H-26} L${x(0)} ${H-26}Z" style="fill:color-mix(in srgb,var(--brick) 18%,transparent)"/><path d="M${pts.join(' L')}" fill="none" style="stroke:var(--brick)" stroke-width="2.5"/>`;
+ t.forEach((r,i)=>{h+=`<circle cx="${x(i)}" cy="${y(r.o)}" r="3.5" style="fill:var(--brick)"/><text x="${x(i)}" y="${H-8}" text-anchor="middle">${r.y}</text><text x="${x(i)}" y="${y(r.o)-9}" text-anchor="middle" style="fill:var(--ink);font-weight:600">${fmt(r.o/1000)}k</text>`});s.innerHTML=h}
+const ro2=new ResizeObserver(drawTrend);ro2.observe($('trend'));
+// step 2
+$('nrm').value=NRM;$('agg').value=AGG;
+$('nrm').onchange=e=>{NRM=e.target.value;save();recalc()};$('agg').onchange=e=>{AGG=e.target.value;save();recalc()};
+function step2(){$('wts').innerHTML=DOM.map(d=>`<div class="ctl"><label for="w-${d.k}">${esc(d.n)}</label><input type="range" id="w-${d.k}" min="0" max="60" value="${W[d.k]}"><output class="num" id="o-${d.k}"></output></div>`).join('')+`<div class="ctl" style="opacity:.6"><span>Access and environment</span><span style="font-size:12px;padding:6px 0">Added in the study from street-network reach and WalkLens scores</span><span></span></div>`;
+ for(const d of DOM)$('w-'+d.k).addEventListener('input',e=>{W[d.k]=+e.target.value;save();recalc()});outs();rank();rel()}
+function outs(){const s=DOM.reduce((a,d)=>a+W[d.k],0)||1;for(const d of DOM)$('o-'+d.k).textContent=Math.round(W[d.k]/s*100)+'%'}
+function recalc(){calc();outs();rank();rel();paintPolys();labels();legend();step1();step3()}
+function rank(){const r=[...P].sort((a,b)=>b.index-a.index);$('rank').innerHTML=`<h3 class="h3">Ranked by index</h3>`+r.map((p,i)=>`<button class="rk${p===sel?' on':''}" data-c="${esc(p.code)}"><span class="num">${i+1}</span><span>${esc(p.name)}</span><i><b style="width:${Math.min(100,p.index).toFixed(0)}%"></b></i><span class="num" style="text-align:right">${p.index.toFixed(0)}</span></button>`).join('')}
+$('rank').addEventListener('click',e=>{const b=e.target.closest('.rk');if(!b)return;sel=P.find(p=>p.code===b.dataset.c);refresh();zoomSel()});
+for(const [id,w] of [['w-eq',WEQ],['w-def',WDEF],['w-pca',PCAW]])$(id).onclick=()=>{W={...w};save();step2();recalc()};
+function rel(){const cur=[...P].sort((a,b)=>b.index-a.index);const N=P.length;const robust=P.filter((p,i)=>MC[i].hi-MC[i].lo<=3).length;
+ const cc=v=>v>=0?`color-mix(in srgb,var(--brick) ${Math.round(Math.abs(v)*80)}%,var(--cell))`:`color-mix(in srgb,var(--blue) ${Math.round(Math.abs(v)*80)}%,var(--cell))`;
+ $('rel').innerHTML=`<p class="gp"><b>Rank stability.</b> 1,000 runs with random weights, scaling and aggregation. Dot: median rank; line: 90% of runs; black tick: rank with your current settings. ${robust} of ${N} areas stay within 3 places.</p>
+ <div class="unc" style="color:var(--mute)"><span></span><div style="display:flex;justify-content:space-between"><span>Rank 1</span><span>${N}</span></div><span></span></div>
+ ${cur.map(p=>{const i=P.indexOf(p),m=MC[i],x=k=>((k-1)/(N-1)*100).toFixed(1),cr=cur.indexOf(p)+1;return `<div class="unc"><span>${esc(p.name)}</span><div class="tr"><i style="left:${x(m.lo)}%;width:${(x(m.hi)-x(m.lo))}%"></i><b style="left:${x(m.md)}%"></b><s style="left:${x(cr)}%"></s></div><span class="num" style="text-align:right">${m.lo}–${m.hi}</span></div>`}).join('')}
+ <p class="gp" style="margin-top:12px"><b>Internal consistency.</b> Cronbach's alpha ${ALPHA.toFixed(2)} across the five indicators (0.7 or more is usually read as one coherent concept). The first principal component explains ${fmt(lam/kI*100)}% of the variation.${ALPHA<0.7?' A low alpha means the indicators capture different kinds of vulnerability, so domain scores should be read alongside the total.':''}</p>
+ <div class="cm" aria-label="Correlation matrix"><div><span></span>${IND.map(i=>`<span style="font-weight:600">${esc(i.n.split(' ')[0])}</span>`).join('')}</div>${IND.map((a,r)=>`<div><span style="text-align:left;font-weight:600">${esc(a.n)}</span>${IND.map((b,c)=>`<span style="background:${cc(COR[r][c])}">${COR[r][c].toFixed(2)}</span>`).join('')}</div>`).join('')}</div>
+ <p class="note">Correlations between indicators, all pointed so higher means more vulnerable. Red: move together; blue: move apart. PCA weights: ${DOM.map(d=>esc(d.n.split(':')[0])+' '+PCAW[d.k]+'%').join(', ')}.</p>`}
+function zoomSel(){const f=F.find(f=>f.properties===sel),a=f.bb,[x0,y0]=pj(a[0],a[3]),[x1,y1]=pj(a[2],a[1]),W2=box.clientWidth,H=box.clientHeight,s2=Math.min((W2-120)/(x1-x0),(H-120)/(y1-y0),400);T={s:s2,x:W2/2-s2*(x0+x1)/2,y:H/2-s2*(y0+y1)/2};place(true)}
+// step 3
+function bar(label,v,lo,hi,per,my,f){const pc=x=>((x-lo)/(hi-lo)*100).toFixed(1);return `<div class="cmpb"><span>${label}</span><div class="track" title="Perak ${f(per)}, Malaysia ${f(my)}"><s style="left:${pc(per)}%"></s><u style="left:${pc(my)}%"></u><b style="left:${pc(v)}%"></b></div><span class="num">${f(v)}</span></div>`}
+function step3(){const p=sel,ord=[...P].sort((a,b)=>b.index-a.index),r=ord.indexOf(p)+1,m=MC[P.indexOf(p)];
+ const rows=[['Share aged 65+','p65',x=>fmt(x,1)+'%'],['Poverty incidence','pov',x=>fmt(x,1)+'%'],['Median income','inc',x=>'RM'+fmt(x)],['Household size','hh',x=>fmt(x,1)],['Unemployment','unemp',x=>fmt(x,1)+'%']];
+ const ex=k=>{const v=[...P.map(q=>q[k]),B.Perak[k],B.Malaysia[k]];return [Math.min(...v)*0.9,Math.max(...v)*1.05]};
+ $('prof').innerHTML=`<p class="note" style="margin:0">${esc(p.code)} · ${esc(p.par)}</p><h2 style="font-size:28px;margin:2px 0 6px">${esc(p.name)}</h2>
+ <div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap"><span style="font-size:44px;font-weight:800;line-height:1" class="num">${p.index.toFixed(0)}</span><span>index score, rank ${r} of ${P.length} (ranks ${m.lo}–${m.hi} across 1,000 method variations)</span></div>
+ <div class="kp" style="margin-top:12px"><div><b class="num">${fmt(p.o65)}</b><span>older persons (65+)</span></div><div><b class="num">${fmt(p.pop)}</b><span>residents, ${fmt(p.area)} km²</span></div><div><b class="num">${fmt(p.o65d)}</b><span>older persons per km²</span></div><div><b class="num">${fmt(p.households)}</b><span>households</span></div></div>
+ <h3 class="h3">Domain scores (0 to 100)</h3>${DOM.map(d=>`<div class="rk" style="cursor:default;grid-template-columns:11em minmax(0,1fr) 2.4em"><span>${esc(d.n)}</span><i><b style="width:${p[d.k].toFixed(0)}%"></b></i><span class="num" style="text-align:right">${p[d.k].toFixed(0)}</span></div>`).join('')}
+ <h3 class="h3">Against Perak and Malaysia</h3><p class="note" style="margin:0 0 6px">Red mark: ${esc(p.name)} · grey line: Perak · blue line: Malaysia</p>
+ ${rows.map(([n,k,f])=>{const [lo,hi]=ex(k);return bar(n,p[k],lo,hi,B.Perak[k],B.Malaysia[k],f)}).join('')}
+ <h3 class="h3">Residents by ethnicity</h3><div class="eth">${[['bumi','var(--blue)'],['chinese','var(--brick)'],['indian','color-mix(in srgb,var(--brick) 45%,var(--cell))'],['other','var(--mute)']].map(([k,c])=>`<i style="width:${p[k]}%;background:${c}"></i>`).join('')}</div>
+ <p class="note" style="margin:0">Bumiputera ${fmt(p.bumi,1)}% · Chinese ${fmt(p.chinese,1)}% · Indian ${fmt(p.indian,1)}% · Other ${fmt(p.other,1)}%</p>`}
+// step 4
+const pickB=$('pick'),modeEl=$('mode');
+function setPick(v){picking=v;pickB.setAttribute('aria-pressed',v);pickB.textContent=v?'Click the map… (press to stop)':'Pick a point on the map';modeEl.style.display=v?'block':'none';svgm.classList.toggle('pick',v)}
+pickB.onclick=()=>setPick(!picking);
+$('spd').onchange=$('mins').onchange=()=>{if(RES)analyse(RES.lat,RES.lng)};
+function netbox(){$('netbox').innerHTML=NET?`<p class="note">Street data: ${esc(SRC)}, ${fmt(NET.len)} km of ways, ${fmt(AM.length)} amenities.</p>`:`<div class="warn"><b>No street data loaded yet.</b> Load an OpenStreetMap export in step 6. On an ordinary website the tool fetches streets live when you pick a point.</div>`}
+function showRes(){const r=RES;$('chk').innerHTML=`<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><p class="note" style="margin:0">Point ${r.id} · ${esc(r.area)} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}</p>
+ <p style="margin:4px 0 0"><b style="font-size:30px" class="num">${r.met} of 8</b> daily needs within ${r.mn} min (${esc(MODES[r.mode].n.toLowerCase())})</p>
+ <div class="needs">${NEEDS.map(([k,n])=>{const c=r.reach.filter(a=>a.c===k),f=c[0];return `<div class="${c.length?'ok':'no'}"><span>${esc(n)}</span><b class="num">${c.length?fmt(f.tt,0)+' min':'none'}</b></div>`}).join('')}</div>
+ <p class="note">Time to the nearest of each need. Full list in step 5.</p>
+ <div class="mt"><div><b class="num">${fmt(r.est)}</b><span>older persons (65+) within reach</span></div><div><b class="num">${fmt(r.slen,1)} km</b><span>street length reached</span></div><div><b class="num">${r.ha>0?fmt(r.inter/r.ha):'–'}</b><span>intersections per km²</span></div><div><b class="num">${fmt(r.ha,2)} km²</b><span>area reached</span></div><div><b class="num">${fmt(r.ped,2)}</b><span>pedshed ratio</span></div><div><b class="num">${fmt(r.reach.length)}</b><span>amenities reached</span></div></div>
+ <p class="note">Pedshed ratio above 0.5 suggests a well-connected street grid; below 0.3, a fragmented one with dead ends or barriers.</p></div>`;legend()}
+function cmp(){$('cmp').innerHTML=checks.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>Area</th><th>Mode</th><th class="r">65+</th><th class="r">Needs</th><th class="r">Pedshed</th></tr></thead><tbody>${checks.map(c=>`<tr><td>${c.id}</td><td>${esc(c.area)}</td><td>${esc(MODES[c.mode].n)}, ${c.mn}′</td><td class="r num">${fmt(c.est)}</td><td class="r num">${c.met}/8</td><td class="r num">${fmt(c.ped,2)}</td></tr>`).join('')}</tbody></table></div><button class="gh" style="margin-top:8px" id="clr">Clear list</button>`:'<p class="note">No points analysed yet.</p>';const b=$('clr');if(b)b.onclick=()=>{checks=[];RES=null;HL=null;drawReach();paint();$('chk').innerHTML='';cmp();amList();legend()}}
+// step 5
+function amList(){if(!RES){$('amw').innerHTML='<p class="note">Run a reach analysis in step 4 first.</p>';return}const r=RES;
+ $('amw').innerHTML=`<p class="note" style="margin:0 0 6px">Point ${r.id} · ${esc(r.area)} · ${esc(MODES[r.mode].n)}, ${r.mn} min · ${fmt(r.reach.length)} amenities reached</p>`+NEEDS.map(([k,n])=>{const c=r.reach.filter(a=>a.c===k);return `<div class="amg"><h4><span>${esc(n)}</span><span class="num" style="color:${c.length?'var(--blue)':'var(--brick)'}">${c.length?fmt(c.length):'none in reach'}</span></h4>${c.slice(0,12).map(a=>`<button class="amr" data-x="${a.x}" data-y="${a.y}"><span>${esc(a.name||'Unnamed')} <span style="color:var(--mute)">${esc(a.t)}</span></span><span class="num">${fmt(a.tt,1)} min</span></button>`).join('')}${c.length>12?`<p class="note">and ${c.length-12} more</p>`:''}</div>`}).join('')}
+$('amw').addEventListener('click',e=>{const b=e.target.closest('.amr');if(!b)return;HL={x:+b.dataset.x,y:+b.dataset.y};const s=Math.max(T.s,120);T={s,x:box.clientWidth/2-s*HL.x,y:box.clientHeight/2-s*HL.y};place(true)});
+// step 6
+$('q').textContent=qText(0);
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const m=$('fmsg');m.textContent=`Reading ${f.name} (${fmt(f.size/1048576,1)} MB)…`;
+ try{const t=await f.text();m.textContent='Building the street network…';await new Promise(r=>setTimeout(r,30));const raw=parseOSM(JSON.parse(t));if(!raw.edges.length)throw new Error('no streets (highway ways) found');const ms=loadNet(raw,'OpenStreetMap file');LIVE=null;
+  const by={};for(const a of AM)by[a.c]=(by[a.c]||0)+1;m.textContent=`Loaded ${fmt(NET.n)} street points, ${fmt(NET.len)} km of ways and ${fmt(AM.length)} amenities in ${fmt(ms)} ms. `+NEEDS.map(([k,n])=>n+' '+(by[k]||0)).join(', ')+'.';
+  const bb=[1e9,1e9,-1e9,-1e9];for(let i=0;i<NET.n;i++){if(!NET.deg[i])continue;const x=NET.X[2*i],y=NET.X[2*i+1];bb[0]=Math.min(bb[0],x);bb[1]=Math.min(bb[1],y);bb[2]=Math.max(bb[2],x);bb[3]=Math.max(bb[3],y)}fit(bb)}
+ catch(err){m.textContent='Could not read that file: '+err.message}});
+const out=$('out'),cm=$('cmsg');
+async function copy(t,what){try{await navigator.clipboard.writeText(t);cm.textContent='Copied '+what+'.';out.hidden=true}catch(e){out.hidden=false;out.value=t;cm.textContent='Copying was blocked, so the text is in the box below.'}}
+$('c-q').onclick=()=>copy(qText(0),'the query');
+$('c-csv').onclick=()=>copy('code,area,parlimen,population,area_km2,pct_65plus,older_65plus,older_per_km2,poverty_pct,median_income_rm,household_size,unemployment_pct,index,rank_p05,rank_median,rank_p95\n'+P.map((p,i)=>[p.code,'"'+p.name+'"','"'+p.par+'"',p.pop,p.area,p.p65,Math.round(p.o65),Math.round(p.o65d),p.pov,p.inc,p.hh,p.unemp,p.index.toFixed(1),MC[i].lo,MC[i].md,MC[i].hi].join(',')).join('\n'),'the index table');
+$('c-geo').onclick=()=>copy(JSON.stringify({type:'FeatureCollection',features:F.map(f=>({type:'Feature',properties:{code:f.properties.code,name:f.properties.name,pct_65plus:f.properties.p65,older_65plus:Math.round(f.properties.o65),index:+f.properties.index.toFixed(1)},geometry:f.geometry}))}),'the index layer');
+$('c-pts').onclick=()=>copy('point,lat,lng,area,mode,minutes,older_65plus_within,needs_met_of_8,street_km,area_km2,pedshed\n'+checks.map(c=>[c.id,c.lat.toFixed(5),c.lng.toFixed(5),'"'+c.area+'"',c.mode,c.mn,Math.round(c.est),c.met,c.slen.toFixed(2),c.ha.toFixed(3),c.ped.toFixed(2)].join(',')).join('\n'),'the analysed points');
+$('c-am').onclick=()=>copy('name,type,need,minutes,lat,lng\n'+(RES?RES.reach.map(a=>['"'+(a.name||'').replace(/"/g,"'")+'"',a.t,a.c,a.tt.toFixed(1),a.lat.toFixed(5),a.lng.toFixed(5)].join(',')).join('\n'):''),'the amenities in reach');
+function refresh(){ls.value=layer;paint();legend();step1();rank();step3()}
+step2();netbox();status();refresh();
+fetch('ipoh_osm.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const raw=parseOSM(j);if(raw.edges.length){loadNet(raw,'OpenStreetMap (bundled file)');}}).catch(()=>{});
+}
+</script>
+</body>
+</html>
