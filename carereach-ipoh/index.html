@@ -193,10 +193,10 @@ label.s{font-size:12px;color:var(--mute);display:block;margin-bottom:4px}
   </section>
  </aside>
  <div class="mapwrap">
-  <div id="map"><svg class="mapsvg" id="msvg" role="img" aria-label="Map of 13 state constituencies around Ipoh"><g id="world"><g id="gp"></g><g id="gs"></g><g id="gr"></g><g id="ga"></g><g id="gx"></g></g><g id="gl"></g></svg></div>
+  <div id="map"><svg class="mapsvg" id="msvg" role="img" aria-label="Map of 13 state constituencies around Ipoh"><g id="world"><g id="gt"></g><g id="gp"></g><g id="gs"></g><g id="gr"></g><g id="ga"></g><g id="gx"></g></g><g id="gl"></g></svg></div>
   <div class="zm"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit map">Fit</button></div>
   <div id="tip"></div><div class="sbar" id="sbar"></div><div class="attr" id="attr">Census 2020 and boundaries: DOSM</div>
-  <div class="ov" id="lyr"><label class="s" for="layer">Showing</label><select id="layer"></select></div>
+  <div class="ov" id="lyr"><label class="s" for="layer">Showing</label><select id="layer"></select><label class="s" for="bmap" style="margin-top:8px">Basemap</label><select id="bmap"><option value="gray">Esri light grey (auto dark)</option><option value="street">Esri streets</option><option value="topo">Esri topographic</option><option value="img">Esri imagery</option><option value="none">None</option></select></div>
   <div class="ov" id="leg"></div>
   <div class="ov" id="mode">Click the map to place a point</div>
  </div>
@@ -330,15 +330,45 @@ const cls=k=>{const v=P.map(p=>p[k]),lo=Math.min(...v),hi=Math.max(...v),bad=LY(
 const val=(p,k)=>{const l=LY(k),v=p[k];return l.u==='RM'?'RM'+fmt(v):fmt(v,l.d)+(l.u==='%'?'%':'')};
 function fit(bb=bounds){const W2=box.clientWidth,H=box.clientHeight;if(!W2||!H)return;const t=W2<600?60:20,bt=W2<600?20:90,sd2=W2<600?16:60;const s=Math.min((W2-2*sd2)/(bb[2]-bb[0]),(H-t-bt)/(bb[3]-bb[1]));T={s,x:W2/2-s*(bb[0]+bb[2])/2,y:t+(H-t-bt)/2-s*(bb[1]+bb[3])/2};place(true)}
 const reachOn=()=>!!RES;
-function paintPolys(){const c=cls(layer),op=reachOn()||NET?0.38:0.92;let h=`<path d="${kd}" style="fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--mute)" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>`;
+function paintPolys(){const c=cls(layer),op=reachOn()||NET?0.38:(BM==='none'?0.92:(BM==='img'?0.62:0.72));let h=`<path d="${kd}" style="fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--mute)" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>`;
  for(const f of F){const p=f.properties;if(p!==sel)h+=`<path class="dun" data-c="${esc(p.code)}" d="${f.d}" style="fill:${pal(c(p)/4)};fill-opacity:${op}"/>`}
  const sf=F.find(f=>f.properties===sel);if(sf)h+=`<path class="dun sel" data-c="${esc(sel.code)}" d="${sf.d}" style="fill:${pal(c(sel)/4)};fill-opacity:${op}"/>`;$('gp').innerHTML=h}
 function labels(){const cc=cls(layer),placed=[];let h='';const ord=[...F].sort((a,b)=>(b.properties===sel)-(a.properties===sel)||cc(b.properties)-cc(a.properties)||b.properties.area-a.properties.area);
  for(const f of ord){const p=f.properties,[x,y]=pj(f.lab[0],f.lab[1]),sx=T.x+x*T.s,sy=T.y+y*T.s,w=p.name.length*7+6,bx=[sx-w/2,sy-9,sx+w/2,sy+7];if(placed.some(q=>bx[0]<q[2]&&bx[2]>q[0]&&bx[1]<q[3]&&bx[3]>q[1]))continue;placed.push(bx);h+=`<text x="${sx.toFixed(1)}" y="${(sy+4).toFixed(1)}" text-anchor="middle">${esc(p.name)}</text>`}
  $('gl').innerHTML=h;const nice=[0.1,0.25,0.5,1,2,5,10,20],km=nice.find(k=>k*T.s>=70)||20;$('sbar').innerHTML=`${km<1?km*1000+' m':km+' km'}<i style="width:${(km*T.s).toFixed(0)}px"></i>`}
 let lastS=0;
-function place(force){gW.setAttribute('transform',`translate(${T.x.toFixed(1)} ${T.y.toFixed(1)}) scale(${T.s.toFixed(4)})`);labels();if(force||Math.abs(T.s-lastS)>1e-9){lastS=T.s;paintPoints()}}
+function place(force){gW.setAttribute('transform',`translate(${T.x.toFixed(1)} ${T.y.toFixed(1)}) scale(${T.s.toFixed(4)})`);labels();tiles();if(force||Math.abs(T.s-lastS)>1e-9){lastS=T.s;paintPoints()}}
 function paint(){paintPolys();paintPoints();labels()}
+// ---------- Esri basemap tiles ----------
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+const BMS={gray:['Canvas/World_Light_Gray_Base','Canvas/World_Dark_Gray_Base',16],street:['World_Street_Map',null,19],topo:['World_Topo_Map',null,19],img:['World_Imagery',null,19]};
+let BM='gray';try{const b=localStorage.getItem('cr3bm');if(b&&(BMS[b]||b==='none'))BM=b}catch(e){}
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const tlng=(x,z)=>x/2**z*360-180,tlat=(y,z)=>{const n=Math.PI-2*Math.PI*y/2**z;return 180/Math.PI*Math.atan(Math.sinh(n))};
+const lng2t=(l,z)=>(l+180)/360*2**z,lat2t=(a,z)=>{const r=a*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z};
+const TL=new Map();let tileFail=0,tileOk=0,tileSvc='';
+function tiles(){const g=$('gt');if(BM==='none'){if(TL.size){g.innerHTML='';TL.clear()}return}
+ const b=BMS[BM],svc=(dark()&&b[1])?b[1]:b[0];if(svc!==tileSvc){g.innerHTML='';TL.clear();tileSvc=svc}
+ const W2=box.clientWidth,H=box.clientHeight;if(!W2)return;
+ const kmTile0=40075*Math.cos(lat0*Math.PI/180);let z=Math.round(Math.log2(kmTile0*T.s/256));z=Math.max(7,Math.min(b[2],z));
+ const [l0,a0]=ipj(-T.x/T.s,-T.y/T.s),[l1,a1]=ipj((W2-T.x)/T.s,(H-T.y)/T.s);
+ const x0=Math.floor(lng2t(l0,z)),x1=Math.floor(lng2t(l1,z)),y0=Math.floor(lat2t(a0,z)),y1=Math.floor(lat2t(a1,z));
+ if((x1-x0+1)*(y1-y0+1)>140)return;
+ const want=new Set();
+ for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=z+'/'+y+'/'+x;want.add(k);if(TL.has(k))continue;
+  const [px0,py0]=pj(tlng(x,z),tlat(y,z)),[px1,py1]=pj(tlng(x+1,z),tlat(y+1,z));
+  const im=document.createElementNS('http://www.w3.org/2000/svg','image');im.setAttribute('href',ESRI+svc+'/MapServer/tile/'+k);
+  im.setAttribute('x',px0);im.setAttribute('y',py0);im.setAttribute('width',(px1-px0)*1.002);im.setAttribute('height',(py1-py0)*1.002);im.setAttribute('preserveAspectRatio','none');
+  im.addEventListener('error',()=>{tileFail++;attrib()});im.addEventListener('load',()=>{if(!tileOk++)attrib()});g.appendChild(im);TL.set(k,im)}
+ // keep the previous zoom's tiles underneath until new ones load; drop tiles far from view
+ for(const [k,im] of TL){if(want.has(k))continue;const zz=+k.split('/')[0];if(zz!==z||TL.size>260){im.remove();TL.delete(k)}}
+ for(const k of want){const im=TL.get(k);g.appendChild(im)}}
+function attrib(){let t='Census 2020 and boundaries: DOSM';if(NET)t+=' · Streets © OpenStreetMap contributors';
+ if(BM!=='none')t+=tileFail&&!tileOk?' · Esri basemap cannot load here; it shows on GitHub Pages':(BM==='img'?' · Imagery © Esri, Maxar, Earthstar Geographics':' · Basemap © Esri and its data providers');$('attr').textContent=t}
+$('bmap').value=BM;$('bmap').onchange=e=>{BM=e.target.value;try{localStorage.setItem('cr3bm',BM)}catch(_){}tileFail=0;tileOk=0;tiles();paintPolys();attrib()};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>tiles());
+new MutationObserver(()=>tiles()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
 // pan / zoom / hover
 let drag=null,moved=false;
 svgm.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,tx:T.x,ty:T.y};moved=false;svgm.setPointerCapture(e.pointerId)});
@@ -468,7 +498,7 @@ function legend(){const l=LY(layer),v=P.map(p=>p[layer]),lo=Math.min(...v),hi=Ma
  let h=`<b style="font-size:13px">${esc(l.n)}</b><div class="ramp">${[0,1,2,3,4].map(i=>`<i style="background:${pal(i/4)}"></i>`).join('')}</div><div class="lg"><span>${l.bad==='low'?f(hi):f(lo)}</span><span>${l.bad==='low'?'lower is worse':'higher is worse'}</span><span>${l.bad==='low'?f(lo):f(hi)}</span></div>`;
  if(RES)h+=`<div style="margin-top:8px;font-size:12px"><b>${esc(MODES[RES.mode].n)}, ${RES.mn} min</b><div class="ramp" style="width:180px">${BAND.slice().map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="lg" style="width:180px"><span>0</span><span>${Math.round(RES.mn/3)}</span><span>${Math.round(RES.mn*2/3)}</span><span>${RES.mn} min</span></div></div>`;
  $('leg').innerHTML=h}
-function status(){$('status').innerHTML=`Census 2020: 13 areas<br>Streets: ${NET?esc(SRC)+' · '+fmt(NET.len)+' km · '+fmt(AM.length)+' amenities':'not loaded'}`;$('attr').textContent='Census 2020 and boundaries: DOSM'+(NET?' · Streets © OpenStreetMap contributors':'')}
+function status(){$('status').innerHTML=`Census 2020: 13 areas<br>Streets: ${NET?esc(SRC)+' · '+fmt(NET.len)+' km · '+fmt(AM.length)+' amenities':'not loaded'}`;attrib()}
 function step1(){const top=[...P].sort((a,b)=>b.p65-a.p65),dense=[...P].sort((a,b)=>b.o65d-a.o65d)[0];
  $('h-find').textContent=`${top[0].name} and ${top[1].name} are Ipoh's oldest areas, with ${fmt(top[0].p65,1)}% aged 65+`;
  $('p-find').textContent=`That is nearly double Perak's ${fmt(B.Perak.p65,1)}% and Malaysia's ${fmt(B.Malaysia.p65,1)}%. ${dense.name} has the most older persons per km² (${fmt(dense.o65d)}).`;
