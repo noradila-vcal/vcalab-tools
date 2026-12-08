@@ -330,7 +330,7 @@ const cls=k=>{const v=P.map(p=>p[k]),lo=Math.min(...v),hi=Math.max(...v),bad=LY(
 const val=(p,k)=>{const l=LY(k),v=p[k];return l.u==='RM'?'RM'+fmt(v):fmt(v,l.d)+(l.u==='%'?'%':'')};
 function fit(bb=bounds){const W2=box.clientWidth,H=box.clientHeight;if(!W2||!H)return;const t=W2<600?60:20,bt=W2<600?20:90,sd2=W2<600?16:60;const s=Math.min((W2-2*sd2)/(bb[2]-bb[0]),(H-t-bt)/(bb[3]-bb[1]));T={s,x:W2/2-s*(bb[0]+bb[2])/2,y:t+(H-t-bt)/2-s*(bb[1]+bb[3])/2};place(true)}
 const reachOn=()=>!!RES;
-function paintPolys(){const c=cls(layer),op=reachOn()||NET?0.38:(BM==='none'?0.92:(BM==='img'?0.62:0.72));let h=`<path d="${kd}" style="fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--mute)" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>`;
+function paintPolys(){const c=cls(layer),op=reachOn()||NET?0.38:(BM==='none'?0.92:(BM==='img'?0.5:0.55));let h=`<path d="${kd}" style="fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--mute)" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>`;
  for(const f of F){const p=f.properties;if(p!==sel)h+=`<path class="dun" data-c="${esc(p.code)}" d="${f.d}" style="fill:${pal(c(p)/4)};fill-opacity:${op}"/>`}
  const sf=F.find(f=>f.properties===sel);if(sf)h+=`<path class="dun sel" data-c="${esc(sel.code)}" d="${sf.d}" style="fill:${pal(c(sel)/4)};fill-opacity:${op}"/>`;$('gp').innerHTML=h}
 function labels(){const cc=cls(layer),placed=[];let h='';const ord=[...F].sort((a,b)=>(b.properties===sel)-(a.properties===sel)||cc(b.properties)-cc(a.properties)||b.properties.area-a.properties.area);
