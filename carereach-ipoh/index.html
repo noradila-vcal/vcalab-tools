@@ -39,7 +39,7 @@ header{background:var(--ink);color:var(--bg);padding:8px max(16px,2vw);display:g
 .steps button span{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;font-size:11px;margin-right:6px}
 .steps button[aria-current=true]{background:var(--bg);color:var(--ink);opacity:1}
 .hd{display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:12px}
-.hd .st{opacity:.8;text-align:right;line-height:1.3}
+.hd .st{opacity:.8;text-align:right;line-height:1.3;white-space:nowrap}
 .help{min-height:36px;border:1.5px solid currentColor;border-radius:4px;background:transparent;color:inherit;font-weight:700;padding:4px 12px;cursor:pointer;font-size:14px}
 @media(max-width:1180px){header{grid-template-columns:auto minmax(0,1fr)}.hd{grid-column:1/-1;justify-content:space-between}}
 @media(max-width:860px){header{grid-template-columns:1fr}.steps{justify-content:flex-start}}
@@ -467,7 +467,8 @@ function analyse(lat,lng){if(!NET||(LIVE&&(map2(LIVE,{lat,lng})*1000+needR()>LIV
  const met=NEEDS.filter(([k])=>reach.some(r=>r.c===k)).length;const here=inside(lat,lng);
  RES={lat,lng,x,y,mode,mn,Tm,slen,inter,ha,ped,est,reach,met,area:here?here.name:'Outside the 13 areas',id:checks.length+1};
  checks.push({id:RES.id,lat,lng,area:RES.area,mode,mn,est,met,slen,ped,ha,inter});
- drawReach();paint();showRes();cmp();amList()}
+ drawReach();paint();showRes();cmp();amList();
+ if(h.length>2){const xs=h.map(p=>p[0]),ys=h.map(p=>p[1]),bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],W2=box.clientWidth,H=box.clientHeight,pad=W2<600?30:90;const s2=Math.min((W2-2*pad)/Math.max(.2,bb[2]-bb[0]),(H-2*pad)/Math.max(.2,bb[3]-bb[1]),900);T={s:s2,x:W2/2-s2*(bb[0]+bb[2])/2,y:H/2-s2*(bb[1]+bb[3])/2};place(true)}}
 function note(t){$('chk').innerHTML=`<div class="warn">${esc(t)}</div>`}
 // live OpenStreetMap (works where the host allows outside requests)
 function qText(around,lat,lng){const A=around?`(around:${around},${lat.toFixed(5)},${lng.toFixed(5)})`:'({{bbox}})';
@@ -486,7 +487,7 @@ function drawReach(){if(!RES){$('gr').innerHTML='';return}const {X,ea,eb}=NET,{T
  for(let k=0;k<ea.length;k++){const ta=Tm[ea[k]],tb=Tm[eb[k]];if(ta>mn||tb>mn)continue;const b=Math.min(2,Math.floor(Math.max(ta,tb)/mn*3));const a=ea[k],c=eb[k];ds[b]+=`M${X[2*a].toFixed(3)} ${X[2*a+1].toFixed(3)}L${X[2*c].toFixed(3)} ${X[2*c+1].toFixed(3)}`}
  $('gr').innerHTML=ds.map((d,i)=>`<path d="${d}" fill="none" style="stroke:${BAND[i]}" stroke-width="2.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).reverse().join('')}
 let HL=null;
-function paintPoints(){let h='';const r=4/T.s;
+function paintPoints(){let h='';const r=3/T.s;
  if(AM.length&&(RES||curStep>=4)){const inR=new Set(RES?RES.reach.map(a=>a.x+','+a.y):[]);for(const a of AM){const on=inR.has(a.x+','+a.y);if(RES&&!on&&T.s<40)continue;h+=`<circle cx="${a.x.toFixed(3)}" cy="${a.y.toFixed(3)}" r="${(on?r:r*.7).toFixed(4)}" style="fill:${on?(a.c==='health'||a.c==='care'?'var(--brick)':'var(--ink)'):'var(--mute)'};stroke:var(--panel)" stroke-width="1" vector-effect="non-scaling-stroke"><title>${esc(a.name||a.t)} · ${esc(NEEDN[a.c])}</title></circle>`}}
  if(HL)h+=`<circle cx="${HL.x}" cy="${HL.y}" r="${(9/T.s).toFixed(4)}" fill="none" style="stroke:var(--brick)" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
  if(RES)h+=`<circle cx="${RES.x}" cy="${RES.y}" r="${(7/T.s).toFixed(4)}" style="fill:var(--ink);stroke:var(--panel)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
@@ -501,7 +502,7 @@ function legend(){const l=LY(layer),v=P.map(p=>p[layer]),lo=Math.min(...v),hi=Ma
  let h=`<b style="font-size:13px">${esc(l.n)}</b><div class="ramp">${[0,1,2,3,4].map(i=>`<i style="background:${pal(i/4)}"></i>`).join('')}</div><div class="lg"><span>${l.bad==='low'?f(hi):f(lo)}</span><span>${l.bad==='low'?'lower is worse':'higher is worse'}</span><span>${l.bad==='low'?f(lo):f(hi)}</span></div>`;
  if(RES)h+=`<div style="margin-top:8px;font-size:12px"><b>${esc(MODES[RES.mode].n)}, ${RES.mn} min</b><div class="ramp" style="width:180px">${BAND.slice().map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="lg" style="width:180px"><span>0</span><span>${Math.round(RES.mn/3)}</span><span>${Math.round(RES.mn*2/3)}</span><span>${RES.mn} min</span></div></div>`;
  $('leg').innerHTML=h}
-function status(){$('status').innerHTML=`Census 2020: 13 areas<br>Streets: ${NET?esc(SRC)+' · '+fmt(NET.len)+' km · '+fmt(AM.length)+' amenities':'not loaded'}`;attrib()}
+function status(){$('status').innerHTML=`Census 2020 · 13 areas<br>Streets: ${NET?(SRC.match(/\d{4}-\d\d-\d\d/)?'OSM '+SRC.match(/\d{4}-\d\d-\d\d/)[0]:'OSM')+' · '+fmt(NET.len)+' km':'not loaded'}`;attrib()}
 function step1(){const top=[...P].sort((a,b)=>b.p65-a.p65),dense=[...P].sort((a,b)=>b.o65d-a.o65d)[0];
  $('h-find').textContent=`${top[0].name} and ${top[1].name} are Ipoh's oldest areas, with ${fmt(top[0].p65,1)}% aged 65+`;
  $('p-find').textContent=`That is nearly double Perak's ${fmt(B.Perak.p65,1)}% and Malaysia's ${fmt(B.Malaysia.p65,1)}%. ${dense.name} has the most older persons per km² (${fmt(dense.o65d)}).`;
@@ -555,9 +556,9 @@ function showRes(){const r=RES;$('chk').innerHTML=`<div style="margin-top:14px;b
  <p style="margin:4px 0 0"><b style="font-size:30px" class="num">${r.met} of 8</b> daily needs within ${r.mn} min (${esc(MODES[r.mode].n.toLowerCase())})</p>
  <div class="needs">${NEEDS.map(([k,n])=>{const c=r.reach.filter(a=>a.c===k),f=c[0];return `<div class="${c.length?'ok':'no'}"><span>${esc(n)}</span><b class="num">${c.length?fmt(f.tt,0)+' min':'none'}</b></div>`}).join('')}</div>
  <p class="note">Time to the nearest of each need. Full list in step 5.</p>
- <div class="mt"><div><b class="num">${fmt(r.est)}</b><span>older persons (65+) within reach</span></div><div><b class="num">${fmt(r.slen,1)} km</b><span>street length reached</span></div><div><b class="num">${r.ha>0?fmt(r.inter/r.ha):'–'}</b><span>intersections per km²</span></div><div><b class="num">${fmt(r.ha,2)} km²</b><span>area reached</span></div><div><b class="num">${fmt(r.ped,2)}</b><span>pedshed ratio</span></div><div><b class="num">${fmt(r.reach.length)}</b><span>amenities reached</span></div></div>
+ <div class="mt"><div><b class="num">${fmt(r.est)}</b><span>older persons (65+) within reach</span></div><div><b class="num">${fmt(r.slen,1)} km</b><span>street length reached</span></div><div><b class="num">${r.ha>0?fmt(r.inter/r.ha):'–'}</b><span>intersections per km²</span></div><div><b class="num">${fmt(r.ha,2)} km²</b><span>area reached</span></div><div><b class="num">${r.mode==='car'?'–':fmt(r.ped,2)}</b><span>pedshed ratio${r.mode==='car'?' (walking only)':''}</span></div><div><b class="num">${fmt(r.reach.length)}</b><span>amenities reached</span></div></div>
  <p class="note">Pedshed ratio above 0.5 suggests a well-connected street grid; below 0.3, a fragmented one with dead ends or barriers.</p></div>`;legend()}
-function cmp(){$('cmp').innerHTML=checks.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>Area</th><th>Mode</th><th class="r">65+</th><th class="r">Needs</th><th class="r">Pedshed</th></tr></thead><tbody>${checks.map(c=>`<tr><td>${c.id}</td><td>${esc(c.area)}</td><td>${esc(MODES[c.mode].n)}, ${c.mn}′</td><td class="r num">${fmt(c.est)}</td><td class="r num">${c.met}/8</td><td class="r num">${fmt(c.ped,2)}</td></tr>`).join('')}</tbody></table></div><button class="gh" style="margin-top:8px" id="clr">Clear list</button>`:'<p class="note">No points analysed yet.</p>';const b=$('clr');if(b)b.onclick=()=>{checks=[];RES=null;HL=null;drawReach();paint();$('chk').innerHTML='';cmp();amList();legend()}}
+function cmp(){$('cmp').innerHTML=checks.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>Area</th><th>Mode</th><th class="r">65+</th><th class="r">Needs</th><th class="r">Pedshed</th></tr></thead><tbody>${checks.map(c=>`<tr><td>${c.id}</td><td>${esc(c.area)}</td><td>${esc(MODES[c.mode].n)}, ${c.mn}′</td><td class="r num">${fmt(c.est)}</td><td class="r num">${c.met}/8</td><td class="r num">${c.mode==='car'?'–':fmt(c.ped,2)}</td></tr>`).join('')}</tbody></table></div><button class="gh" style="margin-top:8px" id="clr">Clear list</button>`:'<p class="note">No points analysed yet.</p>';const b=$('clr');if(b)b.onclick=()=>{checks=[];RES=null;HL=null;drawReach();paint();$('chk').innerHTML='';cmp();amList();legend()}}
 // step 5
 function amList(){if(!RES){$('amw').innerHTML='<p class="note">Run a reach analysis in step 4 first.</p>';return}const r=RES;
  $('amw').innerHTML=`<p class="note" style="margin:0 0 6px">Point ${r.id} · ${esc(r.area)} · ${esc(MODES[r.mode].n)}, ${r.mn} min · ${fmt(r.reach.length)} amenities reached</p>`+NEEDS.map(([k,n])=>{const c=r.reach.filter(a=>a.c===k);return `<div class="amg"><h4><span>${esc(n)}</span><span class="num" style="color:${c.length?'var(--blue)':'var(--brick)'}">${c.length?fmt(c.length):'none in reach'}</span></h4>${c.slice(0,12).map(a=>`<button class="amr" data-x="${a.x}" data-y="${a.y}"><span>${esc(a.name||'Unnamed')} <span style="color:var(--mute)">${esc(a.t)}</span></span><span class="num">${fmt(a.tt,1)} min</span></button>`).join('')}${c.length>12?`<p class="note">and ${c.length-12} more</p>`:''}</div>`}).join('')}
