@@ -162,6 +162,7 @@ input[type=color]{width:34px;height:28px;border:1px solid var(--border);border-r
 #mapSubtitle{margin:3px 0 0;font-size:13px;color:var(--muted);outline:none}
 #legendBox{left:16px;bottom:46px;padding:12px 14px;min-width:150px;max-width:280px;max-height:60%;overflow:auto;font-size:13px}
 #legendTitle{font:700 1.08em var(--head);margin-bottom:6px;outline:none}
+#legendBox.has-color .lg-name,#legendBox.has-color #legendTitle{color:inherit}
 .lg-layer{margin:6px 0 4px}
 .lg-name{font-weight:600;font-size:.92em;margin:4px 0;outline:none;color:var(--muted)}
 .lg-item{display:flex;align-items:center;gap:8px;margin:3px 0}
@@ -466,7 +467,7 @@ function confirmBox(msg,okText='Delete'){ return new Promise(res=>{ let done=fal
    ===================================================================== */
 const S = {
   layers:[], nextId:1, activeLayerId:null, basemap:CONFIG.defaultBasemap, theme:'dark', panel:null,
-  layout:{showTitle:true,title:'My Map',subtitle:'Click here to edit the subtitle',font:'Space Grotesk',titleSize:26,titleColor:'',titleBg:'glass',align:'center',
+  layout:{showTitle:true,title:'My Map',subtitle:'Click here to edit the subtitle',font:'Space Grotesk',titleSize:26,titleColor:'',subtitleColor:'',legendColor:'',creditsColor:'',titleBg:'glass',align:'center',
     showLegend:true,legendTitle:'Legend',legendSize:13,legendBg:'glass',showScale:true,scaleUnits:'metric',scalePos:'bottomleft',
     showNorth:true,northStyle:1,northSize:52,showCredits:true,credits:'Data: your sources · Map made with GeoLens Studio',logo:null,logoSize:90,positions:{},frame:'a4l'}
 };
@@ -615,9 +616,10 @@ function applyLayout(){ const l=S.layout, tb=$('#titleBox');
   setText($('#mapTitle'),l.title); setText($('#mapSubtitle'),l.subtitle);
   $('#mapSubtitle').style.display=(l.subtitle||document.activeElement===$('#mapSubtitle'))?'':'none';
   tb.style.display=(l.showTitle&&(l.title||l.subtitle))?'':'none';
-  const mt=$('#mapTitle'); mt.style.fontFamily=`'${l.font}', sans-serif`; mt.style.fontSize=l.titleSize+'px'; mt.style.color=l.titleColor||'';
+  const mt=$('#mapTitle'); mt.style.fontFamily=`'${l.font}', sans-serif`; mt.style.fontSize=l.titleSize+'px'; mt.style.color=l.titleColor||''; $('#mapSubtitle').style.color=l.subtitleColor||'';
   $('#mapSubtitle').style.fontSize=Math.max(11,Math.round(l.titleSize*0.5))+'px'; tb.style.textAlign=l.align; setBg(tb,l.titleBg);
-  const lb=$('#legendBox'); lb.style.fontSize=l.legendSize+'px'; setBg(lb,l.legendBg);
+  const lb=$('#legendBox'); lb.style.fontSize=l.legendSize+'px'; setBg(lb,l.legendBg); lb.style.color=l.legendColor||''; lb.classList.toggle('has-color',!!l.legendColor);
+  $('#creditsBox').style.color=l.creditsColor||'';
   $('#northBox').style.display=l.showNorth?'':'none'; $('#northArrow').innerHTML=NORTH[l.northStyle]||NORTH[1]; $('#northBox').style.width=l.northSize+'px';
   $('#creditsBox').style.display=l.showCredits?'':'none'; setText($('#creditsTxt'),l.credits);
   if(l.logo){ $('#logoBox').style.display=''; $('#logoImg').src=l.logo; $('#logoBox').style.width=l.logoSize+'px'; } else $('#logoBox').style.display='none';
@@ -972,19 +974,20 @@ function toolForm(t){ if(!S.layers.length){ toast('Add a layer first (Layers pan
 /* ---- Layout panel ---- */
 function panelLayout(){ const l=S.layout;
   return sec('Title',ctl.check('showTitle','Show title box',l.showTitle,'l')+ctl.text('title','Title',l.title,'l')+ctl.text('subtitle','Subtitle',l.subtitle,'l','(optional)')
-      +ctl.select('font','Font',FONTS,l.font,'l')+ctl.range('titleSize','Title size',l.titleSize,14,56,1,'l')+ctl.color('titleColor','Title colour',l.titleColor||getComputedStyle(document.body).getPropertyValue('--text').trim(),'l')
+      +ctl.select('font','Font',FONTS,l.font,'l')+ctl.range('titleSize','Title size',l.titleSize,14,56,1,'l')+ctl.color('titleColor','Title colour',l.titleColor||getComputedStyle(document.body).getPropertyValue('--text').trim(),'l')+ctl.color('subtitleColor','Subtitle colour',l.subtitleColor||getComputedStyle(document.body).getPropertyValue('--muted').trim(),'l')
       +`<div class="seg">${['left','center','right'].map(a=>`<button data-align="${a}" class="${l.align===a?'on':''}">${a[0].toUpperCase()+a.slice(1)}</button>`).join('')}</div>`
       +ctl.select('titleBg','Background',[['glass','Glass (frosted)'],['solid','Solid'],['none','None']],l.titleBg,'l'))
-    +sec('Legend',ctl.check('showLegend','Show legend',l.showLegend,'l')+ctl.text('legendTitle','Legend title',l.legendTitle,'l')+ctl.range('legendSize','Text size',l.legendSize,10,20,1,'l')
+    +sec('Legend',ctl.check('showLegend','Show legend',l.showLegend,'l')+ctl.text('legendTitle','Legend title',l.legendTitle,'l')+ctl.range('legendSize','Text size',l.legendSize,10,20,1,'l')+ctl.color('legendColor','Text colour',l.legendColor||getComputedStyle(document.body).getPropertyValue('--text').trim(),'l')
       +ctl.select('legendBg','Background',[['glass','Glass (frosted)'],['solid','Solid'],['none','None']],l.legendBg,'l')+`<p class="small muted">Tip: click any legend label on the map to rename it.</p>`)
     +sec('Scale bar',ctl.check('showScale','Show scale bar',l.showScale,'l')+ctl.select('scaleUnits','Units',[['metric','Metric (m / km)'],['imperial','Imperial (ft / mi)'],['both','Both']],l.scaleUnits,'l')
       +ctl.select('scalePos','Position',[['bottomleft','Bottom left'],['bottomright','Bottom right'],['topleft','Top left'],['topright','Top right']],l.scalePos,'l'))
     +sec('North arrow',ctl.check('showNorth','Show north arrow',l.showNorth,'l')+`<div class="seg">${[1,2,3].map(n=>`<button data-north="${n}" class="${l.northStyle===n?'on':''}">Style ${n}</button>`).join('')}</div>`+ctl.range('northSize','Size',l.northSize,28,110,1,'l'))
-    +sec('Credits & logo',ctl.check('showCredits','Show credits',l.showCredits,'l')+`<div class="field"><label>Credits / source text</label><textarea data-l="credits" rows="2">${esc(l.credits)}</textarea></div>`
+    +sec('Credits & logo',ctl.check('showCredits','Show credits',l.showCredits,'l')+`<div class="field"><label>Credits / source text</label><textarea data-l="credits" rows="2">${esc(l.credits)}</textarea></div>`+ctl.color('creditsColor','Credits text colour',l.creditsColor||getComputedStyle(document.body).getPropertyValue('--muted').trim(),'l')
       +`<div class="row gap"><button class="btn sm" data-act="logo-upload"><i data-lucide="image-plus"></i>${l.logo?'Change':'Add'} logo</button>${l.logo?'<button class="btn sm" data-act="logo-remove"><i data-lucide="trash-2"></i>Remove</button>':''}</div>`
       +(l.logo?ctl.range('logoSize','Logo size',l.logoSize,30,260,1,'l'):''))
     +sec('Print layout',ctl.select('frame','Frame',[['free','Full screen'],['a4l','A4 landscape'],['a4p','A4 portrait'],['169','16:9 slide'],['square','Square']],l.frame,'l')
       +`<div class="grid2"><button class="btn sm" data-act="layout-mode"><i data-lucide="frame"></i>Layout mode</button><button class="btn sm" data-act="reset-pos"><i data-lucide="rotate-ccw"></i>Reset positions</button></div>
+      <button class="btn sm block" data-act="reset-colors"><i data-lucide="palette"></i>Reset text colours to theme</button>
       <p class="small muted">Drag map elements by the small handle that appears on hover.</p>`); }
 function onLayoutInput(e){ const t=e.target, k=t.dataset.l; if(!k) return; let v=t.type==='checkbox'?t.checked:t.type==='range'?parseFloat(t.value):t.value;
   if(t.type==='range'){ const b=t.parentElement.querySelector('b'); if(b) b.textContent=t.value; }
@@ -1008,6 +1011,7 @@ async function doAct(a,el){ switch(a){
   case 'save-project': saveProject(); break; case 'download-layer': { const ly=L_($('#dlSel').value); if(ly) downloadLayer(ly); break; }
   case 'layout-mode': toggleLayoutMode(true); break;
   case 'reset-pos': S.layout.positions={}; applyPositions(); toast('Positions reset','ok'); break;
+  case 'reset-colors': Object.assign(S.layout,{titleColor:'',subtitleColor:'',legendColor:'',creditsColor:''}); applyLayout(); refreshPanel(); toast('Text colours reset','ok'); break;
   case 'logo-upload': $('#logoIn').click(); break; case 'logo-remove': S.layout.logo=null; applyLayout(); refreshPanel(); break; } }
 function initPanelEvents(){ const pb=$('#panelBody');
   pb.addEventListener('click',e=>{ const t=e.target;
@@ -1038,9 +1042,9 @@ const AI={history:[],busy:false,cfg:Object.assign({provider:'gemini',keys:{},mod
 const LP={type:'string',description:'Layer name as listed in the map state'};
 const AGENT_TOOLS=[
   {name:'set_map_text',description:'Set the map title, subtitle, legend title or credits text.',parameters:{type:'object',properties:{element:{type:'string',enum:['title','subtitle','legend_title','credits']},text:{type:'string'}},required:['element','text']}},
-  {name:'set_layout',description:'Change layout: show/hide legend, scale bar, north arrow, credits; scale units; title size, colour, font and background.',
+  {name:'set_layout',description:'Change layout: show/hide legend, scale bar, north arrow, credits; scale units; title size, font and background; text colours of the title, subtitle, legend and credits.',
    parameters:{type:'object',properties:{show_legend:{type:'boolean'},show_scale:{type:'boolean'},show_north_arrow:{type:'boolean'},show_credits:{type:'boolean'},scale_units:{type:'string',enum:['metric','imperial','both']},
-     title_size:{type:'number'},title_color:{type:'string',description:'hex colour'},title_font:{type:'string',enum:FONTS},title_background:{type:'string',enum:['glass','solid','none']}}}},
+     title_size:{type:'number'},title_color:{type:'string',description:'hex colour'},subtitle_color:{type:'string',description:'hex colour'},legend_color:{type:'string',description:'hex colour of legend text'},credits_color:{type:'string',description:'hex colour of credits text'},title_font:{type:'string',enum:FONTS},title_background:{type:'string',enum:['glass','solid','none']}}}},
   {name:'style_layer',description:'Change the symbology of a layer. single = one colour; categorized = colour per category of a field; graduated = choropleth classes of a numeric field; heatmap = point density.',
    parameters:{type:'object',properties:{layer:LP,mode:{type:'string',enum:['single','categorized','graduated','heatmap']},field:{type:'string'},method:{type:'string',enum:['jenks','quantile','equal','stddev']},
      classes:{type:'integer',description:'2-9'},palette:{type:'string',description:'One of: '+ALL_PALETTES.join(', ')},reverse:{type:'boolean'},color:{type:'string',description:'hex fill colour (single mode)'},
@@ -1067,7 +1071,7 @@ const AGENT_FN={
   set_map_text({element,text}){ const k={title:'title',subtitle:'subtitle',legend_title:'legendTitle',credits:'credits'}[element]; if(!k) throw new Error('Unknown element'); S.layout[k]=text; applyLayout(); refreshPanel(); return `${element} set to "${text}"`; },
   set_layout(a){ const l=S.layout; if(a.show_legend!=null) l.showLegend=!!a.show_legend; if(a.show_scale!=null) l.showScale=!!a.show_scale; if(a.show_north_arrow!=null) l.showNorth=!!a.show_north_arrow;
     if(a.show_credits!=null) l.showCredits=!!a.show_credits; if(a.scale_units) l.scaleUnits=a.scale_units; if(a.title_size) l.titleSize=clamp(+a.title_size,12,64);
-    if(a.title_color) l.titleColor=toHex(a.title_color); if(a.title_font&&FONTS.includes(a.title_font)) l.font=a.title_font; if(a.title_background) l.titleBg=a.title_background; applyLayout(); refreshPanel(); return 'Layout updated'; },
+    if(a.title_color) l.titleColor=toHex(a.title_color); if(a.subtitle_color) l.subtitleColor=toHex(a.subtitle_color); if(a.legend_color) l.legendColor=toHex(a.legend_color); if(a.credits_color) l.creditsColor=toHex(a.credits_color); if(a.title_font&&FONTS.includes(a.title_font)) l.font=a.title_font; if(a.title_background) l.titleBg=a.title_background; applyLayout(); refreshPanel(); return 'Layout updated'; },
   style_layer(a){ const ly=needLayer(a.layer), s=ly.style; const mode=a.mode||s.mode;
     if(a.field){ const f=matchField(ly,a.field); if(!f) throw new Error(`Field "${a.field}" not found. Fields: ${Object.keys(ly.fields).join(', ')}`); if(mode==='heatmap') s.heatField=f; else s.field=f; }
     if(a.method) s.method=a.method; if(a.classes) s.classes=clamp(Math.round(a.classes),2,9); if(a.reverse!=null) s.reverse=!!a.reverse;
