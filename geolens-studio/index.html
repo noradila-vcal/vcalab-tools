@@ -779,13 +779,14 @@ const A = {
     const acc=rmse!=null?` Accuracy check (leave-one-out RMSE): ${fmt(rmse)}.`:'';
     const pal={palette:'Spectral',reverse:true,method:'equal',classes:Math.max(3,Math.min(+classes||7,10))};
     if(output==='Contour bands'){
-      const grid=[]; for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++){ const lon=b[0]+i*dLon, lat=b[1]+j*dLat; grid.push(turf.point([lon,lat],{value:est(X(lon),Y(lat))})); }
-      const gv=grid.map(g=>g.properties.value), gmin=Math.min(...gv), gmax=Math.max(...gv); if(gmin===gmax) throw new Error('All values are the same — nothing to contour.');
-      const n=pal.classes, brk=[]; for(let i=0;i<=n;i++) brk.push(gmin+(gmax-gmin)*i/n); brk[n]+=1e-9*(Math.abs(gmax)||1);
-      let bands=turf.isobands(FC(grid),brk,{zProperty:'value'}).features.filter(f=>f.geometry&&f.geometry.coordinates.length);
-      bands=bands.map(f=>{ const [lo,hi]=String(f.properties.value).split('-').map(Number); const lo2=isFinite(lo)?lo:gmin, hi2=isFinite(hi)?Math.min(hi,gmax):gmax;
-        return {type:'Feature',geometry:f.geometry,properties:{band:`${fmt(lo2)} – ${fmt(hi2)}`,from:rnd(lo2),to:rnd(hi2),[field]:rnd((lo2+hi2)/2)}}; });
-      if(bpolys){ const clip=[]; for(const f of bands) for(const pg of bpolys){ try{ const x=turf.intersect(FC([f,pg])); if(x){ x.properties={...f.properties}; clip.push(x); } }catch(e){} } bands=clip; }
+      if((nx+1)*(ny+1)>40000) throw new Error('Too many cells for contours — try a bigger cell size.');
+      const grid=[]; for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++){ const lon=b[0]+i*dLon, lat=b[1]+j*dLat; grid.push(turf.point([lon,lat],{value:est(X(lon),Y(lat)),_in:inB([lon,lat])})); }
+      const gv=grid.filter(g=>g.properties._in).map(g=>g.properties.value); if(!gv.length) throw new Error('No cells fall inside the boundary layer.');
+      let gmin=Infinity,gmax=-Infinity; for(const v of gv){ if(v<gmin) gmin=v; if(v>gmax) gmax=v; } if(gmin===gmax) throw new Error('All values are the same — nothing to contour.');
+      const span=gmax-gmin; grid.forEach(g=>{ if(!g.properties._in) g.properties.value=gmin-span*50; delete g.properties._in; });
+      const n=pal.classes, brk=[]; for(let i=0;i<=n;i++) brk.push(gmin+span*i/n); brk[0]-=span*1e-6; brk[n]+=span*1e-6;
+      let bands=turf.isobands(FC(grid),brk,{zProperty:'value'}).features.map((f,i)=>{ const lo2=Math.max(brk[i],gmin), hi2=Math.min(brk[i+1],gmax);
+        return {type:'Feature',geometry:f.geometry,properties:{band:`${fmt(lo2)} – ${fmt(hi2)}`,from:rnd(lo2),to:rnd(hi2),[field]:rnd((lo2+hi2)/2)}}; }).filter(f=>f.geometry&&f.geometry.coordinates.length);
       if(!bands.length) throw new Error('No contour bands could be made — try a smaller cell size.');
       return {fc:FC(bands),name:`${field} IDW contours`,style:{mode:'graduated',field,...pal,classes:bands.length>1?Math.min(pal.classes,new Set(bands.map(f=>f.properties[field])).size):1,fillOpacity:.75,stroke:'#0b1020',weight:.3},
         msg:`Interpolated “${esc(field)}” from ${src.length} points (IDW, power ${power}) into ${n} contour bands.${acc}`};
@@ -1025,7 +1026,8 @@ function toolForm(t){ if(!S.layers.length){ toast('Add a layer first (Layers pan
     <div class="row end"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit"><i data-lucide="play"></i>Run</button></div></form>`);
   const form=b.querySelector('#toolForm');
   const upd=()=>$$('select[data-type=field]',form).forEach(sel=>{ const ly=L_(form.elements[sel.dataset.of].value); if(!ly) return; const fs=Object.keys(ly.fields).filter(k=>!sel.dataset.ftype||ly.fields[k]===sel.dataset.ftype);
-    sel.innerHTML=(sel.dataset.optional?'<option value="">— none —</option>':'')+fs.map(k=>`<option>${esc(k)}</option>`).join(''); });
+    sel.innerHTML=(sel.dataset.optional?'<option value="">— none —</option>':'')+fs.map(k=>`<option>${esc(k)}</option>`).join('');
+    if(!sel.dataset.optional&&sel.dataset.ftype==='number'){ const good=fs.find(k=>!/^(f?id|gid|oid|objectid|_id|fid_?\d*|id_?\d*)$/i.test(k)); if(good) sel.value=good; } });
   $$('select[data-type=layer]',form).forEach(s=>s.addEventListener('change',upd)); upd();
   form.onsubmit=async e=>{ e.preventDefault(); const p={}; for(const pr of t.params){ const el=form.elements[pr.k]; p[pr.k]=pr.type==='check'?el.checked:pr.type==='layer'?+el.value:pr.type==='number'?parseFloat(el.value):el.value; }
     if(t.params.some(pr=>pr.type==='field'&&!pr.optional&&!p[pr.k])){ toast('This layer has no suitable field.','warn'); return; }
