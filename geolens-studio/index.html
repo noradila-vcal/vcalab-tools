@@ -745,6 +745,58 @@ const A = {
     for(const p of pts){ for(const o of (idx.get(key(p[0],p[1]))||[])){ if(bboxContains(o.b,p)&&turf.booleanPointInPolygon(p,o.c)){ o.n++; break; } } }
     const out=cells.filter(o=>keepEmpty||o.n>0).map((o,i)=>({type:'Feature',geometry:o.c.geometry,properties:{cell_id:i+1,count:o.n}}));
     return {fc:FC(out),name:`${ptLy.name} hex density ${size} ${unitAbbr(units)}`,style:{mode:'graduated',field:'count',palette:'Cyber',method:'jenks',classes:5,fillOpacity:.75,stroke:'#0b1020',weight:.6}}; },
+  idw(ptLy,field,cell,units='meters',power=2,output='Grid cells',boundLy=null,classes=7,k=12){
+    if(!field) throw new Error('Choose a numeric field to interpolate.');
+    const src=pointsOf(ptLy).map(f=>({c:f.geometry.coordinates,v:num(f.properties[field])})).filter(p=>p.v!=null&&isFinite(p.c[0])&&isFinite(p.c[1]));
+    if(src.length<3) throw new Error(`Need at least 3 points with a number in “${field}”.`);
+    power=Math.max(0.5,Math.min(+power||2,6)); k=Math.max(3,Math.min(+k||12,src.length));
+    const bpolys=boundLy?polysOf(boundLy):null;
+    let b=turf.bbox(bpolys?FC(bpolys):FC(src.map(p=>turf.point(p.c))));
+    const lat0=(b[1]+b[3])/2, lon0=(b[0]+b[2])/2, KX=Math.cos(lat0*Math.PI/180)*111320, KY=110574;
+    const X=lon=>(lon-lon0)*KX, Y=lat=>(lat-lat0)*KY;
+    const wM=(b[2]-b[0])*KX, hM=(b[3]-b[1])*KY;
+    let cm=(+cell>0)?turf.convertLength(+cell,units,'meters'):0;
+    if(!cm){ cm=Math.max(wM,hM)/120; const m=Math.pow(10,Math.floor(Math.log10(cm))); cm=Math.ceil(cm/m)*m; }
+    const pad=cm/2; b=[b[0]-pad/KX,b[1]-pad/KY,b[2]+pad/KX,b[3]+pad/KY];
+    const nx=Math.ceil((b[2]-b[0])*KX/cm), ny=Math.ceil((b[3]-b[1])*KY/cm);
+    if(nx*ny>60000) throw new Error(`That cell size makes ${(nx*ny).toLocaleString()} cells — too many. Try a bigger cell size (about ${Math.ceil(Math.sqrt(wM*hM/50000))} m).`);
+    // bucket index of the points for fast k-nearest search
+    const P=src.map(p=>({x:X(p.c[0]),y:Y(p.c[1]),v:p.v}));
+    const bs=Math.max(cm,Math.sqrt(Math.max(wM*hM,1)/Math.max(1,P.length/2))), gx0=X(b[0]), gy0=Y(b[1]);
+    const bk=new Map(), key=(i,j)=>i+':'+j; P.forEach((p,i)=>{ const kk=key(Math.floor((p.x-gx0)/bs),Math.floor((p.y-gy0)/bs)); if(!bk.has(kk)) bk.set(kk,[]); bk.get(kk).push(i); });
+    const maxR=Math.ceil(Math.max(wM,hM)/bs)+2;
+    const est=(x,y,skip=-1)=>{ const ci=Math.floor((x-gx0)/bs), cj=Math.floor((y-gy0)/bs); let cand=[], r=0, extra=-1;
+      while(r<=maxR){ for(let i=ci-r;i<=ci+r;i++) for(let j=cj-r;j<=cj+r;j++){ if(r&&i>ci-r&&i<ci+r&&j>cj-r&&j<cj+r) continue; const a=bk.get(key(i,j)); if(a) for(const q of a) if(q!==skip) cand.push(q); }
+        if(extra>=0){ if(r>=extra) break; } else if(cand.length>=k) extra=r+1; r++; }
+      let ds=cand.map(q=>{ const dx=P[q].x-x, dy=P[q].y-y; return [dx*dx+dy*dy,P[q].v]; }).sort((a,c)=>a[0]-c[0]).slice(0,k);
+      if(!ds.length) return null; if(ds[0][0]<1e-6) return ds[0][1];
+      let sw=0, sv=0; for(const [d2,v] of ds){ const w=1/Math.pow(d2,power/2); sw+=w; sv+=w*v; } return sv/sw; };
+    // leave-one-out accuracy check
+    let rmse=null; if(P.length<=3000){ let se=0,n=0; P.forEach((p,i)=>{ const e=est(p.x,p.y,i); if(e!=null){ se+=(e-p.v)**2; n++; } }); if(n) rmse=Math.sqrt(se/n); }
+    const dLon=cm/KX, dLat=cm/KY, vals=src.map(p=>p.v), vmin=Math.min(...vals), vmax=Math.max(...vals);
+    const rnd=v=>+(+v).toPrecision(5), inB=(c)=>!bpolys||bpolys.some(pg=>{ const bb=pg.bbox||(pg.bbox=turf.bbox(pg)); return bboxContains(bb,c)&&turf.booleanPointInPolygon(c,pg); });
+    const fmt=v=>Math.abs(v)>=100?Math.round(v).toLocaleString():(+v.toPrecision(3)).toString();
+    const acc=rmse!=null?` Accuracy check (leave-one-out RMSE): ${fmt(rmse)}.`:'';
+    const pal={palette:'Spectral',reverse:true,method:'equal',classes:Math.max(3,Math.min(+classes||7,10))};
+    if(output==='Contour bands'){
+      const grid=[]; for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++){ const lon=b[0]+i*dLon, lat=b[1]+j*dLat; grid.push(turf.point([lon,lat],{value:est(X(lon),Y(lat))})); }
+      const gv=grid.map(g=>g.properties.value), gmin=Math.min(...gv), gmax=Math.max(...gv); if(gmin===gmax) throw new Error('All values are the same — nothing to contour.');
+      const n=pal.classes, brk=[]; for(let i=0;i<=n;i++) brk.push(gmin+(gmax-gmin)*i/n); brk[n]+=1e-9*(Math.abs(gmax)||1);
+      let bands=turf.isobands(FC(grid),brk,{zProperty:'value'}).features.filter(f=>f.geometry&&f.geometry.coordinates.length);
+      bands=bands.map(f=>{ const [lo,hi]=String(f.properties.value).split('-').map(Number); const lo2=isFinite(lo)?lo:gmin, hi2=isFinite(hi)?Math.min(hi,gmax):gmax;
+        return {type:'Feature',geometry:f.geometry,properties:{band:`${fmt(lo2)} – ${fmt(hi2)}`,from:rnd(lo2),to:rnd(hi2),[field]:rnd((lo2+hi2)/2)}}; });
+      if(bpolys){ const clip=[]; for(const f of bands) for(const pg of bpolys){ try{ const x=turf.intersect(FC([f,pg])); if(x){ x.properties={...f.properties}; clip.push(x); } }catch(e){} } bands=clip; }
+      if(!bands.length) throw new Error('No contour bands could be made — try a smaller cell size.');
+      return {fc:FC(bands),name:`${field} IDW contours`,style:{mode:'graduated',field,...pal,classes:bands.length>1?Math.min(pal.classes,new Set(bands.map(f=>f.properties[field])).size):1,fillOpacity:.75,stroke:'#0b1020',weight:.3},
+        msg:`Interpolated “${esc(field)}” from ${src.length} points (IDW, power ${power}) into ${n} contour bands.${acc}`};
+    }
+    const out=[]; for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const x0=b[0]+i*dLon, y0=b[1]+j*dLat, cx=x0+dLon/2, cy=y0+dLat/2; if(!inB([cx,cy])) continue;
+      const v=est(X(cx),Y(cy)); if(v==null) continue;
+      out.push({type:'Feature',geometry:{type:'Polygon',coordinates:[[[x0,y0],[x0+dLon,y0],[x0+dLon,y0+dLat],[x0,y0+dLat],[x0,y0]]]},properties:{[field]:rnd(v)}}); }
+    if(!out.length) throw new Error('No cells fall inside the boundary layer.');
+    return {fc:FC(out),name:`${field} IDW surface ${Math.round(cm)} m`,style:{mode:'graduated',field,...pal,fillOpacity:.8,stroke:'#0b1020',weight:0},
+      msg:`Interpolated “${esc(field)}” from ${src.length} points (IDW, power ${power}, ${k} nearest points) into ${out.length.toLocaleString()} cells of ${Math.round(cm)} m.${acc}`};
+  },
   areaLength(ly){ let k=0; for(const f of ly.geojson.features){ const t=f.geometry.type;
       if(/Polygon/.test(t)){ const a=turf.area(f); f.properties.area_m2=Math.round(a*100)/100; f.properties.area_km2=+(a/1e6).toFixed(4); f.properties.area_ha=+(a/1e4).toFixed(3); k++; }
       else if(/Line/.test(t)){ f.properties.length_m=Math.round(turf.length(f,{units:'kilometers'})*1e5)/100; k++; } }
@@ -940,6 +992,14 @@ const TOOLS=[
   {g:'Density',id:'hexbin',name:'Hexagon grid density',icon:'grid-3x3',desc:'Counts points in a hexagon grid — a clean way to show hotspots.',
    params:[{k:'layer',type:'layer',label:'Point layer',geom:'Point'},{k:'size',type:'number',label:'Cell size',def:500},{k:'units',type:'select',label:'Units',options:['meters','kilometers'],def:'meters'},{k:'empty',type:'check',label:'Keep empty cells',def:false}],
    run:p=>A.hexbin(L_(p.layer),p.size,p.units,p.empty)},
+  {g:'Interpolation',id:'idw',name:'Interpolation (IDW)',icon:'waves',desc:'Estimates values everywhere between sample points (e.g., temperature, noise, air quality, land price) using Inverse Distance Weighting, and makes a continuous surface.',
+   params:[{k:'layer',type:'layer',label:'Sample points',geom:'Point'},{k:'field',type:'field',of:'layer',ftype:'number',label:'Value to interpolate'},
+     {k:'output',type:'select',label:'Output',options:['Grid cells','Contour bands'],def:'Grid cells'},
+     {k:'size',type:'number',label:'Cell size (leave blank = automatic)',def:''},{k:'units',type:'select',label:'Units',options:['meters','kilometers'],def:'meters'},
+     {k:'power',type:'select',label:'Power (higher = nearby points matter more)',options:['1','2','3'],def:'2'},
+     {k:'k',type:'number',label:'Nearest points used',def:12},{k:'classes',type:'number',label:'Number of colour classes',def:7},
+     {k:'bound',type:'layer',label:'Clip to boundary (optional)',geom:'Polygon',optional:true}],
+   run:p=>A.idw(L_(p.layer),p.field,p.size,p.units,+p.power,p.output,p.bound?L_(p.bound):null,p.classes,p.k)},
   {g:'Density',id:'heat',name:'Heatmap',icon:'flame',desc:'Shows point density as a smooth heat surface (changes the layer’s style).',
    params:[{k:'layer',type:'layer',label:'Layer',geom:'Point'},{k:'field',type:'field',of:'layer',ftype:'number',label:'Weight field (optional)',optional:true}],
    run:p=>{ const ly=L_(p.layer); ly.style.heatField=p.field||null; S.activeLayerId=ly.id; setMode(ly,'heatmap'); return {msg:`Heatmap applied to “${esc(ly.name)}”.`}; }},
@@ -954,7 +1014,8 @@ function panelAnalysis(){ const groups=[...new Set(TOOLS.map(t=>t.g))];
     groups.map(g=>`<div class="section-title">${g}</div><div class="tools">${TOOLS.filter(t=>t.g===g).map(t=>`<button class="tool" data-tool="${t.id}"><span class="ti"><i data-lucide="${t.icon}"></i></span><b>${t.name}</b></button>`).join('')}</div>`).join(''); }
 function paramHTML(p){ const lab=`<label>${p.label}</label>`;
   if(p.type==='layer'){ const ls=[...S.layers].reverse(), match=ls.filter(l=>!p.geom||l.geomType===p.geom); const def=match[p.pick||0]||match[0]||ls[p.pick||0]||ls[0];
-    return `<div class="field">${lab}<select name="${p.k}" data-type="layer">${ls.map(l=>`<option value="${l.id}" ${def&&l.id===def.id?'selected':''}>${esc(l.name)} (${l.geomType})</option>`).join('')}</select></div>`; }
+    const opts=p.optional?ls.filter(l=>!p.geom||l.geomType===p.geom||(p.geom==='Polygon'&&/Polygon/.test(l.geomType))):ls;
+    return `<div class="field">${lab}<select name="${p.k}" data-type="layer">${p.optional?'<option value="" selected>— none —</option>':''}${opts.map(l=>`<option value="${l.id}" ${!p.optional&&def&&l.id===def.id?'selected':''}>${esc(l.name)} (${l.geomType})</option>`).join('')}</select></div>`; }
   if(p.type==='field') return `<div class="field">${lab}<select name="${p.k}" data-type="field" data-of="${p.of}" data-ftype="${p.ftype||''}" data-optional="${p.optional?1:''}"></select></div>`;
   if(p.type==='select') return `<div class="field">${lab}<select name="${p.k}">${p.options.map(o=>`<option ${o===p.def?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
   if(p.type==='check') return `<label class="chk"><input type="checkbox" name="${p.k}" ${p.def?'checked':''}><span>${p.label}</span></label>`;
@@ -1057,6 +1118,7 @@ const AGENT_TOOLS=[
   {name:'dissolve',description:'Merge polygons, optionally grouped by a field.',parameters:{type:'object',properties:{layer:LP,field:{type:'string'}},required:['layer']}},
   {name:'centroids',description:'Create centroid points of a layer.',parameters:{type:'object',properties:{layer:LP},required:['layer']}},
   {name:'convex_hull',description:'Create the convex hull of a layer.',parameters:{type:'object',properties:{layer:LP},required:['layer']}},
+  {name:'interpolate_idw',description:'Interpolate a numeric field of a point layer into a continuous surface with Inverse Distance Weighting (IDW). Output grid cells or contour bands; optionally clip to a polygon boundary layer.',parameters:{type:'object',properties:{points_layer:LP,field:{type:'string',description:'numeric field to interpolate'},output:{type:'string',enum:['Grid cells','Contour bands']},cell_size:{type:'number',description:'omit for automatic'},units:{type:'string',enum:['meters','kilometers']},power:{type:'number',description:'IDW power, default 2'},nearest_points:{type:'number',description:'default 12'},classes:{type:'number'},boundary_layer:{type:'string',description:'optional polygon layer to clip to'}},required:['points_layer','field']}},
   {name:'hexbin',description:'Hexagon grid point density.',parameters:{type:'object',properties:{points_layer:LP,cell_size:{type:'number'},units:{type:'string',enum:['meters','kilometers']}},required:['points_layer','cell_size']}},
   {name:'add_area_length',description:'Add area (m2, ha, km2) / length (m) fields to a layer.',parameters:{type:'object',properties:{layer:LP},required:['layer']}},
   {name:'filter_layer',description:'Create a new layer with features matching a condition.',parameters:{type:'object',properties:{layer:LP,field:{type:'string'},operator:{type:'string',enum:['=','!=','>','>=','<','<=','contains','starts with']},value:{type:'string'}},required:['layer','field','operator','value']}},
@@ -1090,6 +1152,7 @@ const AGENT_FN={
   dissolve:a=>{ const ly=needLayer(a.layer); return created(handleResult(A.dissolve(ly,a.field?matchField(ly,a.field):null))); },
   centroids:a=>created(handleResult(A.centroids(needLayer(a.layer)))),
   convex_hull:a=>created(handleResult(A.convex(needLayer(a.layer)))),
+  interpolate_idw:a=>{ const ly=needLayer(a.points_layer), f=matchField(ly,a.field); if(!f) throw new Error(`Field "${a.field}" not found`); return created(handleResult(A.idw(ly,f,a.cell_size,a.units||'meters',a.power||2,a.output||'Grid cells',a.boundary_layer?needLayer(a.boundary_layer):null,a.classes||7,a.nearest_points||12))); },
   hexbin:a=>created(handleResult(A.hexbin(needLayer(a.points_layer),+a.cell_size||500,a.units||'meters'))),
   add_area_length:a=>{ const r=A.areaLength(needLayer(a.layer)); toast(r.msg,'ok'); return r.msg.replace(/<[^>]+>/g,''); },
   filter_layer:a=>{ const ly=needLayer(a.layer), f=matchField(ly,a.field); if(!f) throw new Error(`Field "${a.field}" not found`); return created(handleResult(A.filter(ly,f,a.operator,a.value))); },
