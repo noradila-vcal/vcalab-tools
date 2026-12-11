@@ -213,6 +213,10 @@ body.exporting .grip{display:none!important}
 #measureBox{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:10px;padding:8px 10px 8px 16px;
   border-radius:14px;background:var(--panel);border:1px solid rgba(34,211,238,.4);box-shadow:0 0 24px rgba(34,211,238,.2);backdrop-filter:blur(10px)}
 #measureBox.show{display:flex}
+#drawBox{position:absolute;top:84px;left:50%;transform:translateX(-50%);z-index:45;display:none;align-items:center;gap:10px;padding:8px 10px 8px 16px;max-width:calc(100% - 40px);flex-wrap:wrap;
+  border-radius:14px;background:var(--panel);border:1px solid rgba(239,68,68,.5);box-shadow:0 0 24px rgba(239,68,68,.25);backdrop-filter:blur(10px)}
+#drawBox.show{display:flex}
+.draw-btn{margin:-4px 0 12px;width:100%;justify-content:center}
 #measureTxt{font-size:13px;min-width:200px}
 #layoutBar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:40;display:none;gap:8px;align-items:center;padding:6px 8px;border-radius:14px;
   background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow);backdrop-filter:blur(10px)}
@@ -348,6 +352,8 @@ body.layout-mode #mapwrap{box-shadow:0 20px 60px rgba(0,0,0,.5);border-radius:4p
       <div id="busy"><div class="spin"></div><span id="busyTxt">Working…</span></div>
       <div id="measureBox"><i data-lucide="pencil-ruler"></i><span id="measureTxt">Click on the map to start measuring</span>
         <button class="btn sm" id="mUndo">Undo</button><button class="btn sm" id="mClear">Clear</button><button class="btn sm primary" id="mDone">Done</button></div>
+      <div id="drawBox"><i data-lucide="pen-tool"></i><span id="drawTxt">Click on the map to add the corners of your boundary</span>
+        <button class="btn sm" id="dUndo">Undo</button><button class="btn sm" id="dCancel">Cancel</button><button class="btn sm primary" id="dDone"><i data-lucide="check"></i>Finish</button></div>
       <div id="layoutBar"><span class="small muted">Frame</span>
         <select id="frameSel"><option value="free">Full screen</option><option value="a4l">A4 landscape</option><option value="a4p">A4 portrait</option><option value="169">16:9 slide</option><option value="square">Square</option></select>
         <button class="btn sm" data-act="export-png" data-scale="2"><i data-lucide="image"></i>PNG</button>
@@ -575,7 +581,7 @@ function renderLayer(ly){ if(ly.lf){ map.removeLayer(ly.lf); ly.lf=null; } if(!l
   const halo=s.labelHalo?(chroma(toHex(s.labelColor)).luminance()>0.4?'halo':'halo-l'):'';
   ly.lf=L.geoJSON(ly.geojson,{renderer:canvasR,style:f=>featStyle(ly,f),
     pointToLayer:(f,ll)=>L.circleMarker(ll,Object.assign({renderer:canvasR},featStyle(ly,f))),
-    onEachFeature:(f,l)=>{ l.on('click',e=>{ if(M.on) return; L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(popupHTML(ly,f)).openOn(map); });
+    onEachFeature:(f,l)=>{ l.on('click',e=>{ if(M.on||D.on) return; L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(popupHTML(ly,f)).openOn(map); });
       if(doLabels){ const t=f.properties[s.labelField]; if(t!=null&&t!=='') l.bindTooltip(`<span class="${halo}" style="font-size:${s.labelSize}px;color:${esc(s.labelColor)}">${esc(t)}</span>`,{permanent:true,direction:'center',className:'map-label',interactive:false}); } }
   }).addTo(map); ly._labelKey=labelKey(s); }
 function renderAll(){ S.layers.forEach(renderLayer); }
@@ -867,6 +873,30 @@ function drawMeasure(){ if(!M.grp) return; M.grp.clearLayers(); const ll=M.pts;
   $('#measureTxt').innerHTML=txt; }
 map.on('click',e=>{ if(M.on){ M.pts.push(e.latlng); drawMeasure(); } });
 
+/* ===================== DRAW A BOUNDARY ===================== */
+const D={on:false,pts:[],grp:null,cb:null};
+function startDraw(cb){ if(M.on) toggleMeasure(false); closeModal(); D.on=true; D.pts=[]; D.cb=cb||null;
+  if(!D.grp) D.grp=L.layerGroup().addTo(map); map.doubleClickZoom.disable(); map.closePopup(); $('#map').style.cursor='crosshair'; $('#drawBox').classList.add('show'); drawDraw(); }
+function stopDraw(){ D.on=false; D.cb=null; D.pts=[]; map.doubleClickZoom.enable(); $('#map').style.cursor=''; $('#drawBox').classList.remove('show'); if(D.grp){ map.removeLayer(D.grp); D.grp=null; } }
+function drawDraw(){ if(!D.grp) return; D.grp.clearLayers(); const ll=D.pts;
+  if(ll.length>=3) L.polygon(ll,{color:'#EF4444',weight:0,fillColor:'#EF4444',fillOpacity:.12,interactive:false}).addTo(D.grp);
+  if(ll.length>=2) L.polyline(ll.concat(ll.length>=3?[ll[0]]:[]),{color:'#EF4444',weight:3,dashArray:'7 6',interactive:false}).addTo(D.grp);
+  ll.forEach((p,i)=>L.circleMarker(p,{radius:i?5:7,color:'#fff',weight:2,fillColor:'#EF4444',fillOpacity:1,interactive:false}).addTo(D.grp));
+  let t=ll.length<3?`Click on the map to add the corners of your boundary (${ll.length}/3 minimum)`:`${ll.length} corners`;
+  if(ll.length>=3){ const r=ll.map(p=>[p.lng,p.lat]); r.push(r[0]); try{ t+=` · Area: <b>${fmtArea(turf.area(turf.polygon([r])))}</b>`; }catch(e){} t+=' · double-click or press Finish to close it'; }
+  $('#drawTxt').innerHTML=t; }
+function finishDraw(){ const ll=D.pts.filter((p,i,a)=>!i||p.distanceTo(a[i-1])>0.5);
+  if(ll.length<3){ toast('Add at least 3 corners to make a boundary.','warn'); return; }
+  const r=ll.map(p=>[p.lng,p.lat]); r.push(r[0]); let poly; try{ poly=turf.polygon([r]); }catch(e){ toast('Could not make a polygon from these points — try again.','error'); return; }
+  if(turf.kinks(poly).features.length){ toast('The boundary lines cross each other. Press Undo and redraw the last corners so the lines do not cross.','warn',6000); return; }
+  const n=S.layers.filter(l=>/^Drawn boundary/.test(l.name)).length+1, a=turf.area(poly);
+  poly.properties={name:`Drawn boundary ${n}`,area_ha:+(a/1e4).toFixed(2),area_km2:+(a/1e6).toFixed(4)};
+  const cb=D.cb; stopDraw();
+  const ly=addLayer(FC([poly]),`Drawn boundary ${n}`,{color:'#EF4444',stroke:'#EF4444',fillOpacity:.06,weight:2.5});
+  if(ly){ toast(`Added <b>Drawn boundary ${n}</b> (${fmtArea(a)})`,'ok'); if(cb) cb(ly); } }
+map.on('click',e=>{ if(D.on){ D.pts.push(e.latlng); drawDraw(); } });
+map.on('dblclick',e=>{ if(D.on){ L.DomEvent.stop(e); finishDraw(); } });
+
 /* ===================== EXPORT & PROJECT ===================== */
 async function captureMap(scale=2){ need('html2canvas'); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); map.closePopup();
   document.body.classList.add('exporting'); await sleep(200);
@@ -913,6 +943,7 @@ function layerDot(ly){ const s=ly.style; let bg=s.color;
 function panelLayers(){ const list=[...S.layers].reverse();
   return `<div class="dropzone" data-act="upload"><i data-lucide="upload-cloud"></i><b>Drop files here or click to upload</b><small>GeoJSON · Shapefile (.zip) · KML · GPX · CSV · Excel</small></div>
   <div class="row gap"><button class="btn sm" data-act="sample-points"><i data-lucide="map-pin"></i>Sample points</button><button class="btn sm" data-act="sample-polys"><i data-lucide="shapes"></i>Sample zones</button></div>
+  <button class="btn sm block" data-act="draw-poly" style="margin-top:8px;width:100%;justify-content:center"><i data-lucide="pen-tool"></i>Draw a boundary on the map</button>
   <div class="section-title">Layers (${S.layers.length}) <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· top of list draws on top</span></div>
   ${list.length?list.map(ly=>`<div class="lcard ${ly.id===S.activeLayerId?'active':''}" data-lid="${ly.id}">
     <div class="lrow"><button class="icon-btn" data-la="vis" title="Show / hide"><i data-lucide="${ly.visible?'eye':'eye-off'}"></i></button>${layerDot(ly)}<div class="lname" title="Double-click to rename">${esc(ly.name)}</div></div>
@@ -1024,12 +1055,13 @@ function panelAnalysis(){ const groups=[...new Set(TOOLS.map(t=>t.g))];
 function paramHTML(p){ const lab=`<label>${p.label}</label>`;
   if(p.type==='layer'){ const ls=[...S.layers].reverse(), match=ls.filter(l=>!p.geom||l.geomType===p.geom); const def=match[p.pick||0]||match[0]||ls[p.pick||0]||ls[0];
     const opts=p.optional?ls.filter(l=>!p.geom||l.geomType===p.geom||(p.geom==='Polygon'&&/Polygon/.test(l.geomType))):ls;
-    return `<div class="field">${lab}<select name="${p.k}" data-type="layer">${p.optional?'<option value="" selected>— none —</option>':''}${opts.map(l=>`<option value="${l.id}" ${!p.optional&&def&&l.id===def.id?'selected':''}>${esc(l.name)} (${l.geomType})</option>`).join('')}</select></div>`; }
+    return `<div class="field">${lab}<select name="${p.k}" data-type="layer">${p.optional?'<option value="" selected>— none —</option>':''}${opts.map(l=>`<option value="${l.id}" ${!p.optional&&def&&l.id===def.id?'selected':''}>${esc(l.name)} (${l.geomType})</option>`).join('')}</select></div>`
+      +(p.geom==='Polygon'?`<button type="button" class="btn sm draw-btn" data-drawfor="${p.k}"><i data-lucide="pen-tool"></i>Draw a boundary on the map</button>`:''); }
   if(p.type==='field') return `<div class="field">${lab}<select name="${p.k}" data-type="field" data-of="${p.of}" data-ftype="${p.ftype||''}" data-optional="${p.optional?1:''}"></select></div>`;
   if(p.type==='select') return `<div class="field">${lab}<select name="${p.k}">${p.options.map(o=>`<option ${o===p.def?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
   if(p.type==='check') return `<label class="chk"><input type="checkbox" name="${p.k}" ${p.def?'checked':''}><span>${p.label}</span></label>`;
   return `<div class="field">${lab}<input name="${p.k}" type="${p.type==='number'?'number':'text'}" step="any" value="${esc(p.def??'')}"></div>`; }
-function toolForm(t){ if(!S.layers.length){ toast('Add a layer first (Layers panel → upload or sample data).','warn'); openPanel('layers',true); return; }
+function toolForm(t,preset){ if(!S.layers.length){ toast('Add a layer first (Layers panel → upload or sample data).','warn'); openPanel('layers',true); return; }
   const b=openModal(`<i data-lucide="${t.icon}"></i> ${t.name}`,`<p class="muted">${t.desc}</p><form id="toolForm">${t.params.map(paramHTML).join('')}
     <div class="row end"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit"><i data-lucide="play"></i>Run</button></div></form>`);
   const form=b.querySelector('#toolForm');
@@ -1037,6 +1069,12 @@ function toolForm(t){ if(!S.layers.length){ toast('Add a layer first (Layers pan
     sel.innerHTML=(sel.dataset.optional?'<option value="">— none —</option>':'')+fs.map(k=>`<option>${esc(k)}</option>`).join('');
     if(!sel.dataset.optional&&sel.dataset.ftype==='number'){ const good=fs.find(k=>!/^(f?id|gid|oid|objectid|_id|fid_?\d*|id_?\d*)$/i.test(k)); if(good) sel.value=good; } });
   $$('select[data-type=layer]',form).forEach(s=>s.addEventListener('change',upd)); upd();
+  const grab=()=>{ const o={}; for(const pr of t.params){ const el=form.elements[pr.k]; if(el) o[pr.k]=pr.type==='check'?el.checked:el.value; } return o; };
+  const put=o=>{ for(const pr of t.params){ const el=form.elements[pr.k]; if(!el||!(pr.k in o)) continue; if(pr.type==='check') el.checked=!!o[pr.k]; else if(pr.type!=='field') el.value=o[pr.k]; }
+    upd(); for(const pr of t.params){ const el=form.elements[pr.k]; if(el&&pr.type==='field'&&o[pr.k]!=null&&[...el.options].some(x=>x.value===o[pr.k])) el.value=o[pr.k]; } };
+  if(preset) put(preset);
+  $$('[data-drawfor]',form).forEach(btn=>btn.onclick=()=>{ const k=btn.dataset.drawfor, keep=grab();
+    startDraw(ly=>{ keep[k]=String(ly.id); toolForm(t,keep); }); });
   form.onsubmit=async e=>{ e.preventDefault(); const p={}; for(const pr of t.params){ const el=form.elements[pr.k]; p[pr.k]=pr.type==='check'?el.checked:pr.type==='layer'?+el.value:pr.type==='number'?parseFloat(el.value):el.value; }
     if(t.params.some(pr=>pr.type==='field'&&!pr.optional&&!p[pr.k])){ toast('This layer has no suitable field.','warn'); return; }
     showBusy(true,`Running ${t.name}…`); await sleep(40);
@@ -1077,6 +1115,7 @@ function panelExport(){ return sec('Image (PNG)',`<p class="small muted">Include
 async function doAct(a,el){ switch(a){
   case 'upload': $('#fileIn').click(); break; case 'open-project': $('#fileIn').click(); break;
   case 'sample-points': addAndFit(samplePoints(),'Sample facilities (synthetic)',{mode:'categorized',field:'type',catPalette:'Set2',radius:7}); break;
+  case 'draw-poly': startDraw(); break;
   case 'sample-polys': addAndFit(samplePolys(),'Sample zones (synthetic)',{mode:'graduated',field:'population',palette:'Cyber',fillOpacity:.6}); break;
   case 'export-png': exportPNG(+el.dataset.scale||2); break; case 'export-pdf': exportPDF(el.dataset.orient); break;
   case 'save-project': saveProject(); break; case 'download-layer': { const ly=L_($('#dlSel').value); if(ly) downloadLayer(ly); break; }
@@ -1290,6 +1329,7 @@ function init(){
   const th=store.get('geolens.theme','dark'); S.theme=th; document.body.dataset.theme=th; setBasemap(th==='light'?'light':CONFIG.defaultBasemap); $('#themeBtn').innerHTML=`<i data-lucide="${th==='dark'?'sun':'moon'}"></i>`;
   $('#themeBtn').onclick=()=>setTheme(S.theme==='dark'?'light':'dark');
   $$('.rail-btn').forEach(b=>b.onclick=()=>openPanel(b.dataset.panel)); $('#panelClose').onclick=closePanel; initPanelEvents();
+  $('#dUndo').onclick=()=>{ D.pts.pop(); drawDraw(); }; $('#dCancel').onclick=()=>{ stopDraw(); toast('Drawing cancelled','info'); }; $('#dDone').onclick=()=>finishDraw();
   $('#measureBtn').onclick=()=>toggleMeasure(); $('#mDone').onclick=()=>toggleMeasure(false); $('#mClear').onclick=()=>{ M.pts=[]; drawMeasure(); }; $('#mUndo').onclick=()=>{ M.pts.pop(); drawMeasure(); };
   $('#layoutBtn').onclick=()=>toggleLayoutMode(); $('#exitLayout').onclick=()=>toggleLayoutMode(false); $('#frameSel').onchange=e=>{ S.layout.frame=e.target.value; fitFrame(); };
   $('#layoutBar').addEventListener('click',e=>{ const a=e.target.closest('[data-act]'); if(a) doAct(a.dataset.act,a); });
@@ -1317,7 +1357,7 @@ function init(){
   window.addEventListener('drop',e=>{ e.preventDefault(); dragN=0; $('#dropOverlay').classList.remove('show'); if(e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
   // modal & keys
   $('#modalBack').addEventListener('click',e=>{ if(e.target.id==='modalBack'||e.target.closest('[data-close]')) closeModal(); });
-  window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($('#modalBack').classList.contains('show')) closeModal(); else if(M.on) toggleMeasure(false); else if(document.body.classList.contains('layout-mode')) toggleLayoutMode(false); } });
+  window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($('#modalBack').classList.contains('show')) closeModal(); else if(D.on) stopDraw(); else if(M.on) toggleMeasure(false); else if(document.body.classList.contains('layout-mode')) toggleLayoutMode(false); } });
   window.addEventListener('resize',()=>{ fitFrame(); });
   $('#panel').addEventListener('transitionend',()=>map.invalidateSize());
   // chat
