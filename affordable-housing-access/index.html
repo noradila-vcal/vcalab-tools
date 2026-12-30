@@ -59,14 +59,14 @@ footer{color:var(--mute);font-size:14px;border-top:1px solid var(--rule)}a{color
 <header class="band"><div class="wrap">
  <a class="back" href="https://noradila-vcal.github.io/vcalab-tools/">← VCAL tools</a>
  <h1 id="title">Affordable housing access and location quality, Peninsular Malaysia</h1>
- <p class="lede">Can B40 households reach affordable housing, and are the projects in good places? Access is measured by a two-step floating catchment (2SFCA) for each state seat; location quality scores each project on nearby schools, clinics, transit and shops.</p>
+ <p class="lede">Can B40 households reach affordable housing, and are the projects in good places? Access is measured along the road network: shortest driving routes on OpenStreetMap roads from every project to where B40 households live, combined in a two-step floating catchment (2SFCA); location quality scores each project on nearby schools, clinics, transit and shops.</p>
  <div class="kpis" id="kpis"></div>
 </div></header>
 
 <main class="band" style="padding-top:0"><div class="wrap">
  <div class="ctrl">
   <label>Map view<select id="view">
-   <option value="acc10">Access within 10 km</option><option value="acc20">Access within 20 km</option>
+   <option value="nogo">B40 households beyond a 15-min drive</option><option value="drive15">Access within 15-min drive</option><option value="drive30">Access within 30-min drive</option><option value="road10">Access within 10 km by road</option><option value="straight10">Access within 10 km, straight line (old method)</option>
    <option value="type">Seat typology</option><option value="lisa">Housing gap clusters</option>
    <option value="b40">B40 households</option></select></label>
   <label>Scheme<select id="scheme"></select></label>
@@ -90,13 +90,15 @@ footer{color:var(--mute);font-size:14px;border-top:1px solid var(--rule)}a{color
 <section class="band" style="padding-top:0"><div class="wrap"><details><summary>Methods and limits</summary><ul>
  <li><b>Projects:</b> 185 affordable housing projects (PPR 112, PR1MA 41, SPNB 14, PPAM 12, Residensi Wilayah/RUMAWIP 6) supplied by GRiSP, after removing one point with wrong coordinates, duplicates and a surau. Each project counts as one unit of supply, since unit counts are not available. Two PPR entries look mislabelled ("Pak Teh Tukang Urut Taman Ibol Jaya 1", "FELDA Jengka 24").</li>
  <li><b>Demand:</b> estimated B40 households per state seat (Kuala Lumpur and Putrajaya: parliamentary seats) = households × share below RM4,850 a month (B40 line, HIES 2019), assuming lognormal incomes with each seat's median income and Gini (Census 2020, DOSM). Peninsula-wide this gives 37.3% of households.</li>
- <li><b>Access (Gaussian 2SFCA):</b> each project's ratio of 1 to the distance-weighted B40 households within the catchment, summed back to each seat. Straight-line distance from each seat's representative point; catchments of 5, 10 and 20 km. Values are projects per 10,000 B40 households.</li>
+ <li><b>Road network:</b> drivable OpenStreetMap roads for Peninsular Malaysia (Geofabrik extract, 29 Dec 2026), 163,450 km, with speeds by road class (motorway 90, trunk 80, primary 60, secondary 50, tertiary 40, unclassified 30, residential 25 km/h); Singapore and Thailand removed; islands such as Langkawi, Tioman and Pangkor keep their own networks. Roads are treated as two-way and congestion is not modelled.</li>
+ <li><b>Where B40 households live:</b> each seat's B40 households are spread over 1 km cells in proportion to residential street length (28,552 cells), then each cell is linked to its nearest road.</li>
+ <li><b>Access (Gaussian 2SFCA):</b> shortest drive time (15 and 30 min) and road distance (5, 10, 20 km) from each project to each cell; each project's ratio of 1 to the reachable, distance-weighted B40 households, summed back to each cell. A seat's value is the B40-weighted mean of its cells; "beyond a 15-min drive" is the share of its B40 households in cells with no project within 15 minutes. Values are projects per 10,000 B40 households.</li>
  <li><b>Location Quality Index:</b> schools, clinics/hospitals, bus stops/rail stations, supermarkets/markets from OpenStreetMap (exported 30 Dec 2026): count within 1 km and distance to nearest, standardised; plus the seat's unemployment rate (reversed) and median income. Six components equally weighted, scaled 0–100 across projects.</li>
- <li><b>Typology:</b> need and access split at the median seat; quality at the median project. <b>Gap score</b> = percentile of B40 households − percentile of 10 km access; clusters by Local Moran's I, shared-boundary neighbours, 999 permutations, p &lt; 0.05.</li>
- <li><b>Limits:</b> results reflect the projects in this dataset, not the full national stock; seat centres are coarse for large rural seats; no road or transit travel times; flood, heat and walkability are not included. The exact top-20 gap seats change with catchment size (8–9 of 20 stay the same between 10 km and 5 or 20 km).</li>
+ <li><b>Typology:</b> need and 15-minute drive access split at the median seat; quality of projects in reach (drive-time weighted) at the median project. <b>Gap score</b> = percentile of B40 households − percentile of 15-minute access; clusters by Local Moran's I, shared-boundary neighbours, 999 permutations, p &lt; 0.05.</li>
+ <li><b>Limits:</b> results reflect the projects in this dataset, not the full national stock; each project counts as one; driving time ignores traffic and public transport; residential street length is a proxy for where people live; location quality uses straight-line 1 km counts; flood, heat and walkability are not included. By road, 50% of B40 households have no project within 10 km, against 38% by straight line on the same demand cells.</li>
 </ul></details></div></section>
 
-<footer class="band"><div class="wrap">Data: Population and Housing Census 2020 by seat, DOSM; housing locations, GRiSP; amenities © OpenStreetMap contributors (ODbL). Virtual City Analytics Lab · Universiti Teknologi Malaysia.</div></footer>
+<footer class="band"><div class="wrap">Data: Population and Housing Census 2020 by seat, DOSM; housing locations, GRiSP; amenities and road network © OpenStreetMap contributors (ODbL), road extract via Geofabrik. Virtual City Analytics Lab · Universiti Teknologi Malaysia.</div></footer>
 <div class="tip" id="tip"></div>
 
 <script>
@@ -109,12 +111,15 @@ const LQ=v=>{const s=[[0,'#440154'],[25,'#3b528b'],[50,'#21918c'],[75,'#5ec962']
 const TY={'Housing gap':'#D55E00','Access, weaker locations':'#E69F00','Well served':'#0072B2','Lower need, low access':'var(--none)'};
 const LI={'High-High':'#C8323A','Low-Low':'#2F63C9','High-Low':'#F0A0A4','Low-High':'#9BB6EC','Not significant':'var(--none)'};
 const LIL={'High-High':'Gap cluster','Low-Low':'Well-served cluster','High-Low':'Gap among served','Low-High':'Served among gaps','Not significant':'Not significant'};
-let S=[],P=[],st={view:'acc10',scheme:'',show:true,sel:null,selp:null},PR=null;
+let S=[],P=[],st={view:'nogo',scheme:'',show:true,sel:null,selp:null},PR=null;
 
 function quant(a,k){a=a.filter(x=>x>0).sort((x,y)=>x-y);return Array.from({length:k-1},(_,i)=>a[Math.floor(a.length*(i+1)/k)])}
-let Q10,Q20,QB;
+let QQ={},QB;
+const AV={drive15:'drive_15min',drive30:'drive_30min',road10:'road_10km',straight10:'straight_10km'};
+const NG=['#0D3F63','#4A9CC6','#CFE6F1','#F6C59A','#E2711D','#9E3A0B'],NGL=['0%','1–25%','25–50%','50–75%','75–99%','100%'];
 function fill(s){const p=s.properties;
- if(st.view==='acc10'||st.view==='acc20'){const v=st.view==='acc10'?p.acc_10km:p.acc_20km,q=st.view==='acc10'?Q10:Q20;return v>0?VIR[q.filter(t=>v>=t).length]:'var(--none)'}
+ if(st.view==='nogo'){const v=p.share_no_15min*100;return NG[v<0.5?0:v<=25?1:v<=50?2:v<=75?3:v<99.5?4:5]}
+ if(AV[st.view]){const v=p[AV[st.view]];return v>0?VIR[QQ[st.view].filter(t=>v>=t).length]:'var(--none)'}
  if(st.view==='type')return TY[p.type];if(st.view==='lisa')return LI[p.lisa];
  return VIR[QB.filter(t=>p.b40_hh>=t).length]}
 function draw(){const svg=$('map'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
@@ -125,7 +130,8 @@ function draw(){const svg=$('map'),W=svg.clientWidth,H=svg.clientHeight;if(!W)re
  if(st.show)h+=P.map((p,i)=>({p,i})).filter(o=>!st.scheme||o.p.properties.scheme===st.scheme).map(({p,i})=>{const [cx,cy]=PR(p.geometry.coordinates);return `<circle data-p="${i}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${st.selp===i?7:4.2}" fill="${LQ(p.properties.LQI)}"></circle>`}).join('');
  svg.innerHTML=h;const s=svg.querySelector('path.sel');if(s)svg.insertBefore(s,svg.querySelector('circle'));legend()}
 function legend(){let h='';const f=v=>v<0.1?v.toFixed(2):v.toFixed(1);
- if(st.view==='acc10'||st.view==='acc20'){const q=st.view==='acc10'?Q10:Q20,vals=S.map(s=>st.view==='acc10'?s.properties.acc_10km:s.properties.acc_20km).filter(v=>v>0),mx=Math.max(...vals),mn=Math.min(...vals),e=[mn,...q,mx];
+ if(st.view==='nogo'){h='<span>B40 households beyond a 15-min drive</span>'+NGL.map((l,i)=>`<span><i style="background:${NG[i]}"></i>${l}</span>`).join('')}
+ else if(AV[st.view]){const q=QQ[st.view],vals=S.map(s=>s.properties[AV[st.view]]).filter(v=>v>0),mx=Math.max(...vals),mn=Math.min(...vals),e=[mn,...q,mx];
   h='<span>Projects per 10,000 B40 households</span><span><i style="background:var(--none)"></i>None in reach</span>'+VIR.map((c,i)=>`<span><i style="background:${c}"></i>${f(e[i])}–${f(e[i+1])}</span>`).join('')}
  else if(st.view==='type')h=Object.entries(TY).map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)}</span>`).join('');
  else if(st.view==='lisa')h=Object.entries(LI).map(([k,c])=>`<span><i style="background:${c}"></i>${esc(LIL[k])}</span>`).join('');
@@ -135,11 +141,11 @@ function legend(){let h='';const f=v=>v<0.1?v.toFixed(2):v.toFixed(1);
 function side(){const el=$('side');
  if(st.selp!=null){const p=P[st.selp].properties;el.innerHTML=`<h3>${esc(p.Name)}</h3><p class="st">${esc(p.scheme)} · ${esc(p.district)}</p><dl>
   <dt>Location Quality Index</dt><dd><b>${p.LQI.toFixed(1)}</b> / 100</dd><dt>Schools within 1 km</dt><dd>${p.school_1km}</dd><dt>Clinics/hospitals within 1 km</dt><dd>${p.health_1km}</dd>
-  <dt>Nearest clinic</dt><dd>${p.health_near_km.toFixed(1)} km</dd><dt>Bus/rail stops within 1 km</dt><dd>${p.transit_1km}</dd><dt>Nearest stop</dt><dd>${p.transit_near_km.toFixed(1)} km</dd><dt>Shops/markets within 1 km</dt><dd>${p.shop_1km}</dd></dl>
+  <dt>Nearest clinic</dt><dd>${p.health_near_km.toFixed(1)} km</dd><dt>Bus/rail stops within 1 km</dt><dd>${p.transit_1km}</dd><dt>Nearest stop</dt><dd>${p.transit_near_km.toFixed(1)} km</dd><dt>Shops/markets within 1 km</dt><dd>${p.shop_1km}</dd><dt>B40 households within 15-min drive</dt><dd>${n0(p.b40_15min)}</dd></dl>
   <p class="st" style="margin-top:10px">Rank ${P.filter(q=>q.properties.LQI>p.LQI).length+1} of ${P.length} by location quality.</p><button class="clr" type="button" style="min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)">Clear</button>`;el.querySelector('.clr').onclick=()=>{st.selp=null;draw();side()};return}
  if(st.sel!=null){const p=S[st.sel].properties;el.innerHTML=`<h3>${esc(p.dun)}</h3><p class="st">${esc(p.state)} · ${esc(p.district)}</p><dl>
   <dt>B40 households (est.)</dt><dd>${n0(p.b40_hh)}</dd><dt>B40 share</dt><dd>${(p.b40_share*100).toFixed(0)}%</dd>
-  <dt>Access, 10 km</dt><dd>${p.acc_10km.toFixed(2)}</dd><dt>Access, 20 km</dt><dd>${p.acc_20km.toFixed(2)}</dd><dt>Nearest project</dt><dd>${p.nearest_km.toFixed(1)} km</dd>
+  <dt>Beyond a 15-min drive</dt><dd>${(p.share_no_15min*100).toFixed(0)}% of B40</dd><dt>Access, 15-min drive</dt><dd>${p.drive_15min.toFixed(2)}</dd><dt>Access, 30-min drive</dt><dd>${p.drive_30min.toFixed(2)}</dd><dt>Access, 10 km by road</dt><dd>${p.road_10km.toFixed(2)}</dd><dt>Access, 10 km straight line</dt><dd>${p.straight_10km.toFixed(2)}</dd>
   <dt>Quality of projects in reach</dt><dd>${p.reach_LQI==null?'none in reach':p.reach_LQI.toFixed(0)}</dd><dt>Typology</dt><dd>${esc(p.type)}</dd><dt>Gap cluster</dt><dd>${esc(LIL[p.lisa])}</dd></dl>
   <p class="st" style="margin-top:10px">Access = projects per 10,000 B40 households within the catchment.</p><button class="clr" type="button" style="min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)">Clear</button>`;el.querySelector('.clr').onclick=()=>{st.sel=null;draw();side()};return}
  const g=S.filter(s=>s.properties.type==='Housing gap').sort((a,b)=>b.properties.b40_hh-a.properties.b40_hh).slice(0,8);
@@ -148,16 +154,16 @@ function tables(){const qp=$('qp').value.toLowerCase(),qs=$('qs').value.toLowerC
  const pr=P.map((p,i)=>({p:p.properties,i})).filter(o=>(!st.scheme||o.p.scheme===st.scheme)&&(!qp||(o.p.Name+' '+o.p.district).toLowerCase().includes(qp))).sort((a,b)=>b.p.LQI-a.p.LQI);
  $('tp').innerHTML='<thead><tr><th>Project</th><th>Scheme</th><th>District</th><th>Quality</th><th>Clinic (km)</th></tr></thead><tbody>'+pr.map(o=>`<tr data-p="${o.i}" class="${st.selp===o.i?'sel':''}"><td>${esc(o.p.Name)}</td><td>${esc(o.p.scheme.replace(' / RUMAWIP',''))}</td><td>${esc(o.p.district)}</td><td class="num">${o.p.LQI.toFixed(1)}</td><td class="num">${o.p.health_near_km.toFixed(1)}</td></tr>`).join('')+'</tbody>';
  const sr=S.map((s,i)=>({p:s.properties,i})).filter(o=>!qs||(o.p.dun+' '+o.p.district+' '+o.p.state).toLowerCase().includes(qs)).sort((a,b)=>b.p.gap-a.p.gap);
- $('ts').innerHTML='<thead><tr><th>Seat</th><th>State</th><th>B40 hh</th><th>Access 10 km</th><th>Type</th></tr></thead><tbody>'+sr.map(o=>`<tr data-i="${o.i}" class="${st.sel===o.i?'sel':''}"><td>${esc(o.p.dun)}</td><td>${esc(o.p.state)}</td><td class="num">${n0(o.p.b40_hh)}</td><td class="num">${o.p.acc_10km.toFixed(2)}</td><td>${esc(o.p.type)}</td></tr>`).join('')+'</tbody>'}
-function kpis(){const tot=S.reduce((a,s)=>a+s.properties.b40_hh,0),z=S.filter(s=>s.properties.acc_10km===0).reduce((a,s)=>a+s.properties.b40_hh,0);
+ $('ts').innerHTML='<thead><tr><th>Seat</th><th>State</th><th>B40 hh</th><th>Beyond 15 min</th><th>Type</th></tr></thead><tbody>'+sr.map(o=>`<tr data-i="${o.i}" class="${st.sel===o.i?'sel':''}"><td>${esc(o.p.dun)}</td><td>${esc(o.p.state)}</td><td class="num">${n0(o.p.b40_hh)}</td><td class="num">${(o.p.share_no_15min*100).toFixed(0)}%</td><td>${esc(o.p.type)}</td></tr>`).join('')+'</tbody>'}
+function kpis(){const tot=S.reduce((a,s)=>a+s.properties.b40_hh,0),z=S.reduce((a,s)=>a+s.properties.b40_hh*s.properties.share_no_15min,0);
  const gap=S.filter(s=>s.properties.type==='Housing gap'),gh=gap.reduce((a,s)=>a+s.properties.b40_hh,0),hh=S.filter(s=>s.properties.lisa==='High-High').length;
  const noc=P.filter(p=>p.properties.health_1km===0).length;
- $('title').textContent=`${Math.round(z/tot*100)}% of Peninsular B40 households have no affordable housing project within 10 km`;
- $('kpis').innerHTML=[[(z/1e6).toFixed(2)+' million','B40 households with no project within 10 km of their seat'],[gap.length+' seats',`in the housing gap (high need, low access), with ${Math.round(gh/tot*100)}% of B40 households`],[hh+' seats','in significant gap clusters (Local Moran\'s I)'],[`${noc} of ${P.length}`,'projects with no clinic or hospital within 1 km']]
+ $('title').textContent=`${Math.round(z/tot*100)}% of Peninsular B40 households have no affordable housing project within a 15-minute drive`;
+ $('kpis').innerHTML=[[(z/1e6).toFixed(2)+' million','B40 households with no project within a 15-minute drive'],[gap.length+' seats',`in the housing gap (high need, low access), with ${Math.round(gh/tot*100)}% of B40 households`],[hh+' seats','in significant gap clusters (Local Moran\'s I)'],[`${noc} of ${P.length}`,'projects with no clinic or hospital within 1 km']]
   .map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}
 const tip=$('tip');
 $('map').onmousemove=e=>{const c=e.target.closest('[data-p]'),p=e.target.closest('[data-i]');let t='';
- if(c){const q=P[+c.dataset.p].properties;t=`${q.Name} (${q.scheme}) — quality ${q.LQI.toFixed(0)}`}else if(p){const q=S[+p.dataset.i].properties;t=`${q.dun}, ${q.state} — ${st.view==='acc20'?'access 20 km '+q.acc_20km.toFixed(2):st.view==='type'?q.type:st.view==='lisa'?LIL[q.lisa]:st.view==='b40'?n0(q.b40_hh)+' B40 households':'access 10 km '+q.acc_10km.toFixed(2)}`}
+ if(c){const q=P[+c.dataset.p].properties;t=`${q.Name} (${q.scheme}) — quality ${q.LQI.toFixed(0)}`}else if(p){const q=S[+p.dataset.i].properties;t=`${q.dun}, ${q.state} — ${st.view==='nogo'?Math.round(q.share_no_15min*100)+'% of B40 beyond a 15-min drive':AV[st.view]?'access '+q[AV[st.view]].toFixed(2):st.view==='type'?q.type:st.view==='lisa'?LIL[q.lisa]:n0(q.b40_hh)+' B40 households'}`}
  if(!t){tip.style.opacity=0;return}tip.textContent=t;tip.style.opacity=1;tip.style.left=Math.min(e.clientX+12,innerWidth-270)+'px';tip.style.top=(e.clientY+14)+'px'};
 $('map').onmouseleave=()=>tip.style.opacity=0;
 const pick=e=>{const c=e.target.closest('[data-p]');if(c){st.selp=+c.dataset.p===st.selp?null:+c.dataset.p;st.sel=null}else{const p=e.target.closest('[data-i]');if(!p)return;st.sel=+p.dataset.i===st.sel?null:+p.dataset.i;st.selp=null}draw();side();tables()};
@@ -165,7 +171,7 @@ $('map').onclick=pick;$('tp').onclick=pick;$('ts').onclick=pick;
 $('view').onchange=e=>{st.view=e.target.value;draw()};$('scheme').onchange=e=>{st.scheme=e.target.value;draw();tables()};
 $('showp').onchange=e=>{st.show=e.target.checked;draw()};$('qp').oninput=tables;$('qs').oninput=tables;
 Promise.all([fetch('ha_seats.geojson').then(r=>r.json()),fetch('ha_projects.geojson').then(r=>r.json())]).then(([a,b])=>{
- S=a.features;P=b.features;Q10=quant(S.map(s=>s.properties.acc_10km),5);Q20=quant(S.map(s=>s.properties.acc_20km),5);QB=quant(S.map(s=>s.properties.b40_hh),5);
+ S=a.features;P=b.features;for(const [k,c] of Object.entries(AV))QQ[k]=quant(S.map(s=>s.properties[c]),5);QB=quant(S.map(s=>s.properties.b40_hh),5);
  const sc=[...new Set(P.map(p=>p.properties.scheme))].sort();$('scheme').innerHTML='<option value="">All schemes ('+P.length+')</option>'+sc.map(s=>`<option value="${esc(s)}">${esc(s)} (${P.filter(p=>p.properties.scheme===s).length})</option>`).join('');
  kpis();side();tables();new ResizeObserver(draw).observe($('map'));draw()
 }).catch(()=>{$('side').textContent='Could not load the map data. Keep ha_seats.geojson and ha_projects.geojson beside this page.'});
