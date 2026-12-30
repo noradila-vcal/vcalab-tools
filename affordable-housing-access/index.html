@@ -314,7 +314,9 @@ $('wiClr').onclick=wiClear;
 
 /* ---------- downloads ---------- */
 const stamp=()=>new Date().toISOString().slice(0,10);
-function dl(name,text,type){try{const b=new Blob([text],{type}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Downloading '+name)}catch(e){toast('Download not allowed here — open the tool on its website')}}
+let DLC=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{DLC=d}).catch(()=>{})}catch(e){}
+function dlSave(name,data){if(/\.geojson$/.test(name))name=name.replace(/\.geojson$/,'.json');DLC.save({filename:name,data}).then(()=>toast('Saved '+name)).catch(e=>toast(e&&e.code==='declined'?'Download cancelled':'Download not available here — open the tool on its website'))}
+function dl(name,text,type){if(DLC)return dlSave(name,text);try{const b=new Blob([text],{type}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Downloading '+name)}catch(e){toast('Download not allowed here — open the tool on its website')}}
 const csvq=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 const toCSV=rows=>{const h=Object.keys(rows[0]);return h.join(',')+'\n'+rows.map(r=>h.map(k=>csvq(r[k])).join(',')).join('\n')};
 const FILES={
@@ -330,7 +332,8 @@ function dlPane(){$('p-dl').innerHTML=`<div class="sec"><h2>Data and results</h2
  <div class="sec"><h3>Data</h3><div class="dl">${Object.entries(FILES).map(([k,[t,d]])=>`<button type="button" data-f="${k}"><span>${esc(t)}<small>${esc(d)}</small></span><em>Download</em></button>`).join('')}</div></div>
  <div class="sec"><h3>Report and figures</h3><div class="dl">${LINKS.map(([t,f,d])=>`<a href="${f}" download><span>${esc(t)}<small>${esc(d)}</small></span><em>Download</em></a>`).join('')}</div></div>
  <div class="sec"><h3>Method in brief</h3><p class="note">Road network: OpenStreetMap drivable roads (Geofabrik, 29 Dec 2026), speeds by road class, free-flow, two-way. B40 households: 2020 Census seats × share below RM4,850 (lognormal from median income and Gini), spread over 1 km cells by residential street length. Access: Gaussian two-step floating catchment (15/30 min, 5/10/20 km), each project counts as one. Location quality: OSM schools, clinics, stops and shops within 1 km and nearest distance, plus seat unemployment and income. Typology: median splits; clusters: Local Moran's I, 999 permutations. Limits: only the 185 projects supplied; no traffic or public transport; quality uses straight-line counts.</p></div>`;
- $('p-dl').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>FILES[b.dataset.f][2]())}
+ $('p-dl').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>FILES[b.dataset.f][2]());
+ $('p-dl').querySelectorAll('a[download]').forEach(x=>x.onclick=e=>{if(!DLC)return;e.preventDefault();const f=x.getAttribute('href');fetch(f).then(r=>r.blob()).then(b=>dlSave(f,b)).catch(()=>toast('Download not available here — open the tool on its website'))})}
 
 /* ---------- tabs & controls ---------- */
 function tab(p){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.p===p));['explore','rank','ai','dl'].forEach(k=>$('p-'+k).hidden=k!==p);if(p==='rank')ranking()}
