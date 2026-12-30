@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Affordable Housing Access</title>
+<title>HomeReach · Affordable housing access to services</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="">
@@ -58,7 +58,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .maptag b{font-family:Manrope}
 .right{background:var(--card);border-left:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;border-bottom:1px solid var(--rule);padding:0 8px}
-.tabs button{flex:1;min-height:46px;border:0;background:none;cursor:pointer;font-size:14px;font-weight:500;color:var(--mute);border-bottom:2px solid transparent}
+.tabs button{flex:1;min-height:46px;padding:0 4px;border:0;background:none;cursor:pointer;font-size:14px;font-weight:500;color:var(--mute);border-bottom:2px solid transparent}
 .tabs button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc)}
 .pane{flex:1;overflow:auto;padding:16px;min-height:0}.pane[hidden]{display:none}
 .sec{margin-bottom:18px}.sec h2{font-size:20px;line-height:1.2;margin-bottom:4px}
@@ -144,13 +144,16 @@ dialog input,dialog select{min-height:42px;border:1px solid var(--rule);border-r
 tr.nc{cursor:default}
 @media(max-width:980px){.area{justify-content:flex-start}}
 @media(max-width:560px){.area{order:3;flex:1 1 100%}.area label{flex:1}.area select{min-width:0;width:100%}}
+.about p,.about li{font-size:14px;line-height:1.55}.about ol,.about ul{padding-left:20px;margin:6px 0}.about li{margin-bottom:5px}.about a{color:var(--acc)}
+.formula{font-family:ui-monospace,monospace;font-size:13px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px}
+.agstat .go{background:var(--acc);color:#fff;border-radius:7px;padding:3px 9px}
 </style>
 </head>
 <body>
 <header class="top">
  <div class="brand">
   <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="15" cy="15" r="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="58 12"/><path d="M15 9c-3 0-5 2.2-5 5 0 3.6 5 8 5 8s5-4.4 5-8c0-2.8-2-5-5-5z" fill="#1d2bd8"/><circle cx="15" cy="14" r="1.8" fill="#fff"/><path d="M23 23l7 7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-  <div><h1>Affordable Housing Access</h1><small>How close are projects to schools, clinics, transit and shops? · VCAL, UTM</small></div>
+  <div><h1>HomeReach</h1><small>Affordable housing accessibility to surrounding services · VCAL, UTM</small></div>
  </div>
  <div class="area">
   <label>State<select id="selS" aria-label="State"><option value="">All of Peninsular Malaysia</option></select></label>
@@ -181,6 +184,7 @@ tr.nc{cursor:default}
    <button role="tab" aria-selected="false" data-p="list">Projects</button>
    <button role="tab" aria-selected="false" data-p="ai">Ask AI</button>
    <button role="tab" aria-selected="false" data-p="dl">Data</button>
+   <button role="tab" aria-selected="false" data-p="about">About</button>
   </div>
   <section class="pane" id="p-ov"></section>
   <section class="pane" id="p-list" hidden>
@@ -190,23 +194,25 @@ tr.nc{cursor:default}
   </section>
   <section class="pane" id="p-ai" hidden>
    <div class="chat">
-    <div class="agstat"><span id="agStat"></span><button type="button" id="agSet">⚙ AI settings</button></div>
+    <div class="agstat"><span id="agStat"></span><span style="display:flex;gap:10px"><button type="button" class="go" id="freeGo" hidden>Start free AI</button><button type="button" id="agSet">⚙ AI settings</button></span></div>
     <div id="msgs"></div>
     <div class="sugg" id="sugg"></div>
     <form class="ask" id="askF"><textarea id="agIn" placeholder="Ask about a project, a state or a service…" aria-label="Message"></textarea><button class="btn pri" type="submit">Send</button></form>
    </div>
   </section>
   <section class="pane" id="p-dl" hidden></section>
+  <section class="pane" id="p-about" hidden></section>
  </aside>
 </div>
 
 <dialog id="dlg">
  <form method="dialog">
   <h2 style="font-size:19px;margin-bottom:6px">AI settings</h2>
-  <p class="note" style="margin:0 0 12px">Without a key the assistant answers common questions from the app's own numbers. A free key from Google Gemini, Groq or OpenRouter gives full chat, and the assistant can pick areas, open projects and download data for you. The key stays in this browser, is shared with your other VCAL tools on this site, and is sent only to the provider you choose.</p>
+  <p class="note" style="margin:0 0 12px">The default is a free AI that runs on your own computer and answers from this app's data. Or add a free key for Google Gemini, Groq or OpenRouter: the assistant can then also pick areas, open projects and download data for you. A key stays in this browser, is shared with your other VCAL tools on this site, and is sent only to the provider you choose.</p>
   <label>Provider<select id="sProv"></select></label>
-  <label>API key <a id="sKeyLink" href="#" target="_blank" rel="noopener" style="color:var(--acc)">Get a free key</a><input id="sKey" type="password" autocomplete="off" placeholder="Paste your key"></label>
-  <label>Model<input id="sModel"></label>
+  <p class="note" id="sFreeNote" style="margin:0 0 10px">Runs a small AI model on this computer: about 1 GB is downloaded once, then it works without internet. No key or account. Your questions and the data stay in this browser. Needs Chrome or Edge with WebGPU.</p>
+  <label id="sKeyL">API key <a id="sKeyLink" href="#" target="_blank" rel="noopener" style="color:var(--acc)">Get a free key</a><input id="sKey" type="password" autocomplete="off" placeholder="Paste your key"></label>
+  <label id="sModelL">Model<input id="sModel"></label>
   <label id="sBaseL" hidden>API base URL<input id="sBase" placeholder="https://api.openai.com/v1"></label>
   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" id="sClear" type="button">Remove key</button><button class="btn" value="cancel">Cancel</button><button class="btn pri" value="save" id="sSave">Save</button></div>
  </form>
@@ -339,7 +345,7 @@ function controls(){
  $('bDl').onclick=()=>tab('dl');$('bAsk').onclick=()=>{tab('ai');$('agIn').focus()}}
 function setScheme(s){ST.scheme=s;$('schemes').querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.s===s));if(ST.sel!=null&&s&&P[ST.sel].scheme!==s)ST.sel=null;refresh()}
 function toggleLayer(k,on){if(!ST.state){toast('Choose a state first');return false}on=on==null?!ST.lay.has(k):on;on?ST.lay.add(k):ST.lay.delete(k);$('layBox').querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',ST.lay.has(b.dataset.k)));drawServices();return true}
-function tab(p){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.p===p));['ov','list','ai','dl'].forEach(k=>$('p-'+k).hidden=k!==p)}
+function tab(p){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.p===p));['ov','list','ai','dl','about'].forEach(k=>$('p-'+k).hidden=k!==p)}
 
 /* ---------- downloads ---------- */
 let DLC=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{DLC=d}).catch(()=>{})}catch(e){}
@@ -368,15 +374,15 @@ const METHOD={
  services:'Services come from OpenStreetMap exports: schools; clinics and doctors; hospitals; bus stops and bus stations; rail stations and halts (KTM, LRT, MRT, monorail); supermarkets, convenience shops and markets.',
  score:'Each service scores 100 at or below a near distance and 0 at or beyond a far distance, falling evenly in between (daily services 400 m to 2 km; rail 800 m to 5 km; hospital 2 to 10 km). The project score is the average over the services ticked. Ratings: Excellent, Good, Fair or Poor by distance bands (daily services 400/800/1,600 m). Walking time assumes 4.8 km/h.',
  limits:'OpenStreetMap is incomplete in places, so a missing school or path makes a project look farther than it is. Paths are treated as walkable both ways, with no check for safe crossings, footpath quality or opening hours. Only the 185 projects supplied are included; project points mark one spot on each site.'};
-const AIP={gemini:{label:'Google Gemini (free tier)',model:'gemini-2.5-flash',keyUrl:'https://aistudio.google.com/apikey'},
+const AIP={free:{label:'Free AI on this device (no key)',model:'Qwen2.5-1.5B-Instruct'},gemini:{label:'Google Gemini (free tier)',model:'gemini-2.5-flash',keyUrl:'https://aistudio.google.com/apikey'},
  groq:{label:'Groq (free tier)',model:'llama-3.3-70b-versatile',base:'https://api.groq.com/openai/v1',keyUrl:'https://console.groq.com/keys'},
  openrouter:{label:'OpenRouter (free models)',model:'meta-llama/llama-3.3-70b-instruct:free',base:'https://openrouter.ai/api/v1',keyUrl:'https://openrouter.ai/keys'},
  anthropic:{label:'Anthropic Claude',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
  custom:{label:'Custom (OpenAI-compatible)',model:'',base:''}};
 const jget=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-function agCfg(){const g=jget('geolens.ai',{}),o=jget('aha.ai',{});return{provider:o.provider||(AIP[g.provider]?g.provider:'gemini'),keys:g.keys||{},models:Object.assign({},g.models||{},o.models||{}),baseUrl:g.baseUrl||''}}
-function agSave(c){const g=jget('geolens.ai',{});g.keys=c.keys;g.baseUrl=c.baseUrl;if(!g.provider)g.provider=c.provider==='anthropic'?'gemini':c.provider;jset('geolens.ai',g);jset('aha.ai',{provider:c.provider,models:c.models})}
+function agCfg(){const g=jget('geolens.ai',{}),o=jget('aha.ai',{});return{provider:AIP[o.provider]?o.provider:(AIP[g.provider]&&g.keys&&g.keys[g.provider]?g.provider:'free'),keys:g.keys||{},models:Object.assign({},g.models||{},o.models||{}),baseUrl:g.baseUrl||''}}
+function agSave(c){const g=jget('geolens.ai',{});g.keys=c.keys;g.baseUrl=c.baseUrl;if(!g.provider&&c.provider!=='free')g.provider=c.provider==='anthropic'?'gemini':c.provider;jset('geolens.ai',g);jset('aha.ai',{provider:c.provider,models:c.models})}
 const T=(name,description,props,req)=>({name,description,parameters:props?{type:'object',properties:props,required:req||[]}:undefined});
 const AG_TOOLS=[
  T('get_overview','Summary for an area (whole Peninsular Malaysia, a state or a district): project count, median score, median network distance and share within a good distance for each service, median score by scheme and by district.',{state:{type:'string'},district:{type:'string'}}),
@@ -410,7 +416,7 @@ const AG_FN={
  async zoom_to_place({query}){const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=my&q='+encodeURIComponent(query),{headers:{'Accept-Language':'en'}});const j=await r.json();if(!j.length)return'Place not found: '+query;map.setView([+j[0].lat,+j[0].lon],14);return{moved_to:j[0].display_name}},
  download({file}){if(!FILES[file])return'Unknown file';FILES[file][2]();return'Download started: '+FILES[file][0]},
  explain_method({topic}){return METHOD[topic]||'Unknown topic'}};
-function agSystem(){return'You are "Housing Analyst", the AI assistant in Affordable Housing Access, a web tool of the Virtual City Analytics Lab (VCAL), Universiti Teknologi Malaysia. It shows how close 185 affordable housing projects in Peninsular Malaysia (PPR, PR1MA, SPNB, PPAM, Residensi Wilayah) are to schools, clinics, hospitals, bus stops, rail stations and grocery shops, measured along roads and footpaths (network distance), with a 0–100 score.\n'+
+function agSystem(){return'You are "Housing Analyst", the AI assistant in HomeReach, a web tool of the Virtual City Analytics Lab (VCAL), Universiti Teknologi Malaysia. It shows how close 185 affordable housing projects in Peninsular Malaysia (PPR, PR1MA, SPNB, PPAM, Residensi Wilayah) are to schools, clinics, hospitals, bus stops, rail stations and grocery shops, measured along roads and footpaths (network distance), with a 0–100 score.\n'+
  'Users are urban planners, researchers and students, usually not programmers. Reply in the user\'s language (Bahasa Melayu or English). Be concise: a short answer first, then a few bullets with key numbers. Use plain words; give distances in m or km and walking minutes.\n'+
  'Rules: get every number from the tools; never invent figures. Mention briefly when relevant that OpenStreetMap can miss services or paths, and that score thresholds are the tool\'s own choice. There is no population or demand data in this tool.\n'+
  'When the user wants to see something, use the action tools (select_area, get_project, filter_scheme, show_service_locations, zoom_to_place, download) instead of describing steps.\n'+
@@ -429,7 +435,7 @@ async function agGemini(text,c,key){const model=c.models.gemini||AIP.gemini.mode
 async function agOpenAI(text,c,key){const p=c.provider,Pv=AIP[p],base=(p==='custom'?c.baseUrl:Pv.base||'').replace(/\/+$/,''),model=c.models[p]||Pv.model;if(!base)throw new Error('Set the API base URL in AI settings.');if(!model)throw new Error('Set a model name in AI settings.');
  const msgs=[{role:'system',content:agSystem()},...AG.hist.slice(-12).map(m=>({role:m.role==='user'?'user':'assistant',content:m.text})),{role:'user',content:text}];
  const tools=AG_TOOLS.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters||{type:'object',properties:{}}}}));
- for(let i=0;i<8;i++){const h={'Content-Type':'application/json','Authorization':'Bearer '+key};if(p==='openrouter')h['X-Title']='Affordable Housing Access';
+ for(let i=0;i<8;i++){const h={'Content-Type':'application/json','Authorization':'Bearer '+key};if(p==='openrouter')h['X-Title']='HomeReach';
   const r=await fetch(base+'/chat/completions',{method:'POST',headers:h,body:JSON.stringify({model,messages:msgs,tools,tool_choice:'auto',temperature:0.3})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error?.message||'HTTP '+r.status);
   const m=j.choices?.[0]?.message;if(!m)throw new Error('Empty response');if(!m.tool_calls||!m.tool_calls.length)return(m.content||'').trim()||'(no reply)';
   msgs.push({role:'assistant',content:m.content||'',tool_calls:m.tool_calls});for(const tc of m.tool_calls){let a={};try{a=JSON.parse(tc.function.arguments||'{}')}catch(e){}msgs.push({role:'tool',tool_call_id:tc.id,content:await agCall(tc.function.name,a)})}}
@@ -441,7 +447,7 @@ async function agClaude(text,c,key){const model=c.models.anthropic||AIP.anthropi
   if(!uses.length)return(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim()||'(no reply)';msgs.push({role:'assistant',content:j.content});const res=[];
   for(const u of uses)res.push({type:'tool_result',tool_use_id:u.id,content:await agCall(u.name,u.input)});msgs.push({role:'user',content:res})}
  return'I did several steps; have a look at the map.'}
-let tipN=0;const TIP='\n\n_Add a free AI key in ⚙ AI settings for full chat: I can then answer any question and work the map for you._';const TIPF=()=>++tipN<=2?TIP:'';
+let tipN=0;const TIP='\n\n_For fuller answers, start the free AI or add a key in ⚙ AI settings._';const TIPF=()=>agCfg().provider==='free'?'':++tipN<=2?TIP:'';
 function agHelp(t){const tl=t.toLowerCase();
  if(/download|muat turun|csv|geojson|data/.test(tl)){tab('dl');return'I opened the **Data** tab: projects in this area or all projects as CSV or GeoJSON, routes and service locations for the chosen state, plus the report.'}
  if(/key|api|gemini|groq|setting/.test(tl))return'Click **⚙ AI settings**, choose **Google Gemini** and paste a free key from [Google AI Studio](https://aistudio.google.com/apikey). It stays in this browser.';
@@ -456,27 +462,100 @@ function agHelp(t){const tl=t.toLowerCase();
  if(/best|highest|terbaik|tinggi|near|dekat/.test(tl)){const o=AG_FN.list_projects({state:ST.state,sort:'score_desc',limit:5});return`**Best-located projects${ST.state?' in '+ST.state:''}:**\n`+o.projects.map(p=>`- ${p.name} (${p.scheme}, ${p.state}): ${p.score}`).join('\n')+TIPF()}
  const ov=AG_FN.get_overview({state:ST.state,district:ST.district});
  return`**${ov.area}:** ${ov.projects} projects, median score **${ov.median_score}/100**. Typical distance to a clinic ${km(ov.services.clinic.median_network_m)}, a school ${km(ov.services.school.median_network_m)}, a bus stop ${km(ov.services.bus.median_network_m)}.\n\nI'm in help mode. Ask about a **state**, a **service** (school, clinic, hospital, bus, rail, shop), the **lowest** or **best** projects, the **method**, or **downloads**.`+TIPF()}
+/* ---------- Free AI on the user's own device (WebLLM, no key; data never leaves the browser) ---------- */
+const FREE={model:'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',lib:'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm',eng:null,ready:false,loading:false,pct:0,err:''};
+const freeOK=()=>!!navigator.gpu;
+async function freeStart(){if(FREE.ready||FREE.loading)return;if(!freeOK()){FREE.err='This browser has no WebGPU. Use Chrome or Edge on a computer, or add a free key in ⚙ AI settings.';agStatus();return}
+ FREE.loading=true;FREE.err='';agStatus();try{const wl=await import(FREE.lib);
+  FREE.eng=await wl.CreateMLCEngine(FREE.model,{initProgressCallback:p=>{FREE.pct=Math.round((p.progress||0)*100);agStatus()}});
+  FREE.ready=true;jset('aha.free','on');agMsg('bot','✓ **Free AI is ready.** It runs on this computer, so your questions and the data stay here. Ask me anything about the projects.')}
+ catch(e){FREE.err='The free AI could not start: '+String(e.message||e).slice(0,160);agMsg('bot','⚠ '+FREE.err+'\n\nI\'ll keep answering from the app\'s data in help mode.')}
+ FREE.loading=false;agStatus()}
+function freeOffer(){if(FREE.offered||FREE.ready||FREE.loading)return'';FREE.offered=true;
+ return freeOK()?'\n\n**Want fuller answers for free?** Click **Start free AI** above. It downloads a small AI model (about 1 GB, once) that runs on this computer; no key or account needed.':'\n\n_This browser cannot run the free on-device AI (it needs WebGPU: Chrome or Edge on a computer). You can add a free key in ⚙ AI settings instead._'}
+function agFacts(text){const t0=text.toLowerCase(),L=[];
+ const proj=[...P].sort((a,b)=>b.name.length-a.name.length).find(p=>p.name.length>4&&t0.includes(p.name.toLowerCase().replace(/[,.]+$/,'')));
+ const tl=proj?t0.replace(proj.name.toLowerCase().replace(/[,.]+$/,''),' '):t0;
+ const st=[...new Set(P.map(p=>p.state))].find(x=>tl.includes(x.toLowerCase().replace('w.p. ',''))||(x==='Pulau Pinang'&&/penang/.test(tl)))||'';
+ const dsAll=[...new Set(P.map(p=>p.district))].filter(Boolean);const di=dsAll.find(d=>new RegExp('\\b'+d.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(tl))||'';
+ const sv=SK.find(k=>tl.includes(k)||tl.includes(SVC[k].t.toLowerCase().split(' ')[0])||({clinic:/klinik|doctor|doktor/,hospital:/hospital/,school:/sekolah/,bus:/\bbas\b|bus/,rail:/train|lrt|mrt|ktm|keretapi|rail/,grocery:/shop|kedai|market|pasar|grocer/})[k].test(tl));
+ const sch=SCHEMES.find(s=>tl.includes(s.toLowerCase().split(' ')[0]));
+ const S=di?P.find(p=>p.district===di).state:st||(proj?proj.state:ST.state);const D=di||(proj&&!st?proj.district:(S===ST.state&&!st?ST.district:''));
+ const a=P.filter(p=>(!S||p.state===S)&&(!D||p.district===D)&&(!sch||p.scheme===sch));
+ const area=(D?D+', '+S:S||'Peninsular Malaysia')+(sch?' ('+sch+' only)':'');
+ const line=p=>`${p.name} (${p.scheme}, ${p.district}, ${p.state}): score ${Math.round(score(p))}`;
+ L.push(`SCORE: 0-100 from network distance (along roads and footpaths) to the nearest service. Services counted now: ${[...ST.on].map(k=>SVC[k].t).join(', ')}.`);
+ if(a.length){L.push(`AREA ${area}: ${a.length} projects, median score ${Math.round(med(a.map(p=>score(p))))}.`);
+  SK.forEach(k=>{const m=med(a.map(p=>p.d[k]));L.push(`- ${SVC[k].t}: median distance ${km(m)} (${wmin(m)} walk); ${Math.round(a.filter(p=>p.d[k]!=null&&p.d[k]<=SVC[k].b[1]).length/a.length*100)}% of projects within ${km(SVC[k].b[1])}; ${a.filter(p=>p.d[k]==null).length} with none within ${km(SVC[k].cap)}.`)});
+  if(!sch){const bs=SCHEMES.map(x=>[x,a.filter(p=>p.scheme===x)]).filter(e=>e[1].length);if(bs.length>1)L.push('BY SCHEME (median score): '+bs.map(([x,b])=>`${x} ${Math.round(med(b.map(p=>score(p))))} (${b.length} projects)`).join('; ')+'.')}
+  if(!S){const st2=[...new Set(a.map(p=>p.state))].map(x=>{const b=a.filter(p=>p.state===x);return[x,med(b.map(p=>score(p))),b.length]}).sort((x,y)=>x[1]-y[1]);L.push('BY STATE (median score, lowest first): '+st2.map(r=>`${r[0]} ${Math.round(r[1])} (${r[2]})`).join('; ')+'.')}
+  else if(!D){const d2=[...new Set(a.map(p=>p.district))].map(x=>{const b=a.filter(p=>p.district===x);return[x,med(b.map(p=>score(p))),b.length]}).sort((x,y)=>x[1]-y[1]);L.push('BY DISTRICT (median score, lowest first): '+d2.map(r=>`${r[0]} ${Math.round(r[1])} (${r[2]})`).join('; ')+'.')}
+  if(sv){const s2=[...a].sort((x,y)=>(y.d[sv]??1e9)-(x.d[sv]??1e9));L.push(`FARTHEST FROM ${SVC[sv].t.toUpperCase()}: `+s2.slice(0,5).map(p=>`${p.name} (${p.scheme}) ${p.d[sv]==null?'none within '+km(SVC[sv].cap):km(p.d[sv])}`).join('; ')+'.');L.push(`NEAREST TO ${SVC[sv].t.toUpperCase()}: `+s2.slice(-5).reverse().map(p=>`${p.name} (${p.scheme}) ${km(p.d[sv])}${p.near[sv]?' to '+p.near[sv]:''}`).join('; ')+'.')}
+  const s3=[...a].sort((x,y)=>score(x)-score(y));L.push('LOWEST SCORES: '+s3.slice(0,5).map(line).join('; ')+'.');L.push('HIGHEST SCORES: '+s3.slice(-5).reverse().map(line).join('; ')+'.')}
+ const pp=proj||(ST.sel!=null?P[ST.sel]:null);
+ if(pp){L.push(`PROJECT ${pp.name}: ${pp.scheme}, ${pp.district}, ${pp.state}; score ${Math.round(score(pp))}; rank ${P.filter(q=>score(q)>score(pp)).length+1} of ${P.length}.`);
+  SK.forEach(k=>L.push(`- ${SVC[k].t}: ${pp.d[k]==null?'none within '+km(SVC[k].cap):`nearest ${pp.near[k]||'(unnamed)'} at ${km(pp.d[k])} along the network (${wmin(pp.d[k])} walk; straight line ${km(pp.sl[k])}); rating ${rate(k,pp.d[k])[0]}; ${pp.n800[k]} within 800 m`}.`))}
+ L.push('METHOD: '+METHOD.score+' LIMITS: '+METHOD.limits);
+ return{text:L.join('\n'),st:S,di:D,proj,sch}}
+async function agLocal(text,bubble){const f=agFacts(text);
+ if(f.proj)await selectProj(f.proj.id);else if(f.st&&(f.st!==ST.state||f.di!==ST.district))await setArea(f.st,f.di);if(f.sch&&f.sch!==ST.scheme)setScheme(f.sch);
+ if(/download|muat turun/.test(text.toLowerCase()))tab('dl');
+ const msgs=[{role:'system',content:'You are "Housing Analyst" in HomeReach, a web tool of VCAL, Universiti Teknologi Malaysia, about how close affordable housing projects in Peninsular Malaysia are to schools, clinics, hospitals, bus stops, rail stations and grocery shops. Answer ONLY from the DATA below, copying numbers exactly. If the DATA does not contain the answer, say so briefly and suggest what the user can click in the app. Reply in the user\'s language (Bahasa Melayu or English) in 2 to 6 short sentences or bullets. Never invent projects, places or numbers.\n\nDATA:\n'+f.text},
+  ...AG.hist.slice(-4).map(m=>({role:m.role==='user'?'user':'assistant',content:m.text})),{role:'user',content:text}];
+ let out='';const it=await FREE.eng.chat.completions.create({messages:msgs,stream:true,temperature:0.2,max_tokens:450});
+ for await(const ch of it){out+=ch.choices?.[0]?.delta?.content||'';bubble.innerHTML=agMd(out);$('msgs').scrollTop=1e9}
+ return out.trim()||'(no reply)'}
+/* ---------- About ---------- */
+function aboutPane(){const lk=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+ $('p-about').innerHTML=`<div class="sec"><h2>About HomeReach</h2><p class="sub">Affordable housing accessibility to surrounding services · Virtual City Analytics Lab (VCAL), Universiti Teknologi Malaysia</p></div>
+ <div class="sec about"><h3>Purpose</h3><p>A good affordable home is more than a cheap unit: residents need a school, a clinic, a bus stop and a place to buy food within reach. HomeReach measures how close each of ${P.length} affordable housing projects in Peninsular Malaysia (PPR, PR1MA, SPNB, PPAM and Residensi Wilayah) is to these everyday services, so planners, researchers and students can see which projects are well located, which are isolated, and which services are missing.</p></div>
+ <div class="sec about"><h3>How to use it</h3><ol><li>Choose a <b>state</b> and <b>district</b> at the top. Only that state's routes and services load.</li><li>Click a <b>project</b> on the map or in Projects. Coloured lines show the route to its nearest service of each kind, with distances and ratings in the panel.</li><li>Tick or untick <b>services</b> on the left to change what counts in the score.</li><li>Ask the <b>AI</b> a question, or download results from <b>Data</b>.</li></ol></div>
+ <div class="sec about"><h3>Method</h3>
+ <p><b>1. Network.</b> ${esc(METHOD.network)}</p>
+ <p><b>2. Nearest service.</b> For each kind of service, a shortest-path search (Dijkstra's algorithm) runs from all services at once and finds, for every project, the nearest one along the network and the route to it. The search stops at 15 km (40 km for hospitals and rail stations); beyond that a project is shown as "not within".</p>
+ <p><b>3. Service score.</b> Each service scores 100 when it is at or below a near distance and 0 at or beyond a far distance, falling evenly in between:</p>
+ <p class="formula">score = 100 × (far − distance) ÷ (far − near), kept between 0 and 100</p>
+ <table><thead><tr><th>Service</th><th>Near (100)</th><th>Far (0)</th><th>Rating bands: Excellent / Good / Fair</th></tr></thead><tbody>${SK.map(k=>`<tr class="nc"><td><i class="dot" style="background:${SVC[k].c}"></i>${esc(SVC[k].t)}</td><td class="n">${km(SVC[k].lo)}</td><td class="n">${km(SVC[k].hi)}</td><td class="n">≤ ${SVC[k].b.map(km).join(' / ')}</td></tr>`).join('')}</tbody></table>
+ <p class="note">Beyond the Fair band a service is rated Poor. These thresholds are HomeReach's own choice, based on common 5-, 10- and 20-minute walking distances; they are not an official standard.</p>
+ <p><b>4. Project score.</b> The average of the service scores for the services ticked (all six by default), from 0 to 100. Walking time assumes 4.8 km/h.</p>
+ <p><b>5. Straight-line comparison.</b> Each project also shows the straight-line distance to the nearest service; routes are typically 1.4 to 1.7 times longer.</p></div>
+ <div class="sec about"><h3>Data sources</h3><ul>
+ <li><b>Affordable housing projects:</b> locations of ${P.length} projects compiled by the GRiSP research group, UTM.</li>
+ <li><b>Road and footpath network:</b> © ${lk('https://www.openstreetmap.org/copyright','OpenStreetMap contributors')} (ODbL), ${lk('https://download.geofabrik.de/asia/malaysia-singapore-brunei.html','Geofabrik extract')} of 29 December 2026.</li>
+ <li><b>Services</b> (schools, clinics and doctors, hospitals, bus stops, rail stations, supermarkets, convenience shops and markets): © OpenStreetMap contributors (ODbL), exported with ${lk('https://overpass-turbo.eu/','overpass-turbo')} on 30 December 2026.</li>
+ <li><b>District boundaries:</b> Department of Statistics Malaysia (DOSM), via ${lk('https://open.dosm.gov.my/','OpenDOSM')}.</li>
+ <li><b>Basemaps:</b> Esri (World Street Map, Light Gray Canvas, World Imagery, World Topographic Map).</li>
+ <li><b>Software:</b> ${lk('https://leafletjs.com/','Leaflet')} map; free AI by ${lk('https://github.com/mlc-ai/web-llm','WebLLM')} (Apache 2.0) running the Qwen2.5-1.5B-Instruct model (Alibaba Qwen team, Apache 2.0); place search by OpenStreetMap Nominatim.</li></ul></div>
+ <div class="sec about"><h3>About the AI</h3><p>The free AI runs on your own computer: after a one-time download of about 1 GB it answers from the numbers in this app, and nothing you type is sent anywhere. It needs Chrome or Edge with WebGPU. A small model can still make mistakes, so check key numbers in the panels. You can instead add a free key for Google Gemini, Groq or OpenRouter in ⚙ AI settings; your questions and the app's figures then go to that provider.</p></div>
+ <div class="sec about"><h3>Limits</h3><p>${esc(METHOD.limits)} No population or demand estimate is used.</p></div>
+ <div class="sec about"><h3>Cite as</h3><p class="note">VCAL, Universiti Teknologi Malaysia (2026). HomeReach: affordable housing accessibility to surrounding services, Peninsular Malaysia. https://noradila-vcal.github.io/vcalab-tools/affordable-housing-access/</p></div>`}
 function agMd(s){let h=esc(s);h=h.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])_(.+?)_(?=[\s).,!?]|$)/g,'$1<i>$2</i>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>');
  h=h.split('\n').map(l=>/^\s*([-*•]|\d+\.)\s+/.test(l)?'<li>'+l.replace(/^\s*([-*•]|\d+\.)\s+/,'')+'</li>':l).join('\n');h=h.replace(/(?:<li>.*?<\/li>\n?)+/g,m=>'<ul>'+m.replace(/\n/g,'')+'</ul>');return h.replace(/\n/g,'<br>')}
 function agMsg(role,text){const d=document.createElement('div');d.className='msg '+(role==='user'?'user':'bot');d.innerHTML=role==='user'?esc(text).replace(/\n/g,'<br>'):agMd(text);$('msgs').appendChild(d);$('msgs').scrollTop=1e9}
 async function agSend(text){text=(text||'').trim();if(!text||AG.busy)return;AG.busy=true;agMsg('user',text);$('agIn').value='';
  const ty=document.createElement('div');ty.className='typing';ty.innerHTML='<i></i><i></i><i></i>';$('msgs').appendChild(ty);$('msgs').scrollTop=1e9;
- const c=agCfg(),key=c.keys[c.provider];let reply;
- try{reply=!key?agHelp(text):c.provider==='gemini'?await agGemini(text,c,key):c.provider==='anthropic'?await agClaude(text,c,key):await agOpenAI(text,c,key)}
- catch(e){reply='⚠ The AI service returned an error: **'+String(e.message||e).slice(0,300)+'**\n\nCheck the key and model in ⚙ AI settings.'}
- ty.remove();agMsg('bot',reply);AG.hist.push({role:'user',text},{role:'model',text:reply});AG.hist=AG.hist.slice(-24);AG.busy=false}
-function agStatus(){const c=agCfg(),k=c.keys[c.provider];$('agStat').textContent=k?AIP[c.provider].label.replace(/ \(.*\)/,'')+' · '+(c.models[c.provider]||AIP[c.provider].model):'Help mode · add a free key for full chat'}
-function agFill(){const c=agCfg(),p=$('sProv').value;$('sKey').value=c.keys[p]||'';$('sModel').value=c.models[p]||AIP[p].model;$('sBaseL').hidden=p!=='custom';$('sBase').value=c.baseUrl||'';const ln=$('sKeyLink');ln.hidden=!AIP[p].keyUrl;ln.href=AIP[p].keyUrl||'#'}
+ const c=agCfg(),key=c.keys[c.provider];let reply,done=false;
+ try{if(c.provider==='free'){if(FREE.ready){const b=document.createElement('div');b.className='msg bot';ty.replaceWith(b);reply=await agLocal(text,b);done=true}else reply=agHelp(text)+freeOffer()}
+  else if(!key)reply=agHelp(text)+'\n\n_Add your key in ⚙ AI settings, or switch to the free AI._';
+  else reply=c.provider==='gemini'?await agGemini(text,c,key):c.provider==='anthropic'?await agClaude(text,c,key):await agOpenAI(text,c,key)}
+ catch(e){reply='⚠ The AI returned an error: **'+String(e.message||e).slice(0,300)+'**\n\n'+(c.provider==='free'?'Try asking again, or reload the page.':'Check the key and model in ⚙ AI settings.')}
+ ty.remove();if(!done)agMsg('bot',reply);AG.hist.push({role:'user',text},{role:'model',text:reply});AG.hist=AG.hist.slice(-24);AG.busy=false}
+function agStatus(){const c=agCfg(),k=c.keys[c.provider];let t;
+ if(c.provider==='free')t=FREE.ready?'Free AI on this device · Qwen2.5 1.5B · ready':FREE.loading?'Loading free AI… '+FREE.pct+'% (first time only)':FREE.err?'Help mode · '+FREE.err:'Help mode · answers from the app\'s data';
+ else t=k?AIP[c.provider].label.replace(/ \(.*\)/,'')+' · '+(c.models[c.provider]||AIP[c.provider].model):'No key yet · help mode';
+ $('agStat').textContent=t;$('freeGo').hidden=!(c.provider==='free'&&!FREE.ready&&!FREE.loading&&freeOK())}
+function agFill(){const c=agCfg(),p=$('sProv').value,fr=p==='free';$('sFreeNote').hidden=!fr;$('sKeyL').hidden=fr;$('sModelL').hidden=fr;$('sKey').value=c.keys[p]||'';$('sModel').value=c.models[p]||AIP[p].model;$('sBaseL').hidden=p!=='custom';$('sBase').value=c.baseUrl||'';const ln=$('sKeyLink');ln.hidden=!AIP[p].keyUrl;ln.href=AIP[p].keyUrl||'#'}
 $('sProv').innerHTML=Object.entries(AIP).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('');
 $('agSet').onclick=()=>{$('sProv').value=agCfg().provider;agFill();$('dlg').showModal()};$('sProv').onchange=agFill;
-$('sSave').onclick=e=>{e.preventDefault();const c=agCfg(),p=$('sProv').value;c.provider=p;c.keys[p]=$('sKey').value.trim();c.models[p]=$('sModel').value.trim();c.baseUrl=$('sBase').value.trim();agSave(c);agStatus();$('dlg').close();toast('AI settings saved in this browser')};
+$('sSave').onclick=e=>{e.preventDefault();const c=agCfg(),p=$('sProv').value;c.provider=p;if(p!=='free')c.keys[p]=$('sKey').value.trim();c.models[p]=$('sModel').value.trim();c.baseUrl=$('sBase').value.trim();agSave(c);agStatus();$('dlg').close();toast('AI settings saved in this browser')};
 $('sClear').onclick=()=>{const c=agCfg(),p=$('sProv').value;delete c.keys[p];agSave(c);$('sKey').value='';agStatus();toast('Key removed')};
+$('freeGo').onclick=freeStart;
 $('askF').onsubmit=e=>{e.preventDefault();agSend($('agIn').value)};$('agIn').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();agSend($('agIn').value)}};
 const SUG=['How far are projects from clinics?','Show me Pahang','Which projects score lowest?','Which PR1MA projects are best located?','Explain the method','Download all projects'];
 $('sugg').innerHTML=SUG.map(s=>`<button type="button">${esc(s)}</button>`).join('');$('sugg').querySelectorAll('button').forEach(b=>b.onclick=()=>agSend(b.textContent));
 (async()=>{try{const r=await fetch('ha_projects.json');const j=await r.json();P=j.projects;META=j}catch(e){$('p-ov').innerHTML='<p>Could not load the project data.</p>';return}
- initMap();controls();refresh();agStatus();
- agMsg('bot','Hi, I\'m the **Housing Analyst**. Choose a state on top, click any project to see its routes to the nearest services, or ask me a question.')})();
+ initMap();controls();refresh();aboutPane();agStatus();if(agCfg().provider==='free'&&jget('aha.free','')==='on'&&freeOK())freeStart();
+ agMsg('bot','Hi, I\'m the **Housing Analyst**. Choose a state on top, click any project to see its routes to the nearest services, or ask me a question.'+(freeOK()&&jget('aha.free','')!=='on'?'\n\nFor fuller answers, click **Start free AI**: it runs on your computer, free, no key needed.':''))})();
 }
 </script>
 </body>
