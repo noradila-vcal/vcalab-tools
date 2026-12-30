@@ -1,53 +1,54 @@
-# Affordable housing access by road network, Peninsular Malaysia
+# Affordable housing: how close are projects to everyday services?
 
-**Finding.** Measured along the road network, about 1.06 million of the Peninsula's estimated 2.56 million B40 households (41.4%) have no affordable housing project from this dataset within a 15-minute drive, and 15.8% have none within 30 minutes. Road distance leaves far more households out of reach than straight-line distance: 50.4% have no project within 10 km by road, against 37.5% by straight line on the same demand. 95 of 457 seats form a housing gap (above-median B40 need, below-median 15-minute access) holding 26.8% of B40 households, and the gap clusters in space (global Moran's I = 0.423, pseudo p = 0.001; 44 seats in High–High clusters: Selangor 15, Kedah 10, Perak 9, Johor 6, Kelantan 3, Pulau Pinang 1).
+VCAL, Universiti Teknologi Malaysia · built 30 December 2026 · web tool: https://noradila-vcal.github.io/vcalab-tools/affordable-housing-access/
 
-![B40 households beyond a 15-minute drive](housing_access_drive15.png)
-
-Share of each seat's estimated B40 households with no affordable project within a 15-minute drive. 124 seats have every B40 household within reach and 114 seats have none.
-
-![Straight line, road distance and drive time](access_method_comparison.png)
-
-(a) Share of B40 households with no project in reach by straight line and by road, at 5, 10 and 20 km: 61.8% vs 76.3%, 37.5% vs 50.4%, 16.1% vs 25.7%. (b) By drive time: 41.4% at 15 minutes, 15.8% at 30 minutes. All on the same 28,552 residential demand cells.
-
-![Typology and clusters](housing_gap_typology_clusters.png)
-
-(a) Seat typology from B40 need, 15-minute drive access and the quality of projects in reach: Housing gap 95 seats (26.8% of B40 households), Access with weaker locations 110 (24.0%), Well served 119 (32.4%), Lower need with low access 133 (16.8%). 76.1% of seats keep the class they had under the straight-line method. (b) Local Moran's I of the gap score: 44 High–High, 52 Low–Low, 2 High–Low, 2 Low–High at p < 0.05.
-
-![Location quality](project_location_quality.png)
-
-Location Quality Index of the 185 projects (unchanged from the straight-line analysis): median Residensi Wilayah/RUMAWIP 82.2, PPR 45.3, PPAM 33.4, PR1MA 31.5, SPNB 31.0.
-
-Largest housing-gap seats by B40 households: Lunas (Kedah), Paya Jaras (Selangor), Paya Terubong (Pulau Pinang), Kota Iskandar (Johor), Beserah (Pahang), Mengkibol (Johor), Tanjong Dawai (Kedah), Changkat Jong (Perak).
+## Question
+How far, along real roads and footpaths, is each affordable housing project in Peninsular Malaysia from the nearest school, clinic, hospital, bus stop, rail station and grocery shop or market?
 
 ## Data
-- Road network: OpenStreetMap extract for Malaysia, Singapore and Brunei from Geofabrik (29 Dec 2026), supplied by GRiSP. Drivable roads (motorway to residential, living streets; private and no-access roads excluded) in Peninsular Malaysia: 163,450 km. Singapore and southern Thailand removed; sea bridges kept, so Penang Island joins the mainland; Langkawi, Tioman and Pangkor keep their own networks.
-- Projects: 185 cleaned affordable housing projects (PPR 112, PR1MA 41, SPNB 14, PPAM 12, Residensi Wilayah/RUMAWIP 6), supplied by GRiSP.
-- Demand: estimated B40 households per seat from the 2020 Census by state seat (Kuala Lumpur and Putrajaya by parliamentary seat), as before.
-- Amenities for location quality: OpenStreetMap exports of 30 Dec 2026, as before.
+- **Projects:** 185 affordable housing projects supplied by GRiSP (PPR 112, PR1MA 41, SPNB 14, PPAM 12, Residensi Wilayah 6).
+- **Services:** OpenStreetMap exports (30 Dec 2026). Schools (7,105 in Peninsular Malaysia); clinics and doctors (2,938); hospitals (379); bus stops and stations (14,427); rail stations and halts (388); supermarkets, convenience shops and markets (9,125).
+- **Network:** OpenStreetMap ways a person can walk, from the Geofabrik extract of 29 Dec 2026: all roads except motorways, plus footways, paths, steps, cycleways, tracks and service lanes, minus ways marked foot=no or private (263,622 km).
 
 ## Method
-1. **Road graph**: road segments between OpenStreetMap nodes, length in metres and time from road-class speeds (motorway 90, trunk 80, primary 60, secondary 50, tertiary 40, unclassified 30, residential 25, living street 15 km/h; links 30–50). Treated as two-way; no congestion.
-2. **Where B40 households live**: each seat's B40 households spread over 1 km cells in proportion to residential street length (28,552 cells; totals preserved exactly). Each cell and project linked to its nearest road node (median 33 m for cells, 35 m for projects), with the link leg added at 30 km/h.
-3. **Shortest paths**: Dijkstra from each project to every cell, by distance (to 21 km) and by time (to 40 min). Road routes average 1.32 times the straight-line distance (interquartile range 1.25–1.45).
-4. **Access (Gaussian 2SFCA)**: catchments of 15 and 30 minutes and 5, 10 and 20 km; each project counts as 1. A cell with no project in the catchment has no access. Seat access = B40-weighted mean of its cells; seat share beyond 15 minutes = share of its B40 households in cells with no access.
-5. **Typology and clusters**: as before, with 15-minute drive access in place of 10 km straight-line access, and quality of projects in reach weighted by drive time.
+1. Each project and each service is joined to the nearest point on the network (piece with at least 1,000 nodes, so a project is not stuck on an isolated path). The gap is added to the distance. Median gap for projects: 24 m.
+2. Shortest-path search (Dijkstra) from all services of one type at once finds, for every project, the nearest service along the network and the route to it. Search limit: 15 km (40 km for hospitals and rail).
+3. **Score per service:** 100 at or below a near distance, 0 at or beyond a far distance, falling evenly in between. Daily services (school, clinic, bus stop, grocery): 400 m to 2 km, roughly a 5- to 25-minute walk. Rail: 800 m to 5 km. Hospital: 2 to 10 km. These thresholds are our choice, not an official standard.
+4. **Project score:** average of the service scores (all six by default; the web tool lets users choose).
+5. **Ratings:** Excellent, Good, Fair or Poor by distance bands (daily services 400 / 800 / 1,600 m; rail 800 / 1,600 / 3,000 m; hospital 2 / 5 / 10 km). Walking time assumes 4.8 km/h.
 
-## Checks
-- B40 allocated to cells equals the seat total (2,563,681 households).
-- Every project reaches some demand within 20 km by road.
-- Detour ratio of 1.32 is in the usual range for road networks.
-- Seat access by straight line (10 km) and by drive time (15 min) correlate at Spearman 0.71, so the broad pattern holds but many seats move.
+No population or demand estimate is used.
+
+## Results
+![Network distance from each project to its nearest service](service_distance_by_service.png)
+
+Each point is one project. The black tick marks the median and the dashed tick the "good" distance; the right column gives the share of projects within it. Open circles: no such service within the search limit.
+
+| Service | Median network distance | Within good distance |
+|---|---|---|
+| School | 1.4 km | 28% (≤ 0.8 km) |
+| Clinic or doctor | 2.7 km | 21% (≤ 0.8 km) |
+| Hospital | 5.1 km | 48% (≤ 5 km) |
+| Bus stop | 1.0 km | 42% (≤ 0.8 km) |
+| Rail station | 6.4 km | 17% (≤ 1.6 km) |
+| Grocery or market | 1.3 km | 32% (≤ 0.8 km) |
+
+- Median project score: **31 / 100** (interquartile range 11 to 73); 75 of 185 projects score 20 or less.
+- **By scheme (median score):** Residensi Wilayah 80, PPR 38, PPAM 34, SPNB 19, PR1MA 19.
+- **By state:** highest in W.P. Kuala Lumpur (86), Pulau Pinang (76) and Selangor (53); lowest in Perlis (9), Kedah (14), Pahang (14) and Terengganu (14).
+- 147 of 185 projects have no clinic or doctor within 800 m along the network.
+- Routes are longer than straight lines: median network-to-straight ratio 1.4 to 1.7 by service (school 1.72, the highest).
 
 ## Limits
-- Results describe the projects in this dataset, not the full national stock; some gaps may be missing data.
-- Each project counts as one, whatever its size.
-- Driving time uses free-flow speeds and ignores traffic, public transport and walking; B40 households without a car face longer trips.
-- Residential street length is a proxy for where people live.
-- Location quality still uses straight-line counts within 1 km.
-- Flood, heat and walkability are not included.
+- OpenStreetMap is incomplete in places: a missing school, clinic or footpath makes a project look farther than it is. Rural areas are mapped less fully.
+- Paths are treated as walkable both ways, with no check for safe crossings, footpath quality, gradients or opening hours.
+- Project points mark one spot on each site. Three points are more than 500 m from any mapped road or path (PPAM Pengerang 5.2 km, Luit 1.4 km, PPR Taman Perling 1.0 km); check their locations.
+- Two points look mislabelled in the source file ("Pak Teh Tukang Urut Taman Ibol Jaya 1", "FELDA Jengka 24").
+- Only the 185 projects supplied are included.
 
 ## Files
-- `housing_access_dun.csv`: one row per seat (457): B40 households; straight-line access (straight_5km, straight_10km, straight_20km, earlier typology and clusters); road access (road_5km, road_10km, road_20km), drive-time access (drive_15min, drive_30min), shares beyond 10 km by road and 15 minutes, quality in reach, gap score, typology and cluster.
-- `project_quality.csv`: one row per project (185), unchanged.
-- `housing_access_10km.png`: the earlier straight-line map, kept for comparison.
+- `ha_projects.json`: every project with distances, nearest names and counts within 800 m.
+- `states/*.json`: per state, routes to the nearest services, service points within 3 km of projects, district outlines.
+- Downloads in the web tool give CSV and GeoJSON versions.
+
+Credits: OpenStreetMap contributors (ODbL), Geofabrik; DOSM district boundaries; Esri basemaps.
