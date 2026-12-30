@@ -6,7 +6,7 @@
 <title>Affordable Housing Access</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="">
 <style>
 /* VOICE: a planner's control room for housing access — calm, precise, quietly futuristic (VCAL look).
    IDEA: a GIS workstation: layer panel left, live map centre, analyst panel right with an AI analyst.
@@ -142,6 +142,7 @@ dialog input,dialog select{min-height:42px;border:1px solid var(--rule);border-r
   <div class="chips" id="schemes"></div>
   <label class="tog"><input type="checkbox" id="showP" checked> Show projects (colour = location quality)</label>
   <label class="tog"><input type="checkbox" id="showC"> Show where B40 households live</label>
+  <label class="tog" style="display:block">Seat colour strength <input type="range" id="opa" min="0" max="100" value="60" style="width:100%" aria-label="Seat colour strength"></label>
   <h3>What if?</h3>
   <div class="wi">
    <b>Test a new project site</b>
@@ -191,7 +192,7 @@ dialog input,dialog select{min-height:42px;border:1px solid var(--rule);border-r
 </dialog>
 <div class="toast" id="toast"></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin=""></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -224,7 +225,7 @@ function colorOf(p){const v=VIEWS[ST.view],x=p[v.f];
  if(v.k==='share'){if(x==null)return'#C9CDD6';const z=x*100;return NG[z<0.5?0:z<=25?1:z<=50?2:z<=75?3:z<99.5?4:5]}
  if(v.k==='cat')return(ST.view==='type'?TYC:LIC)[x]||'#C9CDD6';
  return x>0?VIR[QB[ST.view].filter(t=>x>=t).length]:'#E9EBF0'}
-function styleSeat(f){const sel=ST.selType==='seat'&&ST.sel===f.properties.uid;return{fillColor:colorOf(f.properties),fillOpacity:.72,color:sel?'#111':'#fff',weight:sel?2.4:.5}}
+function styleSeat(f){const sel=ST.selType==='seat'&&ST.sel===f.properties.uid;return{fillColor:colorOf(f.properties),fillOpacity:ST.opa==null?.6:ST.opa,color:sel?'#111':'#fff',weight:sel?2.4:.5}}
 function drawSeats(){seatL.setStyle(styleSeat);legend();maptag()}
 function legend(){const v=VIEWS[ST.view];let h='';
  if(v.k==='share')h=NGL.map((l,i)=>`<div><i style="background:${NG[i]}"></i>${l} of B40 households</div>`).join('');
@@ -338,6 +339,7 @@ function dlPane(){$('p-dl').innerHTML=`<div class="sec"><h2>Data and results</h2
 /* ---------- tabs & controls ---------- */
 function tab(p){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.p===p));['explore','rank','ai','dl'].forEach(k=>$('p-'+k).hidden=k!==p);if(p==='rank')ranking()}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.p));
+$('opa').oninput=e=>{ST.opa=e.target.value/100;if(seatL)seatL.setStyle(styleSeat)};
 $('bDl').onclick=()=>tab('dl');$('bAsk').onclick=()=>{tab('ai');$('agIn').focus()};
 $('rq').oninput=ranking;$('rankSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ST.rank=b.dataset.r;$('rankSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));ranking()});
 function setView(v){if(!VIEWS[v])return false;ST.view=v;document.querySelectorAll('#views label').forEach(l=>l.classList.toggle('on',l.dataset.v===v));const r=document.querySelector(`#views input[value="${v}"]`);if(r)r.checked=true;drawSeats();return true}
@@ -461,7 +463,9 @@ $('sugg').innerHTML=SUG.map(s=>`<button type="button">${esc(s)}</button>`).join(
 /* ---------- load ---------- */
 function kpis(){const s=STATS;$('kpis').innerHTML=[[pc(s.no15/s.b40),'B40 beyond a 15-min drive'],[(s.no15/1e6).toFixed(2)+' million','B40 households not served'],[SEATS.filter(f=>f.properties.type==='Housing gap').length+' seats','housing gaps'],[PROJ.length,'projects analysed']].map(([b,t])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('')}
 function init(){map=L.map('map',{zoomControl:true,preferCanvas:false}).setView([4.0,102.0],7);
- L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'&copy; OpenStreetMap contributors &copy; CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+ const EA='Tiles &copy; Esri',E='https://server.arcgisonline.com/ArcGIS/rest/services/',et=(p,a,o)=>L.tileLayer(E+p+'/MapServer/tile/{z}/{y}/{x}',Object.assign({attribution:EA+(a||''),maxZoom:19,maxNativeZoom:16},o||{}));
+ const BASE={'Light grey (Esri)':L.layerGroup([et('Canvas/World_Light_Gray_Base',' — Esri, HERE, Garmin, &copy; OpenStreetMap contributors'),et('Canvas/World_Light_Gray_Reference','',{pane:'shadowPane'})]),'Streets (Esri)':et('World_Street_Map',' — Esri, HERE, Garmin, USGS'),'Imagery (Esri)':L.layerGroup([et('World_Imagery',' — Esri, Maxar, Earthstar Geographics',{maxNativeZoom:18}),et('Reference/World_Boundaries_and_Places','',{pane:'shadowPane'})]),'Topographic (Esri)':et('World_Topo_Map',' — Esri, HERE, Garmin, USGS')};
+ BASE['Light grey (Esri)'].addTo(map);L.control.layers(BASE,null,{position:'topright',collapsed:true}).addTo(map);
  seatL=L.geoJSON({type:'FeatureCollection',features:SEATS},{style:styleSeat,onEachFeature:(f,l)=>{l.on({click:e=>{if(ST.picking){placeAt(e.latlng);return}selectSeat(f.properties.uid,false)},mouseover:e=>e.target.setStyle({weight:2,color:'#111'}),mouseout:e=>seatL.resetStyle(e.target)});
   l.bindTooltip(()=>{const p=f.properties,v=VIEWS[ST.view],x=p[v.f];return`<b>${esc(p.dun)}</b>, ${esc(p.state)}<br>${esc(v.t)}: ${v.k==='share'?pc(x):v.k==='cat'?esc(ST.view==='lisa'?LIL[x]:x):ST.view==='b40'?n0(x):f2(x)}`},{sticky:true})}}).addTo(map);
  cellL=L.layerGroup().addTo(map);projL=L.layerGroup().addTo(map);gainL=L.layerGroup().addTo(map);pinL=L.layerGroup().addTo(map);
