@@ -1,4 +1,4 @@
-# Affordable housing: how close are projects to everyday services?
+# HomeReach: how close is affordable housing to everyday services?
 
 VCAL, Universiti Teknologi Malaysia · built 30 December 2026 · web tool: https://noradila-vcal.github.io/vcalab-tools/affordable-housing-access/
 
@@ -50,5 +50,8 @@ Each point is one project. The black tick marks the median and the dashed tick t
 - `ha_projects.json`: every project with distances, nearest names and counts within 800 m.
 - `states/*.json`: per state, routes to the nearest services, service points within 3 km of projects, district outlines.
 - Downloads in the web tool give CSV and GeoJSON versions.
+
+## Cite as
+Rusli, N. (2026). *HomeReach: Affordable housing accessibility to surrounding services* [Web application]. Virtual City Analytics Lab (VCAL), Universiti Teknologi Malaysia. https://noradila-vcal.github.io/vcalab-tools/affordable-housing-access/
 
 Credits: OpenStreetMap contributors (ODbL), Geofabrik; DOSM district boundaries; Esri basemaps.
